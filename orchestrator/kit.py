@@ -231,6 +231,7 @@ def prompt(settings, file, parts, on_hold, interrupted=False, steps=()):
         settings: the settings of the project, and `file` is where they lie.
         parts: the parts of the state page.
         on_hold: the jobs on hold.
+        steps: what goes before the rest. With one the roadmap is not empty.
     """
     header = [
         f"You are the orchestrator of the repository {settings['repository']}.",
@@ -246,7 +247,7 @@ def prompt(settings, file, parts, on_hold, interrupted=False, steps=()):
     )
     summary = f"{len(on_hold)} jobs on hold. Read the full list in {settings['threads']['queue']}."
     for rows in (holds, [summary] if holds else []):
-        text = "\n".join([*header, *work(parts, rows, interrupted)])
+        text = "\n".join([*header, *work(parts, rows, interrupted, bool(steps))])
         if len(text.encode()) + 1 <= project_list.SIZE:
             return text
     text = "\n".join(
@@ -270,7 +271,7 @@ def counted(parts):
     return []
 
 
-def work(parts, on_hold, interrupted):
+def work(parts, on_hold, interrupted, agreed):
     """Return the lines of the prompt that say what is left to do, the decisions of the user last."""
     waits = [] if parts[WAITS] == NOTHING else parts[WAITS].splitlines()
     still = " ".join(parts[OPEN].split())
@@ -279,7 +280,7 @@ def work(parts, on_hold, interrupted):
     facts = counted(parts)
     runs = [f"- {row.removeprefix(ON_GITHUB)}" for row in facts if row.startswith(ON_GITHUB)]
     pulls = [row.partition(":")[0] for row in facts if row.startswith("- Open pull request #")]
-    if not (waits or still or on_hold or runs or pulls or interrupted):
+    if not (waits or still or on_hold or runs or pulls or interrupted or agreed):
         return [
             "The roadmap is empty. Ask the user for the new direction.",
             "Start nothing before the answer.",
@@ -366,6 +367,23 @@ def checkpoint(settings):
     return f"<!-- Local state {digest.hexdigest()} -->"
 
 
+def outside(text):
+    """Return a note without its HTML comments and code blocks. One without an end takes the rest."""
+    fence = r"^ {0,3}(```+|~~~+)[^`\n]*\n.*?(?:^ {0,3}\1[`~]*[ \t]*$|\Z)"
+    hidden = rf"<!--.*?(?:-->|\Z)|{fence}|^(?: {{4}}|\t)[^\n]*"
+    return re.sub(hidden, "", text, flags=re.MULTILINE | re.DOTALL)
+
+
+def agreement(note, parts):
+    """Return the line that sends a session to the agreed roadmap, while an item of it is left."""
+    sign, text = r"^ {0,3}[-*]?[ \t]*", outside(Path(note).read_text(encoding="utf-8"))
+    found = re.findall(rf"{sign}roadmap[ \t]*=.*", text, re.MULTILINE)
+    agreed = len(found) == 1 and re.search(r"=\s*[^\s,][^,]*\s[0-9a-f]{7,40}\s*,", found[0])
+    marker = rf"{sign}Every +agreed +item +is +done\.[ \t]*$"
+    done = re.search(marker, outside(parts[DONE]), re.MULTILINE)
+    return [f"Go on with the agreed roadmap. The agreement: {note}"] if agreed and not done else []
+
+
 def present(settings, file, saved=None):
     """Return the prompt that fits the page and the queue as they are now."""
     lead = Path(settings["lead"]["folder"])
@@ -380,10 +398,10 @@ def present(settings, file, saved=None):
             if bullet not in waits:
                 waits.append(bullet)
         parts[WAITS] = "\n".join(waits)
-    on_hold = held(settings)
+    on_hold, agreed = held(settings), agreement(lead / "grants.md", parts)
     if steps := list(pending(settings, file)):
-        return prompt(settings, file, parts, on_hold, interrupted=True, steps=steps)
-    text = prompt(settings, file, parts, on_hold)
+        return prompt(settings, file, parts, on_hold, interrupted=True, steps=[*steps, *agreed])
+    text = prompt(settings, file, parts, on_hold, steps=agreed)
     folder = Path(settings["paths"]["folder"])
     if records := counted(parts):
         changed = checkpoint(settings) not in records
@@ -398,7 +416,7 @@ def present(settings, file, saved=None):
             or (lead / "rounds").exists()
         )
     if changed or (saved is not None and (saved != text + "\n" or (folder / PAUSE).exists())):
-        return prompt(settings, file, parts, on_hold, interrupted=True)
+        return prompt(settings, file, parts, on_hold, interrupted=True, steps=agreed)
     return text
 
 
