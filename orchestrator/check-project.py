@@ -91,14 +91,19 @@ def long_checks(settings, file):
     """A project with [hosted] needs the program that runs its long checks."""
     if "hosted" not in settings:
         return
-    if any(factory_settings.runs_long_checks(c["command"]) for c in settings["lead"]["children"]):
+    children = settings["lead"].get("children", [])
+    if any(factory_settings.runs_long_checks(c["command"]) for c in children):
         return
     words = ["python3", "-B", str(FACTORY / "loop/hosted.py"), "--settings", str(file), "run"]
+    # TOML refuses the two escapes that JSON writes for one character, and a bare DEL.
+    command = json.dumps(words, ensure_ascii=False).replace("\x7f", "\\u007f")
+    first = "" if children else "First take out a line `children = []`, if there is one. "
     yield (
         False,
         (
-            f"[hosted] is there, but no program runs the long checks. Add these lines to {file}:\n"
-            f'    [[lead.children]]\n    name = "long checks"\n    command = {json.dumps(words)}'
+            f"[hosted] is there, but no program runs the long checks. {first}"
+            f"Add these lines to {file}:\n"
+            f'    [[lead.children]]\n    name = "long checks"\n    command = {command}'
         ),
     )
 
@@ -418,8 +423,13 @@ def main():
     file = factory_settings.chosen()
     if sys.argv[1:]:
         raise SystemExit(__doc__)
-    if why := factory_settings.push_fault(factory_settings.read(file, {})):
+    found = factory_settings.read(file, {})
+    if why := factory_settings.push_fault(found):
         sys.exit(f"NO  {file}: {why}")
+    lead = found.get("lead")
+    # The full look below refuses a missing key before it can say which lines to add.
+    if "hosted" in found and isinstance(lead, dict) and "children" not in lead:
+        sys.exit("\n".join(f"NO  {text}" for _, text in long_checks(found, file)))
     settings = kit.own(file)
     if "before_push" not in settings:
         print("ok  no before_push command configured")

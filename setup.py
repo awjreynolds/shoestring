@@ -93,6 +93,10 @@ def main():
     )
     todo.add_parser("undo")
     asked = parser.parse_args()
+    if asked.todo != "undo" and " " in str(mac.ROOT):
+        raise SystemExit(
+            f"REFUSED: {mac.ROOT}: its path may hold no space. Clone the factory into another folder"
+        )
     if asked.todo == "check":
         return check(asked.json, asked.vendor)
     need = checks.python()

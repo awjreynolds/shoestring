@@ -293,6 +293,10 @@ class RefusedBeforeAnyWrite(OnAMac):
         (self.mac.bin / "codex").unlink()
         self.refused("Codex is missing. Install it: curl")
 
+    def test_a_factory_folder_with_a_space(self):
+        self.mac.root = self.mac.root.rename(self.mac.top / "my clone")
+        self.refused("its path may hold no space")
+
     def test_a_worktree(self):
         (self.mac.root / ".git").write_text("gitdir: elsewhere\n")
         self.refused("is a worktree")

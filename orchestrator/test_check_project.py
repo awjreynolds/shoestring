@@ -283,6 +283,23 @@ class CheckProject(Start):
         self.assertEqual(code, 0, said)
         self.assertIn("START long checks: ", said)
 
+    def test_the_lines_for_long_checks_can_always_be_pasted(self):
+        file = self.shop.file
+        none = re.sub(r"(?m)^\[\[lead\.children\]\]\n(?:[^\[\n].*\n|\n)*", "", file.read_text())
+        none += '\n[hosted]\nname = "x"\n'
+        odd = file.with_name("shop \U0001f4e6 \x7f.toml")
+        empty = none.replace("[lead]\n", "[lead]\nchildren = []\n")
+        for path, text in ((odd, none), (file, empty)):
+            with self.subTest(path.name):
+                path.write_text(text)
+                code, said = self.call("check-project.py", "--settings", path)
+                self.assertEqual(code, 1, said)
+                self.assertIn("take out a line `children = []`", said)
+                lines = said.split(f"Add these lines to {path}:\n")[1].splitlines()[:3]
+                added = "\n".join(line.strip() for line in lines)
+                pasted = tomllib.loads(text.replace("children = []\n", "") + added)
+                self.assertEqual(pasted["lead"]["children"][0]["command"][-2], str(path))
+
     def test_all_is_there(self):
         before = self.files(self.home)
         code, said = self.shop.check()
