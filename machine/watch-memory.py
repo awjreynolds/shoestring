@@ -153,6 +153,8 @@ def why_held(level, total):
     """Say what keeps the commands from a start."""
     if total > TOTAL_LIMIT:
         return f"the builds hold {total:.0f} GB, {TOTAL_LIMIT} GB allowed"
+    if level >= START_LEVEL:
+        return f"{level}% free again, the gate opens after two quiet minutes"
     return f"{level}% free, {START_LEVEL}% needed"
 
 
@@ -167,7 +169,8 @@ class Alarm:
     def __init__(self):
         self.reported = self.checked = float("-inf")
         self.calm = None
-        self.traffic, self.notice = notice.Traffic(), notice.Notice(heavy.DIRECTORY, say)
+        self.traffic = notice.Traffic()
+        self.notice = notice.Notice(heavy.DIRECTORY, say, held_for_memory, why_held)
 
     def room_found(self, before):
         """Return the times of the first and the last of the looks in a row, with this one."""
@@ -203,10 +206,7 @@ class Alarm:
         self.calm = calm
         now = time.monotonic()
         self.traffic.look(now)
-        try:
-            self.notice.look(now, held_for_memory(level), why_held(level, total))
-        except (OSError, ValueError) as error:
-            say(f"{time.strftime('%d %b %H:%M:%S')} no notice: {error!r}")
+        self.notice.look(now, level, total)
         if time.monotonic() - self.reported > REPORT_SECONDS:
             say(f"{line}; {self.traffic.words()}" + (" GATE CLOSED" if heavy.closed() else ""))
             self.reported = time.monotonic()

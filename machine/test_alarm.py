@@ -36,6 +36,7 @@ class AlarmTest(Machine):
         for name in ("vm_stat", "top", "osascript"):
             self.fake(name, "exit 1")
         self.enterContext(mock.patch.dict(os.environ, PATH=self.environment["PATH"]))
+        self.enterContext(mock.patch.object(notice, "Thread"))
         self.watcher = self.folder / "watch-memory.py"
         self.write_launcher(self.watcher, "load_alarm(__file__)")
 
@@ -378,6 +379,7 @@ class GateTest(Machine):
         ):
             self.enterContext(mock.patch.object(where, name, answer))
         self.enterContext(mock.patch.object(notice.subprocess, "check_output", side_effect=OSError))
+        self.enterContext(mock.patch.object(notice, "Thread"))
         self.alarm = self.program.Alarm()
 
     def tell_builds(self):
