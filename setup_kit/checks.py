@@ -213,8 +213,8 @@ def codex(answer):
     return "subscription" if "ChatGPT" in answer.text else "other"
 
 
-def seats(rows, held):
-    """Return each different way in which T3 Code starts a program, with the name of its need.
+def ways(rows, held):
+    """Return each different way in which T3 Code starts a program, with its instances.
 
     An instance that T3 Code does not have yet is left out, apart from the usual lead.
     """
@@ -223,6 +223,12 @@ def seats(rows, held):
         for name in (row["lead"], row["worker"]):
             if name in held or name == VENDORS[row["vendor"]].lead:
                 found.setdefault(mac.seat(row["vendor"], held, name), []).append(name)
+    return found
+
+
+def seats(rows, held):
+    """Return each of these ways with the name of its need."""
+    found = ways(rows, held)
     vendors = [seat.vendor for seat in found]
     for seat, names in found.items():
         title = VENDORS[seat.vendor].title

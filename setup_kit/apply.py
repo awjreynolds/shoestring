@@ -360,11 +360,22 @@ def plan_worker_file(plan, folders):
     return file.path
 
 
+def codex_signed_in(rows, held):
+    """Refuse unless each selected instance of Codex is surely signed in with a subscription."""
+    rows = [row for row in rows if row["vendor"] == "openai"]
+    for seat, names in checks.ways(rows, held).items():
+        need = checks.signed_in(seat, ", ".join(names))
+        if need.state == checks.MISSING:
+            raise Refused(f"REFUSED: {need.name}: {need.text}. Repair: {need.repair}")
+        if need.state != checks.OK:
+            raise Refused(
+                f"REFUSED: {need.name}: {need.text}. Run: {need.repair}. Try again when it "
+                "answers and setup.py check says ok"
+            )
+
+
 def codex_arguments(instances, lead):
     """Return the launch arguments of a slim Codex worker, with the servers of the user off."""
-    need = checks.signed_in(mac.seat("openai", instances, lead), lead)
-    if need.state == checks.MISSING:
-        raise Refused(f"REFUSED: {lead}: {need.text}. Repair: {need.repair}")
     known = mac.codex_servers(instances, lead)
     if known is None:
         raise Refused(
@@ -468,6 +479,7 @@ def make_plan(asked):
             if program != known.tool:
                 repair = f"T3 Code names {program} for {row['lead']}: {checks.T3_PROVIDERS}"
             raise Refused(f"REFUSED: {known.title} is missing. {repair}")
+    codex_signed_in(rows, held)
     homes = {(r["vendor"], mac.folder(r["vendor"], held, r["lead"])): None for r in rows}
     claude = [folder for vendor, folder in homes if vendor == "anthropic"]
     file = plan_worker_file(plan, claude) if claude else None

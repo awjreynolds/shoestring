@@ -46,6 +46,7 @@ OWN_T3 = """{ "theme": "é",
   }
 }"""
 OWN_CODEX = '{"hooks": {}}'
+SIGNED_IN = {"login status": ("Logged in using ChatGPT", 0)}
 
 
 class OnAMac(unittest.TestCase):
@@ -94,7 +95,40 @@ class SignedOut(OnAMac):
         self.mac.tool("codex", {"login status": ("Not logged in", 1), **servers})
         self.refused("REFUSED: codex: nobody is signed in. Repair: codex login")
         self.apply(ONE)
-        self.mac.tool("codex", {"login status": ("Logged in using ChatGPT", 0), **servers})
+        self.mac.tool("codex", SIGNED_IN | servers)
+        self.apply()
+
+    def own_worker(self):
+        """Give the worker of Codex a home of its own. Return that home."""
+        home = self.mac.path("second")
+        worker = {"driver": "codex", "config": {"homePath": str(home)}}
+        self.mac.write(T3, json.dumps({"providerInstances": {"codexWorker": worker}}))
+        return home
+
+    def test_a_worker_with_a_home_of_its_own_is_refused_by_its_name(self):
+        home = self.own_worker()
+        self.mac.homes("codex", "CODEX_HOME", home, "login status", "Not logged in")
+        command = f"CODEX_HOME={home} codex login"
+        self.refused(rf"REFUSED: codexWorker: nobody is signed in. Repair: {command}\. ")
+
+    def test_a_worker_that_signs_out_after_the_preview_is_refused_with_the_yes(self):
+        home = self.own_worker()
+        code = self.mac.show().stdout.rpartition("--yes ")[2].strip()
+        self.mac.homes("codex", "CODEX_HOME", home, "login status", "Not logged in")
+        before = self.mac.picture()
+        done = self.mac.run("apply", "--answers", self.mac.top / "answers.toml", "--yes", code)
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn("REFUSED: codexWorker: nobody is signed in", done.stderr)
+        self.assertEqual(self.mac.picture(), before)
+
+    def test_codex_that_does_not_tell_its_sign_in_is_refused(self):
+        servers = {SERVERS: ("[]", 0)}
+        self.mac.tool("codex", {"login status": ("Status unavailable", 1), **servers})
+        text = "REFUSED: codex: unknown: it does not answer. Run: codex login status. Try again"
+        self.refused(text)
+        self.mac.tool("codex", {"login status": ("Logged in using an API key", 0), **servers})
+        self.refused("REFUSED: codex: signed in, and it names no subscription. Run: codex login")
+        self.mac.tool("codex", SIGNED_IN | servers)
         self.apply()
 
 
@@ -335,7 +369,7 @@ class RefusedBeforeAnyWrite(OnAMac):
         self.refused("is not for Claude Code")
 
     def test_codex_does_not_tell_its_servers(self):
-        self.mac.tool("codex", {SERVERS: ("no", 1)})
+        self.mac.tool("codex", SIGNED_IN | {SERVERS: ("no", 1)})
         self.refused("does not tell its servers")
 
     def test_wrong_answers(self):
@@ -386,7 +420,7 @@ class Undo(OnAMac):
         self.mac.write(T3, own)
         answers = '[[subscriptions]]\nvendor = "openai"\n' + ONE
         self.apply(answers)
-        self.mac.tool("codex", {SERVERS: ("[]", 0)})
+        self.mac.tool("codex", SIGNED_IN | {SERVERS: ("[]", 0)})
         self.assertIn("mcp_servers.docs", self.apply(answers))
         self.undo()
         self.assertEqual(self.mac.read(T3), own)
@@ -777,7 +811,7 @@ class WorkerHook(OnAMac):
         row = next(line for line in said.splitlines() if line.startswith("Codex runs the hook"))
         words = shlex.split(row.partition("trust it: ")[2])
         self.assertEqual(words, [f"CODEX_HOME={home}", "codex", *self.arguments()[-2:]])
-        self.mac.tool("codex", {SERVERS: ("[]", 0)})
+        self.mac.tool("codex", SIGNED_IN | {SERVERS: ("[]", 0)})
         again = self.apply()
         self.assertIn("mcp_servers.docs", again)
         self.assertNotIn("Codex runs the hook", again)
@@ -795,7 +829,7 @@ class ServersOfCodex(OnAMac):
         # Without the first argument Codex names the server of a plugin too.
         more = [*rows, {"name": "cua_repl", "enabled": True}]
         answers = {SERVERS: (json.dumps(rows), 0), "mcp list --json": (json.dumps(more), 0)}
-        self.mac.tool("codex", answers)
+        self.mac.tool("codex", SIGNED_IN | answers)
         self.apply()
         return self.table(T3)["providerInstances"]["codexWorker"]["config"]["launchArgs"]
 
