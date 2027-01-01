@@ -20,8 +20,6 @@ The guard needs no list of projects and asks no other program. A text that only 
 - **Claude:** the file `~/.config/shoestring/claude-worker.json`. T3 Code gives it to the worker with `--settings`.
 - **Codex:** the launch arguments of `codexWorker` in T3 Code, as `-c 'hooks.PreToolUse=…'`. Codex skips the hook until you trust it once. The setup and its check print the command that opens Codex with this hook. Run it, type `/hooks` and trust the hook.
 
-An earlier version wrote two hooks into the settings of every session. `setup.py apply` takes them out, after the preview and your yes. Other hooks stay as they are.
-
 Both workers get this line, with a timeout of 10 seconds:
 
 ```

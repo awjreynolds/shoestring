@@ -1,7 +1,6 @@
 """apply writes only its own part, a second run changes nothing, and undo takes back that part."""
 
 import fcntl
-import hashlib
 import json
 import plistlib
 import shlex
@@ -11,7 +10,6 @@ import sys
 import tomllib
 import unittest
 
-from setup_kit import edits
 from setup_kit.stand_in import (
     BOTH,
     CLAUDE,
@@ -787,90 +785,6 @@ class WorkerHook(OnAMac):
     def test_the_line_is_the_one_in_the_text_about_the_guard(self):
         text = (ROOT / "guard/README.md").read_text(encoding="utf-8")
         self.assertIn(self.line().replace(str(self.mac.root), "CHECKOUT"), text)
-
-
-class OldGlobalHooks(OnAMac):
-    """An earlier version wrote two hooks into the settings that every session reads."""
-
-    PATH = ("hooks", "PreToolUse", edits.ITEM)
-
-    def group(self, file):
-        path = self.mac.root / file
-        command = f'[ ! -f "{path}" ] || [ ! -r "{path}" ] || python3 -B "{path}"'
-        call = {"type": "command", "command": command, "timeout": 10, "statusMessage": "Checking"}
-        return {"matcher": "Bash", "hooks": [call]}
-
-    def old(self, name, own):
-        """Write the two hooks and the receipt of them as the earlier version did."""
-        text, parts = own or "{}\n", []
-        for file in ("delegation/fuel_guard.py", "guard/never_guard.py"):
-            text, before = edits.put(text, self.PATH, self.group(file))
-            part = {"kind": "json", "path": self.PATH, "value": self.group(file)}
-            parts.append(part | {"before": min(before, *(one["before"] for one in parts), 9)})
-        path = self.mac.write(name, text)
-        file = f"{CONFIG}/setup-receipt.json"
-        receipt = self.table(file) if self.mac.path(file).exists() else {"files": {}}
-        total = hashlib.sha256(text.encode()).hexdigest()
-        done = {"made": own is None, "parts": parts, "sum": total}
-        entry = {"real": str(path), "done": done, "open": None, "copies": []}
-        receipt["files"][str(path)] = entry
-        self.mac.write(file, json.dumps(receipt))
-
-    def test_they_go_byte_for_byte_after_a_yes_and_undo_does_not_bring_them_back(self):
-        self.own_files()
-        before = self.mac.picture()
-        self.old(CLAUDE, OWN_CLAUDE)
-        self.old(CODEX, OWN_CODEX)
-        shown = self.mac.show().stdout
-        for name in (CLAUDE, CODEX):
-            self.assertIn(f"{self.mac.path(name)} (yours, a copy is kept)", shown)
-            self.assertIn("never_guard", self.mac.read(name))
-        self.assertRegex(shown, r'  -  .*"command": .*fuel_guard.py')
-        self.assertNotIn("secret", shown)
-        self.apply()
-        self.assertEqual(self.mac.read(CLAUDE), OWN_CLAUDE)
-        self.assertEqual(self.mac.read(CODEX), OWN_CODEX)
-        self.assertIn("Nothing to change", self.apply())
-        self.undo()
-        self.assertEqual(self.mac.picture(), before)
-
-    def test_a_hook_that_the_user_added_around_them_stays(self):
-        self.old(CLAUDE, OWN_CLAUDE)
-        found = self.table(CLAUDE)
-        own = {"matcher": "Bash", "hooks": [{"type": "command", "command": "mine"}]}
-        found["hooks"]["PreToolUse"].insert(2, own)
-        self.mac.write(CLAUDE, json.dumps(found))
-        self.apply()
-        left = self.table(CLAUDE)["hooks"]
-        self.assertEqual(left, {"PreToolUse": [{"matcher": "Read", "hooks": []}, own], "Stop": []})
-
-    def test_a_file_that_only_the_setup_made_goes(self):
-        self.old(CODEX, None)
-        self.assertIn("(made by the setup)", self.mac.show().stdout)
-        self.apply()
-        self.assertFalse(self.mac.path(CODEX).exists())
-        self.assertIn("Nothing to change", self.apply())
-        self.undo()
-        self.assertEqual(self.mac.picture(), {})
-
-    def test_one_that_the_user_changed_stays_and_is_named(self):
-        self.old(CLAUDE, OWN_CLAUDE)
-        self.mac.write(CLAUDE, self.mac.read(CLAUDE).replace("Checking", "mine", 1))
-        self.assertIn(f"You changed a hook of the setup in {self.mac.path(CLAUDE)}", self.apply())
-        groups = self.table(CLAUDE)["hooks"]["PreToolUse"]
-        self.assertEqual([one["matcher"] for one in groups], ["Read", "Bash"])
-        self.assertIn("fuel_guard.py", groups[1]["hooks"][0]["command"])
-
-    def test_one_of_another_hand_stays(self):
-        own = {"hooks": {"PreToolUse": [self.group("guard/never_guard.py")]}}
-        self.mac.write(CLAUDE, json.dumps(own))
-        self.apply()
-        self.assertEqual(self.mac.read(CLAUDE), json.dumps(own))
-
-    def test_a_folder_that_no_subscription_uses_now_is_cleaned_too(self):
-        self.old("second/settings.json", "{}")
-        self.apply(ONE)
-        self.assertEqual(self.mac.read("second/settings.json"), "{}")
 
 
 class ServersOfCodex(OnAMac):
