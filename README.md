@@ -1,110 +1,72 @@
 # Shoestring
 
-Shoestring turns a list of jobs into tested pull requests on GitHub, with coding agents on your Mac. **[Try it](#try-it)**
+**You say what right means. AI writes it. Programs decide whether it holds.**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
-  <img src="assets/banner-light.svg" width="100%" alt="Shoestring, written with one shoelace that ends in a bow. You say what right means. AI writes it. Programs decide whether it holds.">
-</picture>
-
-[![Door](https://github.com/awjreynolds/shoestring/actions/workflows/door.yml/badge.svg?branch=main)](https://github.com/awjreynolds/shoestring/actions/workflows/door.yml)
-[![Licence: MIT](https://img.shields.io/badge/MIT-e2521b)](LICENSE)
-[![macOS 13 or newer](https://img.shields.io/badge/macOS-13%2B-3a4152)](#where-it-stands)
-[![Python 3.13 or newer](https://img.shields.io/badge/Python-3.13%2B-1d5796)](#try-it)
-
-**You go to bed. In the morning there are tested changes that wait for your yes, or a clear question.** Once you allow merges, they can be merged by then. Agents write and review the code, and programs run your own test command on every change. A night without you needs [Claude as the lead](orchestrator/README.md#supervised-codex).
-
-## How it works
+Shoestring is a software factory for AI agents. You supply a roadmap or write one with the lead. You answer open questions and decide whether to accept the result.
 
 <p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/how-dark.svg">
-  <img src="assets/how-light.svg" width="540" alt="A laced shoe. AI on the left, programs on the right, and the lace runs between them. You say what must be true when it is done. 1: the lead splits your goal into jobs. 2: the dispatcher starts jobs while the week has room. 3: workers write code, each in its own worktree. 4: the hand-over runs your check and opens the request. 5: another vendor or a fresh thread reviews. 6: once you allow it, the merge program tests the join, merges and compares. In the morning you find tested changes that wait for your yes, or a clear question.">
-</picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/factory-dark.svg">
+    <img src="assets/factory-light.svg" width="640" alt="You approve the roadmap. The lead sends a brief to a worker. Programs check the code. You receive questions and evidence. If a check fails, a worker repairs the code. If a fault recurs, the lead adds an earlier check.">
+  </picture>
 </p>
 
-The lead is the session you talk to. It approves each merge, once you allow merges. "The week" is the weekly limit of your subscription.
+The [dispatcher](docs/factory.md#from-a-brief-to-a-merge) starts workers in separate Git worktrees. Programs run your checks. If you allow merges, the lead approves a specific head commit for each pull request.
 
-## What is different
+## Checks to copy
 
-- **AI only where judgement is needed.** Programs start the jobs, run the tests and merge. This does not hold for [each step](ROADMAP.md) yet.
-- **Another vendor reviews.** ChatGPT reads what Claude wrote, and the other way round. When only one of them has room, a fresh thread of the same vendor reviews, and the report says so.
-- **The joined result is tested.** Before a merge your check runs on the change [joined with the newest base](loop/README.md#merge-program). After it, a program compares the base with what was tested. If they differ, that merge stays, but no other one follows until the lead has looked.
-- **It watches your limits.** A [gauge](delegation/README.md#what-is-left-decides) reads what is left of each week and decides who builds. When a subscription is at its reserve, no new worker starts on it.
-- **Several projects share one Mac.** One [queue](machine/README.md) gives out the build slots, and closes when memory runs short.
-- **All state is plain files.** A fresh session reads them and goes on, [tomorrow or in a month](orchestrator/README.md#stop-and-go-on-later).
+**Test the tests.** On 1 January 2027, the Shoestring tests detected **116 of 116 [deliberate faults](door/faults.toml)**. The [fault test](docs/factory.md#a-check-to-copy) used a separate copy for each fault.
 
-## Try it
+**Match results to commits.** In a [random test](loop/test_stream_orders.py), a hand-over omitted the commit ID. After a push, the watcher reported success for the wrong commit. Now the watcher reports `checks unknown`.
 
-You need a Mac with macOS 13 and Python 3.13 or newer, [T3 Code](https://t3.codes/download), a project on GitHub, and one subscription to Claude or ChatGPT. T3 Code runs the worker threads and reports usage. Before you begin, install Git, and Claude Code or the Codex CLI, and sign in.
+**Test changes together.** In a [test](docs/factory.md#the-merge-check), two branches pass separately but fail together. The merge program tests the change with `main`. After the merge, the program compares `main` with the tree from the test. A difference stops further merges. The program does not undo the merge.
 
-**1. Get it and open a session.** The path may hold no space. Trust the folder when Claude asks, or its limits for long commands do not count. With ChatGPT, type `codex` in place of `claude`. It then [needs your help](orchestrator/README.md#supervised-codex) with watching the terminals and running reminders.
+The [verification guide](docs/factory.md#verification) shows where AI review and program checks fail. A Lean proof covers only the rule you specify.
+
+## How the factory improves
+
+For repeated faults, the lead adds an earlier check. The check must fail before the repair and pass afterwards. The lead [compares fault rates](docs/factory.md#improvement-loops) for equal amounts of work.
+
+On 31 December 2026, one project averaged **$13.52 per merged pull request** at API list prices. The [cost report](machine/README.md#what-a-merged-pull-request-costs) attributed 18% to the lead and its helpers. Subscriptions covered the work.
+
+## Set up Shoestring
+
+The author is the only user. Shoestring has no [release](CHANGELOG.md) yet.
+
+**Agents use your sign-ins. They run commands on your Mac without a prompt.**
+
+### Requirements
+
+- macOS only (version 13 or later) and Python 3.13 or later
+- Git and [T3 Code](https://t3.codes/download)
+- A local checkout with GitHub as `origin`
+- Claude Code with a Claude subscription or Codex CLI with a ChatGPT subscription
+
+### First project
+
+For unattended work, use Claude Code as the lead. For [supervised Codex](orchestrator/README.md#supervised-codex), replace `claude` with `codex`.
+
+Sign in to your AI account. Use a path without spaces.
 
 ```sh
-git clone https://github.com/awjreynolds/shoestring
+repo=awjreynolds/shoestring
+git clone "https://github.com/$repo"
 cd shoestring
 claude
 ```
 
-**2. Set up this Mac, once.** The agent asks which subscription you use and shows each change before it writes. You handle the sign-ins.
+1. When Claude asks, trust the folder.
+2. Enter `set up`. Review the [setup changes](setup.md#3-write) before you approve them.
+3. In a separate terminal, run `git fetch origin` in your project checkout.
+4. In the session, enter `add PATH` with the path to your main checkout.
+5. If the lead asks, supply your test command, for example `npm test`.
+6. Give the lead your first order.
 
 ```text
-set up
+Show all products for an empty query.
+Do not change the payment code.
 ```
 
-**3. Add your project.** Name its main checkout on your Mac, with GitHub as `origin`. The agent asks for the command that checks a branch, such as `npm test`, unless the rules of the project name one.
+After each restart of your Mac, start the [memory alarm](machine/README.md#start-on-a-new-mac).
 
-```text
-add /path/to/your/repo
-```
-
-**4. Say what must be true, and what to leave alone.** For example:
-
-```text
-Search finds a product with one typo.
-Do not touch the payment code.
-```
-
-Say "overview" at any time. The program behind it asks no model. This is its output from a test run with two made-up projects, without the line with the time and without the second project:
-
-```text
-WAITS FOR YOU: 1
- maps: 31 Dec: Keep maps for 30 days?
-
-TEAPOTS working, threads at work: 1
- teapots : Checkout in two steps
-   now 12 One page for the address
-   handed over, not merged:
-     13 (#41) Keep the basket
- teapots : Search that forgives typos
-   next 14 Accept one wrong letter
-```
-
-Say "You may merge pull requests here" when you trust it that far. Say "Finish" to stop taking new work and save progress. Keep the terminals open until the workers finish and the programs exit. Tomorrow, open a new session in the same folder and choose your project by name.
-
-## Where it stands
-
-Shoestring is young. It has one author, who is its only user so far, and no release yet. It runs on macOS only.
-
-<details>
-<summary><b>What is tested, and what is not yet</b></summary>
-
-- **A private repository with only `main`, and a single vendor:** both fit, and both were tested with local repositories and stand-ins, not yet on GitHub.
-- **Checks on GitHub:** long checks of a private project run on your Mac, and those of a public one can also run on GitHub. The ordinary checks of private pull requests use the included minutes of your GitHub account.
-- **After a restart of the Mac** the [memory alarm](setup.md#3-write) must be started again. Without it no build starts.
-- **Cost:** a [report](machine/README.md#what-a-merged-pull-request-costs) shows the average cost of a merged pull request at list price, and the part that went into running the factory.
-- **Updates:** once there are releases, a session asks before it updates the factory. `python3 -B update.py back` returns to the version before.
-
-</details>
-
-## Where to read on
-
-| Page | What it answers |
-| --- | --- |
-| [Project guide](orchestrator/README.md) | What you can say, permissions, saved work, recovery |
-| [Setup](setup.md) | What is written on your Mac, and how to undo it |
-| [Models](delegation/README.md) | Which model does which work, and on what evidence |
-| [Loop](loop/README.md), [Machine](machine/README.md), [Door](door/README.md), [Guard](guard/README.md) | How the programs work, and their limits |
-| [Roadmap](ROADMAP.md) | What is built, and what comes next |
-
-[MIT licence](LICENSE).
+[Project guide](orchestrator/README.md) · [MIT licence](LICENSE)

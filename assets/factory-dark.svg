@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="396" viewBox="0 0 720 396" font-family="system-ui, sans-serif" font-size="30" font-weight="600">
+  <title>Your decisions and the checks in the software factory</title>
+  <style>
+    .human { color: #f1f5fa; fill: #101822 }
+    .lead { color: #74acff; fill: #122749 }
+    .worker { color: #ffc454; fill: #382a11 }
+    .checks { color: #50d9ac; fill: #10362e }
+    .improve { color: #c3a5ff }
+    .ink { color: #c2cddb }
+    .wire { stroke: currentColor; stroke-width: 5; fill: none }
+    .box { stroke: currentColor; stroke-width: 4 }
+    .label { fill: currentColor }
+  </style>
+  <defs>
+    <path id="tip" d="M-11-10 7 0-11 10Z" fill="currentColor"/>
+  </defs>
+  <g class="human">
+    <rect x="4" y="4" width="712" height="76" rx="14" fill="currentColor"/>
+    <g stroke="currentColor" stroke-width="3">
+      <circle cx="128" cy="31" r="12"/>
+      <path d="M105 62a23 19 0 0 1 46 0Z"/>
+    </g>
+    <text x="171" y="54" font-size="35" font-weight="750">You approve the roadmap.</text>
+  </g>
+  <g class="lead">
+    <path class="wire" d="M30 80V157M158 162V87"/>
+    <use href="#tip" transform="translate(30 156) rotate(90)"/>
+    <use href="#tip" transform="translate(158 87) rotate(-90)"/>
+    <text class="label" x="47" y="130">Scope</text>
+    <text class="label" x="178" y="130">Questions</text>
+    <rect class="box" x="6" y="164" width="166" height="88" rx="13"/>
+    <text class="label" x="89" y="220" text-anchor="middle" font-size="36" font-weight="750">Lead</text>
+  </g>
+  <g class="worker">
+    <rect class="box" x="269" y="164" width="182" height="88" rx="13"/>
+    <text class="label" x="360" y="220" text-anchor="middle" font-size="36" font-weight="750">Worker</text>
+  </g>
+  <g class="checks">
+    <path class="wire" d="M685 162V87"/>
+    <use href="#tip" transform="translate(685 87) rotate(-90)"/>
+    <text class="label" x="665" y="130" text-anchor="end">Evidence</text>
+    <rect class="box" x="548" y="164" width="166" height="88" rx="13"/>
+    <text class="label" x="631" y="220" text-anchor="middle" font-size="36" font-weight="750">Checks</text>
+  </g>
+  <g class="ink">
+    <path class="wire" d="M174 220H260M453 220H539"/>
+    <use href="#tip" x="260" y="220"/>
+    <use href="#tip" x="539" y="220"/>
+    <text class="label" x="220" y="201" text-anchor="middle">Brief</text>
+    <text class="label" x="499" y="201" text-anchor="middle">Code</text>
+  </g>
+  <g class="worker">
+    <path class="wire" d="M578 254v42q0 17-17 17H377q-17 0-17-17v-34"/>
+    <use href="#tip" transform="translate(360 261) rotate(-90)"/>
+    <text class="label" x="469" y="298" text-anchor="middle">Failed check</text>
+  </g>
+  <g class="improve">
+    <path class="wire" d="M685 254v101q0 25-25 25H85q-25 0-25-25v-93"/>
+    <use href="#tip" transform="translate(60 261) rotate(-90)"/>
+    <text class="label" x="372" y="364" text-anchor="middle">An earlier check for a repeated fault</text>
+  </g>
+</svg>
