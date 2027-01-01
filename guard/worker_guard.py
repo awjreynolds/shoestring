@@ -26,7 +26,16 @@ BEFORE = {
     "declare", "typeset",
 }  # fmt: skip
 ASSIGNED = re.compile(r"([A-Za-z_]\w*)=(.*)", re.DOTALL)
-VARIABLE = re.compile(r"\$\{?(\w+)(?::\?[^}]*)?\}?")
+# Options of these words whose value is the next word.
+VALUED = {
+    "xargs": re.compile(r"-[a-zA-Z0-9]*[EIJLPRSadns]|--max-(args|procs|lines|chars)|--delimiter"),
+    "env": re.compile(r"-[a-zA-Z0-9]*[uCPS]|--unset|--chdir"),
+    "sudo": re.compile(r"-[a-zA-Z]*[CDRTUghpu]|--user|--group"),
+    "exec": re.compile(r"-[cl]*a"),
+}
+LOOKED_UP = re.compile(r"-[pvV]*[vV][pvV]*")
+VARIABLE = re.compile(r"\$\{?(\w+)(?::\?[^}]*|(:?[-=])(.*?))?\}?", re.DOTALL)
+BRACES = re.compile(r"\{([^{},]*(?:,[^{},]*)+)\}")
 RECURSIVE = re.compile(r"--recursive|-[A-Za-z]*[rR][A-Za-z]*")
 WILD = re.compile(r"[*?\[]")
 # Stands for a text that only the shell knows. It can be empty, unless a word follows it.
@@ -54,7 +63,7 @@ class Shell:
             "cd": self.enter,
             "read": self.ask_for,
             "rm": self.remove,
-            **dict.fromkeys(("case", "[", "[[", "test"), self.looked_at),
+            **dict.fromkeys(("[", "[[", "test"), self.proved),
             **dict.fromkeys(("pkill", "killall"), self.by_name),
         }
 
@@ -69,7 +78,17 @@ class Shell:
             return [UNKNOWN]
         unset = UNKNOWN if name[1].isdigit() else os.environ.get(name[1], "")
         known = self.values.get(name[1], [unset])
+        if name[2]:
+            known = known if name[2] in "-=" else [one for one in known if one]
+            return [*(filled(known) if ":" in name[2] else known), *self.default(name[3])]
         return filled(known) if ":?" in text else known
+
+    def default(self, text):
+        """Return the values of the default in `${NAME:-default}`."""
+        found = steps(text)
+        if not found:
+            return [""]
+        return self.texts(found[0][0]) if len(found) == len(found[0]) == 1 else [UNKNOWN]
 
     def printed(self, words):
         """Return what a command in `$(…)` prints, as far as its words say it."""
@@ -89,17 +108,23 @@ class Shell:
 
     def step(self, words):
         """Take one simple command: remember what it sets, and judge what it runs."""
-        words, wrapped = list(words), False
+        words, wrapped, before = list(words), False, ""
         while words:
             first = flat(words[0])
             assigned = ASSIGNED.fullmatch(first) if words[0][0][0] == "plain" else None
             if assigned:
                 value = [("plain", words[0][0][1].partition("=")[2]), *words[0][1:]]
                 self.values.setdefault(assigned[1], []).extend(self.texts(value))
-            elif first not in BEFORE and not (wrapped and first.startswith("-")):
+            elif first in BEFORE:
+                before = first
+            elif not (wrapped and first.startswith("-")):
                 break
+            elif before == "command" and LOOKED_UP.fullmatch(first):
+                return
+            elif before in VALUED and VALUED[before].fullmatch(first):
+                words.pop(0)
             wrapped = True
-            words.pop(0)
+            words = words[1:]
         if words and (judge_it := self.does.get(os.path.basename(flat(words[0])))):
             judge_it(words)
 
@@ -109,7 +134,12 @@ class Shell:
 
     def enter(self, words):
         texts = self.texts(words[-1]) if len(words) > 1 else [str(Path.home())]
-        self.folders = self.values["PWD"] = self.paths(texts)
+        # As the shell does, a cd takes `..` away by the name. An rm follows the links first.
+        paths = self.paths(texts)
+        self.go([one if UNKNOWN in one else os.path.normpath(one) for one in paths])
+
+    def go(self, folders):
+        self.folders = self.values["PWD"] = folders
 
     def paths(self, texts):
         """Return the full path of each text from each folder. An unknown start stays unknown."""
@@ -123,11 +153,22 @@ class Shell:
     def ask_for(self, words):
         self.values.update({flat(word): [UNKNOWN] for word in words[1:]})
 
-    def looked_at(self, words):
-        """Take each variable that a test or a case names as one that is not empty."""
-        for kind, text in itertools.chain(*words):
-            if kind == "var" and (name := VARIABLE.fullmatch(text)):
-                self.values[name[1]] = filled(self.value(kind, text))
+    def proved(self, words):
+        """Take a variable as not empty after a test that fails when it is empty.
+
+        Without quotes `[ -n $D ]` and `[ -d $D ]` are true for an empty one.
+        """
+        program, *rest = words
+        flag = flat(rest[0]) if rest else ""
+        rest = [word for word in rest if flat(word) not in ("]", "]]")]
+        alone = len(rest) == 1
+        if not alone and not (len(rest) == 2 and flag in ("-n", "-d", "-e", "-f")):
+            return
+        pieces = [piece for piece in rest[-1] if piece != ("text", "")]
+        name = VARIABLE.fullmatch(str(pieces[0][1])) if len(pieces) == 1 else None
+        quoted = len(rest[-1]) > 1 or alone or flat(program) == "[["
+        if name and pieces[0][0] == "var" and quoted:
+            self.values[name[1]] = filled(self.value("var", f"${name[1]}"))
 
     def by_name(self, words):
         name = os.path.basename(flat(words[0]))
@@ -142,6 +183,7 @@ class Shell:
 
     def target(self, texts):
         """Refuse a target that can be empty, or that is not surely the worker's own."""
+        texts = list(itertools.islice((one for text in texts for one in spread(text)), MOST))
         paths = self.paths(texts)
         if any(text in ("", UNKNOWN) for text in texts):
             reason = "the target of this recursive rm can be empty"
@@ -160,8 +202,10 @@ class Shell:
         """
         if path.startswith(UNKNOWN):
             return False
-        head, name = os.path.split(os.path.normpath(path.replace(UNKNOWN, "")))
+        head, name = os.path.split(path.replace(UNKNOWN, ""))
         real = Path(os.path.realpath(head), name)
+        if name in ("", ".", ".."):
+            real = Path(os.path.realpath(real))
         if self.root in real.parents:
             return True
         above = [str(one) for one in real.parents]
@@ -174,6 +218,17 @@ def filled(values):
     return [f"{UNKNOWN}set" if value in ("", UNKNOWN) else value for value in values]
 
 
+def spread(text):
+    """Yield each text that plain braces such as `{a,b}` stand for."""
+    found = BRACES.search(text)
+    if not found:
+        yield text
+        return
+    for part in found[1].split(","):
+        one = text[: found.start()] + part + text[found.end() :]
+        yield from spread(os.path.expanduser(one))
+
+
 def judge(command, folder):
     """Return the refusals of a command in a folder as rule, reason and right way."""
     shell = Shell(folder)
@@ -181,7 +236,7 @@ def judge(command, folder):
         if step == "open":
             shell.outer.append(shell.folders)
         elif step == "close":
-            shell.folders = shell.outer.pop() if shell.outer else shell.folders
+            shell.go(shell.outer.pop() if shell.outer else shell.folders)
         else:
             shell.step(step)
     return shell.refused

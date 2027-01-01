@@ -124,12 +124,22 @@ class SignedOut(OnAMac):
     def test_codex_that_does_not_tell_its_sign_in_is_refused(self):
         servers = {SERVERS: ("[]", 0)}
         self.mac.tool("codex", {"login status": ("Status unavailable", 1), **servers})
-        text = "REFUSED: codex: unknown: it does not answer. Run: codex login status. Try again"
+        need = "Codex needs a sign-in with a ChatGPT subscription. To do: "
+        text = f"REFUSED: codex: unknown: it does not answer. {need}codex login status, and try"
         self.refused(text)
         self.mac.tool("codex", {"login status": ("Logged in using an API key", 0), **servers})
-        self.refused("REFUSED: codex: signed in, and it names no subscription. Run: codex login")
+        text = "REFUSED: codex: signed in, and it names no subscription. "
+        self.refused(f"{text}{need}codex login, choose the .* ChatGPT, then check: codex login")
         self.mac.tool("codex", SIGNED_IN | servers)
         self.apply()
+
+    def test_a_variable_that_can_change_the_sign_in_is_refused_with_what_helps(self):
+        rows = [{"name": "OPENAI_API_KEY", "value": "secret"}]
+        lead = {"driver": "codex", "environment": rows}
+        self.mac.write(T3, json.dumps({"providerInstances": {"codex": lead}}))
+        said = self.refused("ChatGPT subscription. To do: to try again alone does not help. Take")
+        self.assertIn("OPENAI_API_KEY", said)
+        self.assertNotIn("secret", said)
 
 
 class Written(OnAMac):

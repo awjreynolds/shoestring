@@ -156,13 +156,14 @@ class Mac:
         answers = self.top / "answers" / name
         answers.write_text(f'echo "{name} $*" >> {self.top}/calls.txt\n{body}\n')
 
-    def trusts(self, status):
+    def trusts(self, status, enabled=True, matcher="Bash"):
         """Let Codex say this about the hook in its launch options, and nothing without one."""
         workers = json.loads(self.read(T3))["providerInstances"]
         words = shlex.split(workers["codexWorker"]["config"]["launchArgs"])
         value = next(word for word in words if word.startswith("hooks."))
         hook = tomllib.loads(value)["hooks"]["PreToolUse"][0]["hooks"][0]
-        rows = [{"command": hook["command"], "trustStatus": status}]
+        row = {"command": hook["command"], "trustStatus": status, "enabled": enabled}
+        rows = [row | {"eventName": "preToolUse", "matcher": matcher}]
         said = self.top / "hooks.txt"
         said.write_text(json.dumps({"id": 2, "result": {"data": [{"hooks": rows}]}}) + "\n")
         rest = "\n".join((self.top / "answers/codex").read_text().splitlines()[1:])

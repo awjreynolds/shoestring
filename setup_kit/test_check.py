@@ -116,8 +116,43 @@ class AllThere(OnAMac):
         for said in ("untrusted", "modified"):
             self.mac.trusts(said)
             self.assert_need("worker guard of Codex", "missing", "skips it", repair)
+        self.mac.trusts("something new")
+        self.assert_need("worker guard of Codex", "cannot tell", "does not say")
         self.mac.tool("codex", READS["codex"])
         self.assert_need("worker guard of Codex", "cannot tell", "does not say")
+
+    def test_a_trusted_hook_that_does_not_run_is_not_ok(self):
+        for more in ({"enabled": False}, {"matcher": "Read"}):
+            self.mac.trusts("trusted", **more)
+            self.assert_need("worker guard of Codex", "missing", "switched off", "switch it on")
+
+    def claude_hook(self, change):
+        """Change the group of the hook in the settings of the Claude worker."""
+        name = f"{CONFIG}/claude-worker.json"
+        found = json.loads(self.mac.read(name))
+        change(found, found["hooks"]["PreToolUse"][0])
+        self.mac.write(name, json.dumps(found))
+
+    def test_a_hook_of_claude_must_look_at_every_shell_command(self):
+        name = "worker guard of Claude Code"
+        for good in ("Read|Bash", "*", "", "^Ba", None):
+            self.claude_hook(lambda _, group, to=good: group.update(matcher=to))
+            self.assert_need(name, "ok", "calls it")
+        for bad in ("Read", "BashOutput", "Bas", "^Read$", "("):
+            self.claude_hook(lambda _, group, to=bad: group.update(matcher=to))
+            self.assert_need(name, "missing", "before each shell command", "apply")
+        self.claude_hook(lambda _, group: group.update(matcher="Bash"))
+        self.claude_hook(lambda found, _: found.update(disableAllHooks=True))
+        self.assert_need(name, "missing", "before each shell command")
+        self.claude_hook(lambda found, _: found.pop("disableAllHooks"))
+        self.claude_hook(lambda _, group: group["hooks"][0].update({"if": "Bash(git *)"}))
+        self.assert_need(name, "missing", "before each shell command")
+
+    def test_a_broken_quote_in_the_hook_of_one_worker_stops_no_other_line(self):
+        command = 'python3 "broken/worker_guard.py'
+        self.claude_hook(lambda _, group: group["hooks"][0].update(command=command))
+        self.assert_need("worker guard of Claude Code", "cannot tell", "claudeWorker are broken")
+        self.assert_need("worker guard of Codex", "ok", "calls it")
 
     def test_a_hook_calls_a_guard_that_is_gone(self):
         guard = self.mac.root / "guard/worker_guard.py"
@@ -292,8 +327,12 @@ class SomethingMissing(OnAMac):
     def test_a_key_is_no_subscription(self):
         self.mac.tool("claude", {"auth status --json": ('{"loggedIn": true}', 0)})
         self.mac.tool("codex", {"login status": ("Logged in using an API key", 0)})
-        self.assert_need("Claude Code", "cannot tell", "names no subscription")
-        self.assert_need("Codex", "cannot tell", "names no subscription")
+        for name, program, plan, status in (
+            ("Claude Code", "claude auth login", "Claude", "claude auth status"),
+            ("Codex", "codex login", "ChatGPT", "codex login status"),
+        ):
+            repair = f"{program}, choose the sign-in with {plan}, then check: {status}"
+            self.assert_need(name, "cannot tell", "names no subscription", repair)
 
     def test_a_tool_that_does_not_answer(self):
         self.mac.tool("t3", {"--version": ("t3 v0.1.18", 0), "usage limits": ("", None)})
@@ -436,6 +475,7 @@ class SignIns(OnAMac):
         self.instance("claudeWorker", "claudeAgent", environment=rows)
         name = "Claude Code of claudeWorker"
         self.assert_need(name, "cannot tell", "^unknown: ANTHROPIC_API_KEY in", "claude auth")
+        self.assert_need(name, "cannot tell", "^unknown", "to try again alone does not help. Take")
         self.assertNotIn("secret", self.mac.run("check").stdout)
         self.instance("claudeWorker", "claudeAgent", environment=rows[1:])
         self.assert_need("Claude Code", "ok", "signed in")

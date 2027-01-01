@@ -236,16 +236,37 @@ def trust_command(instances, name):
     return seat("openai", instances, name)._replace(home=own).command(codex_hook())
 
 
+def covers_bash(matcher):
+    """Say whether a hook with this matcher looks at shell commands.
+
+    Plain names with `|` between them are whole names. Everything else is a pattern.
+    """
+    if matcher in (None, "", "*"):
+        return True
+    if re.fullmatch(r"[\w|]+", str(matcher)):
+        return "Bash" in matcher.split("|")
+    try:
+        return bool(re.search(str(matcher), "Bash"))
+    except re.error:
+        return False
+
+
 def hook_commands(found):
-    """Return each command that settings in JSON run before a shell command."""
+    """Return each command that settings in JSON run before every shell command."""
+    if isinstance(found, dict) and found.get("disableAllHooks"):
+        return []
     groups = table(found, "hooks").get("PreToolUse")
     calls = [
         call
         for group in (groups if isinstance(groups, list) else [])
         if isinstance(group, dict) and isinstance(group.get("hooks"), list)
+        if covers_bash(group.get("matcher"))
         for call in group["hooks"]
     ]
-    commands = [call.get("command") for call in calls if isinstance(call, dict)]
+    # A call with `if` runs for some commands only.
+    commands = [
+        call.get("command") for call in calls if isinstance(call, dict) and "if" not in call
+    ]
     return [text for text in commands if isinstance(text, str)]
 
 

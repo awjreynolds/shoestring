@@ -59,6 +59,24 @@ class Rules(Worker):
         )
         self.all_give("killall", "killall node", "true || killall node")
 
+    def test_an_option_with_a_value_before_the_program(self):
+        self.all_give(
+            "pkill",
+            "echo x | xargs -n 1 pkill",
+            "echo x | xargs -0 -P 4 -I {} pkill {}",
+            "echo x | xargs --max-args 1 pkill",
+            "sudo -u root pkill x",
+            "env -u A B=1 pkill x",
+            "command -p pkill x",
+        )
+        self.all_give("killall", "echo x | xargs -n 1 killall")
+        self.all_give("", "echo x | xargs -n 1 echo pkill", "sudo -u pkill ls")
+
+    def test_a_look_at_where_a_program_is_passes(self):
+        self.all_give(
+            "", "command -v pkill", "command -V pkill", "command -v killall >/dev/null && ls"
+        )
+
     def test_a_text_that_names_a_command_passes(self):
         self.all_give(
             "",
@@ -99,6 +117,50 @@ class Rules(Worker):
             'rm -rf "$(git rev-parse --show-toplevel)/build"',
             'while read -r d; do rm -rf "$d/out"; done < list',
         )
+
+    def test_only_a_test_that_proves_it_makes_a_variable_not_empty(self):
+        for proof in (
+            '[ -n "$D" ]', '[ "$D" ]', "[[ -n $D ]]", "[[ -n $D && -w $D ]]", '[ -d "$D" ]',
+            '[ -e "$D" ]', '[ -f "${D}" ]', 'test -n "$D"', '[ -n "${D:-}" ]',
+        ):  # fmt: skip
+            self.all_give("", f'D=$(cat kept); {proof} && rm -rf "$D"')
+        for none in (
+            'test -z "$D"', '[ -z "$D" ]', '[ ! -n "$D" ]', '[ -n "$D/x" ]', "[ -n $D ]",
+            "[ -d $D ]", '[ "$D" = "" ]', '[ -n "$E" ]', "[ ]", 'case "$D" in',
+        ):  # fmt: skip
+            self.all_give("rm variable", f'D=; {none} && rm -rf "$D"')
+        self.all_give("rm outside", 'D=; test -z "$D" && rm -rf "$D/"')
+
+    def test_a_default_is_one_of_the_values(self):
+        self.all_give(
+            "",
+            'rm -rf "${NOWHERE_SET:-build}"',
+            "rm -rf ${NOWHERE_SET:-$PWD/build}/x",
+            "rm -rf ${NOWHERE_SET:-${PWD}/build}",
+            'rm -rf "${NOWHERE_SET:-/tmp/own}"',
+        )
+        self.all_give(
+            "rm outside",
+            'rm -rf "${NOWHERE_SET:-../peer}/dist"',
+            'rm -rf "${NOWHERE_SET:-$HOME/cache}/dist"',
+            "rm -rf ${NOWHERE_SET:-~/cache}",
+            "rm -rf ${NOWHERE_SET:-${HOME}/cache}",
+            "rm -rf ${NOWHERE_SET:=../peer}",
+            "OUT=../peer; rm -rf ${OUT:-build}",
+        )
+        self.all_give("rm variable", 'rm -rf "${NOWHERE_SET:-}"')
+
+    def test_each_word_of_a_brace_counts(self):
+        self.all_give(
+            "rm outside",
+            "rm -rf {build,../peer}",
+            "rm -rf {build,{docs,../peer}}",
+            "rm -rf build/{a,../../x}",
+            "rm -rf {build,~/x}",
+        )
+        self.all_give("rm wildcard", "rm -rf /tmp/{job43*,*}")
+        self.all_give("", "rm -rf {build,docs}", "rm -rf /tmp/{job43*,own}", "rm -rf build/{a,b}/c")
+        self.assertEqual(len(worker_guard.judge("rm -rf ../" + "{a,b}" * 60, self.tree)), 1)
 
     def test_a_wildcard_needs_a_name_outside_the_worktree(self):
         self.all_give(
@@ -169,6 +231,22 @@ class Rules(Worker):
         (self.tree / "away").symlink_to(self.home)
         self.all_give("rm outside", "rm -rf away/x")
         self.all_give("", "rm -rf away")
+
+    def test_a_folder_above_a_link_is_the_one_of_its_real_place(self):
+        (self.home / "outside").mkdir()
+        (self.tree / "away").symlink_to(self.home / "outside")
+        self.all_give(
+            "rm outside", "rm -rf away/../data", "rm -rf away/", "cd away && rm -rf ../data"
+        )
+        self.all_give("", "cd away; cd ..; rm -rf build", "cd away/.. && rm -rf build")
+
+    def test_the_folder_comes_back_at_the_end_of_a_subshell(self):
+        self.all_give(
+            "rm outside",
+            'cd ..; (cd /tmp); rm -rf "$PWD/cache"',
+            f'cd ..; (cd {self.tree}); rm -rf "$PWD/cache"',
+        )
+        self.all_give("", '(cd ..); rm -rf "$PWD/build"')
 
     def test_outside_a_worktree_only_scratch_is_own(self):
         self.all_give("rm outside", "rm -rf build", folder="..")

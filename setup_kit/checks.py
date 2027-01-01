@@ -175,22 +175,33 @@ def signed_in(seat, name):
     """Look at the sign-in of one instance: with its own program and its own home."""
     known = VENDORS[seat.vendor]
     status = {"anthropic": "auth status --json", "openai": "login status"}[seat.vendor]
+    plan = {"anthropic": "Claude", "openai": "ChatGPT"}[seat.vendor]
     answer = seat.ask(*status.split())
     if answer.absent:
         if seat.program == known.tool:
             return Need(name, MISSING, "not installed", known.install)
         return Need(name, MISSING, f"there is no program {seat.program}", T3_PROVIDERS)
     if seat.variables:
-        text = f"unknown: {', '.join(seat.variables)} in T3 Code can change the sign-in"
-        return Need(name, UNKNOWN, text, seat.command(status))
+        names = ", ".join(seat.variables)
+        text = f"unknown: {names} in T3 Code can change the sign-in"
+        repair = (
+            f"to try again alone does not help. Take {names} out of this instance in "
+            f"{T3_PROVIDERS}, then check: {seat.command(status)}"
+        )
+        return Need(name, UNKNOWN, text, repair)
     said = {"anthropic": claude, "openai": codex}[seat.vendor](answer)
     if said is None:
-        return Need(name, UNKNOWN, "unknown: it does not answer", seat.command(status))
+        repair = f"{seat.command(status)}, and try again when it answers"
+        return Need(name, UNKNOWN, "unknown: it does not answer", repair)
     if said == "":
         return Need(name, MISSING, "nobody is signed in", seat.command(known.sign_in))
     if said != "subscription":
         text = "signed in, and it names no subscription"
-        return Need(name, UNKNOWN, text, seat.command(known.sign_in))
+        repair = (
+            f"{seat.command(known.sign_in)}, choose the sign-in with {plan}, then check: "
+            f"{seat.command(status)}"
+        )
+        return Need(name, UNKNOWN, text, repair)
     return Need(name, OK, "signed in with a subscription")
 
 
@@ -388,8 +399,16 @@ def end(server):
         os.killpg(server.pid, signal.SIGKILL)
 
 
+def state(row):
+    """Return the trust of a hook in the list of Codex, or "off" when it does not run."""
+    live = row["enabled"] and row["eventName"] == "preToolUse" and mac.covers_bash(row["matcher"])
+    return row["trustStatus"] if live else "off"
+
+
 def trust(folder, command, program, arguments):
     """Return what Codex says about a hook of a worker, such as trusted or untrusted, or nothing.
+
+    It is "off" when the user switched the hook off, or when it does not look at shell commands.
 
     Codex gets the launch arguments of the worker, because the hook is one of them.
     """
@@ -420,7 +439,7 @@ def trust(folder, command, program, arguments):
             said = json.loads(line)
             if said.get("id") == 2:
                 rows = [row for entry in said["result"]["data"] for row in entry["hooks"]]
-                return next((r["trustStatus"] for r in rows if r.get("command") == command), "")
+                return next((state(row) for row in rows if row.get("command") == command), "")
     except (OSError, ValueError, KeyError, TypeError):
         return ""
     finally:
@@ -436,11 +455,12 @@ def guarded(row, name, held):
     arguments = str(mac.table(held.get(worker), "config").get("launchArgs") or "")
     try:
         command = mac.worker_hook(vendor, arguments)
+        called = mac.guard_file(command) if command else None
     except ValueError as error:
         return Need(name, UNKNOWN, f"the settings of {worker} are broken: {error}", ANSWERS)
-    if not command:
-        return Need(name, MISSING, f"no hook of {worker} calls it", ANSWERS)
-    called = mac.guard_file(command)
+    if not called:
+        text = f"no hook of {worker} calls it before each shell command"
+        return Need(name, MISSING, text, ANSWERS)
     if not called.exists():
         return Need(name, MISSING, f"the hook calls {called}, which is gone", ANSWERS)
     if not os.access(called, os.R_OK):
@@ -453,7 +473,10 @@ def guarded(row, name, held):
     repair = f"{mac.trust_command(held, worker)}, then type /hooks and trust it"
     if said in ("untrusted", "modified"):
         return Need(name, MISSING, "Codex skips it until you trust it", repair)
-    if not said:
+    if said == "off":
+        repair = f"{mac.trust_command(held, worker)}, then type /hooks and switch it on"
+        return Need(name, MISSING, "the hook is switched off in Codex", repair)
+    if said != "trusted":
         return Need(name, UNKNOWN, "Codex does not say whether it trusts it", repair)
     return Need(name, OK, "the hook calls it")
 

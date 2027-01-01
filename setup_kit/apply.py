@@ -369,8 +369,8 @@ def codex_signed_in(rows, held):
             raise Refused(f"REFUSED: {need.name}: {need.text}. Repair: {need.repair}")
         if need.state != checks.OK:
             raise Refused(
-                f"REFUSED: {need.name}: {need.text}. Run: {need.repair}. Try again when it "
-                "answers and setup.py check says ok"
+                f"REFUSED: {need.name}: {need.text}. Codex needs a sign-in with a ChatGPT "
+                f"subscription. To do: {need.repair}"
             )
 
 

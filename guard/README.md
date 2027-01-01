@@ -11,6 +11,8 @@
 
 The scratch folders are `/tmp` and the temporary folder of the user. There a target needs a name: `/tmp/job43*` and `${TMPDIR}rehearse-*` pass, `/tmp/*` does not.
 
+A variable counts as not empty after a test that fails when it is empty: `[ -n "$D" ]`, `[ "$D" ]`, `[[ -n $D ]]`, or `-d`, `-e` and `-f`. `-z` proves nothing. A default as in `${OUT:-build}` and each word of `{a,b}` are judged like a target. Before `..` a link leads to its real place.
+
 The guard needs no list of projects and asks no other program. A text that only mentions `pkill` passes.
 
 ## Where it hangs
