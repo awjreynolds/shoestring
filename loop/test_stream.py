@@ -970,8 +970,7 @@ accepted, but another list than the recorded one: {}
 
     def test_the_notices_of_the_memory_alarm_wake_once_and_its_own_gate_does_not(self):
         self.gate.parent.mkdir()
-        own = "Closed by the memory alarm at 01 Jan 13:05:00 24% free, 0 build processes, 0.0GB: \n"
-        self.gate.write_text(own)
+        self.gate.with_name("CLOSED-FOR-MEMORY").write_text("24% free.\n")
         self.silent()
         self.gate.with_name("MEMORY-NOTICE").write_text("Build queue waits for memory.\n")
         self.gate.with_name("MEMORY-GROWTH").write_text("One grows.\nAnother grows.\n")
@@ -979,7 +978,7 @@ accepted, but another list than the recorded one: {}
         for line in ("Build queue waits for memory.", "One grows.", "Another grows."):
             self.assertIn(f"PROBLEM: {line}\n", out)
         self.silent()
-        self.gate.write_text(own + "Keep it closed.\n")
+        self.gate.write_text("Closed by the memory alarm. Keep it closed.\n")
         self.assertIn("Keep it closed.", self.told())
 
     def test_a_missing_program_for_long_checks_is_told(self):

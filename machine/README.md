@@ -18,20 +18,20 @@ A command starts when it is its turn, a slot is free and the memory gauge (`sysc
 
 So the memory of the Mac is used, and sometimes it runs short. Then these brakes work, in this order:
 
-1. **Below 25%** the alarm closes the gate. Nothing new starts, and what runs goes on. The Mac can be slow for a while.
-2. **The gate opens by itself** when each look of two minutes found 30% or more, all builds within their limit and the battery not low. A look without an answer, or a new start of the alarm, begins the two minutes anew. Nobody has to do anything.
+1. **Below 25%** the alarm writes the gate file `CLOSED-FOR-MEMORY`. Nothing new starts, and what runs goes on. The Mac can be slow for a while.
+2. **The gate opens by itself** when each look of two minutes found 30% or more and all builds within their limit. A look without an answer, more than 30 seconds between two looks, or a new start of the alarm begins the two minutes anew. Nobody has to do anything.
 3. **Above `job_gb`** that one command ends.
 4. **Below 15% every running command ends**, and each must be run again. What they had done since their start is lost, also for a long build that was nearly done. What is committed stays. With more slots more is lost at once.
 
-The alarm opens only the gate `CLOSED` with exactly the words that it wrote for memory. A gate for the battery, `CLOSED-FOR-WORK` and a gate with any other text stay until a person or the lead removes them. To keep a gate of the alarm closed, add a line to it.
+`CLOSED-FOR-MEMORY` belongs to the alarm alone. Whoever wants the queue to stay closed writes `CLOSED` for danger or `CLOSED-FOR-WORK` for work, in the same folder. Only the user removes `CLOSED`, and the lead removes `CLOSED-FOR-WORK`. A battery below 40% closes `CLOSED`.
 
 ## What the alarm tells about memory
 
-None of this holds a command back, and nothing leaves the Mac. Programs appear by name only, never a file or a window.
+None of this holds a command back or the alarm up, and nothing leaves the Mac. When its thread ends, the log says so once and the alarm goes on. Programs appear by name only, never a file or a window.
 
 - **Traffic.** The line of each minute in `memory-alarm.log` gives the pages a second that went out (compressed or swapped), came back, and did both at once. Each is the highest 30 seconds that ended in that minute. `traffic unknown`: `vm_stat` gave too few answers for 30 seconds.
 - **Notice.** When memory has held a command for ten minutes, with a free slot or behind the alarm's own gate, macOS shows one notice. It names the three largest programs that run in no slot, with their helpers. `status` shows it and the watcher wakes the lead once. It ends after 30 seconds in which memory held nobody, with a line in the log.
-- **Growth.** A program that was at least 0.1 GB larger at each of six hourly looks in a row gets one line in the log, and the lead is woken once. A new start of the alarm begins the six anew.
+- **Growth.** A program that was at least 0.1 GB larger at each of six hourly looks in a row gets one line in the log, and the lead is woken once. A look without an answer, or a new start of the alarm, begins the six anew.
 
 ## How many slots
 

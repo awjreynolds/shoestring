@@ -337,7 +337,11 @@ class QueueTest(Machine):
         self.assertEqual(self.finish("true")[0], 0)
 
     def test_each_gate_file_alone(self):
-        for gate, words in ((self.danger, "because of danger"), (self.work, "for work")):
+        for gate, words in (
+            (self.danger, "because of danger"),
+            (self.work, "for work"),
+            (self.memory, "Nothing to do: the memory alarm opens it by itself"),
+        ):
             with self.subTest(gate.name):
                 gate.write_text("Test reason.\n")
                 job = self.start("true")
@@ -364,9 +368,7 @@ class QueueTest(Machine):
         job = self.start("true")
         self.still_waits(job)
         self.danger.unlink()
-        said = self.ends_well(job)
-        self.assertIn("because of danger", said)
-        self.assertIn("The memory alarm opens it when it closed it for memory", said)
+        self.assertIn("because of danger", self.ends_well(job))
 
     def test_danger_while_waiting(self):
         self.level.write_text("29\n")

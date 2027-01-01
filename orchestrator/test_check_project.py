@@ -255,9 +255,8 @@ class CheckProject(Start):
         self.assertEqual(said.count("before_push"), 1, said)
         self.assertIn("no before_push", said)
 
-    def test_long_checks_need_their_program(self):
-        file = self.shop.file
-        tables = [
+    def hosted_tables(self):
+        return [
             "[machines]",
             'workflow = "checks.yml"',
             f"approved = {json.dumps(str(self.shop.work / 'approved.json'))}",
@@ -267,7 +266,10 @@ class CheckProject(Start):
             'needs = [{base = "trunk", suites = ["unit"], changed = ".*"}]',
             '[hosted]\nname = "x"\nsuites = {unit = 1}\n',
         ]
-        original = file.read_text() + "\n".join(["", *tables])
+
+    def test_long_checks_need_their_program(self):
+        file = self.shop.file
+        original = file.read_text() + "\n".join(["", *self.hosted_tables()])
         other = ["python3", str(FACTORY / "loop/hosted.py"), "ask", "abc", "run", "lead"]
         file.write_text(
             f'{original}[[lead.children]]\nname = "asks"\ncommand = {json.dumps(other)}\n'
@@ -282,6 +284,28 @@ class CheckProject(Start):
         code, said = self.shop.check()
         self.assertEqual(code, 0, said)
         self.assertIn("START long checks: ", said)
+
+    def test_the_lines_for_long_checks_can_always_be_pasted(self):
+        file = self.shop.file
+        none = re.sub(r"(?m)^\[\[lead\.children\]\]\n(?:[^\[\n].*\n|\n)*", "", file.read_text())
+        none += "\n".join(["", *self.hosted_tables()])
+        odd = file.with_name("shop \U0001f4e6 \x7f.toml")
+        empty = none.replace("[lead]\n", "[lead]\nchildren = []\n")
+        for path, text in ((odd, none), (file, empty)):
+            with self.subTest(path.name):
+                path.write_text(text)
+                code, said = self.call("check-project.py", "--settings", path)
+                self.assertEqual(code, 1, said)
+                self.assertIn("take out a line `children = []`", said)
+                self.assertIn("add the program inside", said)
+                lines = said.split(f"Add these lines to {path}:\n")[1].splitlines()[:3]
+                added = "\n".join(line.strip() for line in lines)
+                pasted = tomllib.loads(text.replace("children = []\n", "") + added)
+                self.assertEqual(pasted["lead"]["children"][0]["command"][-2], str(path))
+                path.write_text(text.replace("children = []\n", "") + added + "\n")
+                code, said = self.call("check-project.py", "--settings", path)
+                self.assertEqual(code, 0, said)
+                self.assertRegex(said, r"(?m)^START long checks: .* run$")
 
     def test_all_is_there(self):
         before = self.files(self.home)
@@ -545,7 +569,13 @@ class CheckProject(Start):
         self.no("the memory alarm left no mark")
         mark.touch()
         (self.top / "slots/CLOSED").write_text("memory was full")
-        self.no("only the user opens any other: memory was full")
+        self.no("only the user opens them: memory was full")
+
+    def test_the_gate_for_memory_is_no_fault(self):
+        (self.top / "slots/CLOSED-FOR-MEMORY").write_text("24% free")
+        code, said = self.shop.check()
+        self.assertEqual(code, 0, said)
+        self.assertIn("ok  builds wait for memory: CLOSED-FOR-MEMORY opens by itself", said)
 
     def test_an_approval_without_the_grant(self):
         shutil.copy(FACTORY / "loop/merge-when-green.py", self.factory / "loop")

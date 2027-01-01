@@ -73,7 +73,7 @@ When `dot-seen.json` is missing, as at the first start, the watcher prints `ALRE
 | `repository`, `checkout` | Which pull requests and runs GitHub is asked for, and the folder by which T3 knows the project |
 | `word` under `[threads]` | The word before the number in the titles of the threads, such as `Task` in `Task 12: a title` |
 | `folder`, `goal` under `[paths]` | What was told (`watch-place.json`), what was held back and why (`watch-quiet.log`), the steps of `--after` (`watch-steps.json`), the lock (`watch.lock`); the log with the `NEEDS LEAD` lines |
-| `folder`, `home`, `closed`, `closed_for_work` under `[lead]` | `rounds/PID.txt`, the folder that holds `.codex`, and the two files that close the build queue. The last may be absent: then it is `CLOSED-FOR-WORK` beside the other |
+| `folder`, `home`, `closed`, `closed_for_work` under `[lead]` | `rounds/PID.txt`, the folder that holds `.codex`, and the two files that close the build queue until somebody removes them. The last may be absent: then it is `CLOSED-FOR-WORK` beside the other. `CLOSED-FOR-MEMORY` opens by itself, so the watcher does not tell it |
 
 A project may lack each of these. Then the watcher does not look for it:
 

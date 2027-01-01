@@ -1,18 +1,20 @@
 """What the memory alarm tells beside its gate: traffic, a queue that memory holds, growth.
 
-Nothing here holds a command back. `top` and `osascript` run in a thread of their own, so a look of
-the alarm waits for neither. A program appears with its name alone, never with a file or a window.
+Nothing here holds a command back or the alarm up: all but `vm_stat` runs in a thread of its own.
+A program appears with its name alone, never with a file or a window.
 The two files lie in the folder of the queue: capacity.py shows HELD, loop/watch.py tells both.
 """
 
 import collections
+import contextlib
 import ctypes
 import itertools
+import os
 import re
 import subprocess
 import time
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event, Thread
 
 import shares
 from keeper import libproc
@@ -80,11 +82,12 @@ def path_of(pid):
 
 
 def program_of(path):
-    """Return the app that a helper belongs to, or the name of the file without its version."""
+    """Return the app of a helper, or the name of the file. No other folder gives a name."""
     if app := re.search(r"/([^/]+)\.app/", path):
         return app[1]
-    names = [name for name in path.split("/") if not re.fullmatch(r"[\d.]*|versions", name)]
-    return names[-1] if names else ""
+    version = re.search(r"([^/]+)/versions/[\d.]+$", path)
+    name = version[1] if version else path.rpartition("/")[2]
+    return "a program without a name" if re.fullmatch(r"[\d.]+", name) else name
 
 
 def outside(folder):
@@ -103,7 +106,9 @@ def outside(folder):
         raise ValueError("top lists no process")
 
     def in_slot(pid):
-        while pid in found and pid > 1:
+        for _ in found:  # A table in which the parents run in a circle ends too.
+            if pid not in found or pid <= 1:
+                return False
             pid, group, _ = found[pid]
             if group in inside:
                 return True
@@ -123,66 +128,105 @@ def send(text):
 
 
 class Notice:
-    """What the alarm remembers about its commands that wait and about programs outside.
+    """Tell of commands that wait and of programs outside, in a thread of its own.
 
-    `since` tells when memory began to hold each waiting command, `held` when it last held one.
+    The alarm hands over the facts of each look and never waits. The thread takes the newest ones.
+    Whatever fails here, the alarm goes on. `since` tells when memory began to hold each waiting
+    command, `free` since when it holds none. `wanted` is what the files do not say yet.
     """
 
-    def __init__(self, folder, say):
-        self.folder, self.say = Path(folder), say
-        self.beside = ThreadPoolExecutor(1)
-        self.hourly = self.asked = self.sent = None
+    def __init__(self, folder, say, held, why):
+        self.folder, self.say, self.held, self.why = Path(folder), say, held, why
+        self.facts, self.fresh, self.gone, self.errors = None, Event(), False, {}
         self.due, self.readings, self.growing = float("-inf"), collections.deque(maxlen=LOOKS), {}
-        self.since, self.held = {}, None
+        self.since, self.free, self.wanted = {}, None, {}
         # An alarm that starts again does not repeat the notice of the one before.
-        self.told = (self.folder / HELD).exists()
+        self.told = os.path.exists(self.folder / HELD)
+        self.thread = Thread(target=self.run, daemon=True)
+        with contextlib.suppress(RuntimeError, MemoryError):  # `look` says that it does not run.
+            self.thread.start()
 
     def log(self, text):
         self.say(f"{time.strftime('%d %b %H:%M:%S')} {text}")
 
-    def result(self, future):
-        """Return what a call beside the looks gave, or None after a line about its error."""
-        try:
-            return future.result()
-        except (OSError, ValueError, subprocess.SubprocessError) as error:
-            self.log(f"no answer for the notice: {error!r}")
-            return None
+    def look(self, *facts):
+        """Hand over the time, the level and the GB of the builds."""
+        self.facts = facts
+        self.fresh.set()
+        if not self.gone and not self.thread.is_alive():
+            self.gone = True
+            self.log("the thread for notices does not run. The alarm goes on without notices")
 
-    def look(self, now, waiting, reason):
-        """Take the commands that memory holds back now, by name, and why."""
-        if self.sent and self.sent.done():
-            self.result(self.sent)
-            self.sent = None
-        self.grow(now)
-        if waiting or self.held is None:
-            self.held = now
-        if waiting:
-            self.since = {name: self.since.get(name, now) for name in waiting}
-            waited = now - min(self.since.values())
-            if waited >= WAIT and not self.told:
-                self.tell(waited, reason)
-        elif now - self.held >= CALM:
-            self.since, self.asked = {}, None
+    def run(self):
+        while True:
+            self.fresh.wait()
+            self.fresh.clear()
+            self.step(*self.facts)
+
+    def step(self, now, level, _):
+        self.attempt("growth", self.grow, now)
+        self.attempt("wait", self.wait, now, level)
+        for name in (HELD, GROWTH):
+            self.attempt(name, self.put, name)
+
+    def attempt(self, what, call, *words):
+        """Return the answer of a call, or None after a line about its error, once in a row."""
+        try:
+            answer = call(*words)
+        except (Exception, SystemExit) as error:  # noqa: BLE001 - no error may end the notices
+            if self.errors.get(what) != repr(error):
+                self.log(f"no answer for the notice, {what}: {error!r}")
+            self.errors[what] = repr(error)
+            return None
+        self.errors.pop(what, None)
+        return answer
+
+    def put(self, name):
+        """Bring one file up to date. After an error the next look tries again."""
+        text = self.wanted.get(name)
+        if text:
+            safe_write.replace(self.folder / name, text)
+        elif text is not None:
+            (self.folder / name).unlink(missing_ok=True)
+        self.wanted[name] = None
+
+    def wait(self, now, level):
+        """Tell once when memory has held a command for WAIT seconds, and when it holds none."""
+        if first := self.first(now, level):
+            if now - first[0] >= WAIT and not self.told:
+                self.tell()
+            return
+        self.free = now if self.free is None else self.free
+        if now - self.free >= CALM:
+            self.since = {}
             if self.told:
-                (self.folder / HELD).unlink(missing_ok=True)
-                self.told = False
+                self.told, self.wanted[HELD] = False, ""
                 self.log("memory holds the build queue no longer")
 
-    def tell(self, waited, reason):
-        """Ask `top` first. A later look tells, also when `top` gave no answer."""
-        if self.asked is None:
-            self.asked = self.beside.submit(outside, self.folder)
-        if not self.asked.done():
+    def first(self, now, level):
+        """Return since when memory holds the command that it holds longest, or None."""
+        waiting = self.held(level)
+        if not waiting:
+            return None
+        self.free, begun = None, (now, time.strftime("%H:%M"))
+        self.since = {name: self.since.get(name, begun) for name in waiting}
+        return min(self.since.values())
+
+    def tell(self):
+        """Show the notice with the largest programs, when memory still holds the queue."""
+        reading = self.attempt("top", outside, self.folder)
+        # `top` can take long, so the newest facts decide.
+        now, level, total = self.facts
+        first = self.first(now, level)
+        if first is None or now - first[0] < WAIT:
             return
-        reading, self.asked, self.told = self.result(self.asked), None, True
-        clock = time.strftime("%H:%M", time.localtime(time.time() - waited))
-        text = f"Build queue waits for memory since {clock}: {reason}."
+        text = f"Build queue waits for memory since {first[1]}: {self.why(level, total)}."
         if reading:
             largest = reading[1].most_common(LARGEST)
             text += f" Outside the factory: {', '.join(self.sized(*row) for row in largest)}."
+        self.told, self.wanted[HELD] = True, text + "\n"
         self.log(text)
-        self.sent = self.beside.submit(send, text)
-        safe_write.replace(self.folder / HELD, text + "\n")
+        self.attempt("osascript", send, text)
 
     def sized(self, name, size):
         """Say how large a program is, and what it grew since the first hourly look that has it."""
@@ -193,17 +237,16 @@ class Notice:
 
     def grow(self, now):
         """Once an hour tell each program that was larger at each of the last LOOKS looks."""
-        if self.hourly is None and now >= self.due:
-            self.due = now + HOUR
-            self.hourly = self.beside.submit(outside, self.folder)
-        if self.hourly is None or not self.hourly.done():
+        if now < self.due:
             return
-        reading, self.hourly = self.result(self.hourly), None
+        self.due = now + HOUR
+        reading = self.attempt("top", outside, self.folder)
         if reading is None:
-            return
-        self.readings.append(reading)
+            self.readings.clear()
+        else:
+            self.readings.append(reading)
         before, self.growing = self.growing, {}
-        for name, size in reading[1].items():
+        for name, size in reading[1].items() if reading else ():
             sizes = [row[1].get(name, size) for row in self.readings]
             steps = [new - old for old, new in itertools.pairwise(sizes)]
             if len(steps) == LOOKS - 1 and min(steps) >= STEP:
@@ -211,8 +254,4 @@ class Notice:
                 self.growing[name] = before.get(name) or text + self.sized(name, size)
         for name in self.growing.keys() - before.keys():
             self.log(self.growing[name])
-        if self.growing:
-            text = "".join(f"{line}\n" for line in self.growing.values())
-            safe_write.replace(self.folder / GROWTH, text)
-        else:
-            (self.folder / GROWTH).unlink(missing_ok=True)
+        self.wanted[GROWTH] = "".join(f"{line}\n" for line in self.growing.values())
