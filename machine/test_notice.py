@@ -221,6 +221,32 @@ class NoticeTest(Machine):
         self.assertTrue(self.sent[0].endswith("30% needed."), self.sent)
         self.assertIn("no top", self.said.getvalue())
 
+    def test_a_wait_that_ends_while_top_looks(self):
+        def withdraw():
+            self.ticket.close()
+            self.occupy("line/2-2")
+
+        for name, change in (
+            ("memory is there", lambda: setattr(self, "percent", 70)),
+            ("only a younger command waits", withdraw),
+            ("nobody waits", lambda: self.ticket.close()),
+        ):
+
+            def top(folder, change=change):
+                change()
+                self.alarm.look()
+                return self.top(folder)
+
+            with self.subTest(name), mock.patch.object(notice, "outside", top):
+                for old in (self.slots / "line").iterdir():
+                    old.unlink()
+                self.percent, self.alarm = 27, self.program.Alarm()
+                self.alarm.notice.due = float("inf")
+                self.ticket = self.occupy("line/1-2")
+                self.look_for(602)
+                self.assertEqual((self.sent, self.held.exists()), ([], False))
+                self.assertNotIn("Build queue", self.said.getvalue())
+
     def test_the_two_quiet_minutes_have_their_own_words(self):
         self.occupy("line/1-2")
         self.percent = 24

@@ -10,7 +10,7 @@ the gate is closed. Without a fresh mark heavy.py starts nothing. The alarm ends
 covers builds started beside heavy.py, which the queue cannot see.
 CLOSED-FOR-MEMORY is its own gate. It removes it when each look of OPEN_SECONDS found room for a
 start. A look without an answer, a pause between two looks, or a new start of the alarm begins the
-time anew. A low battery closes CLOSED, and only a person or the lead removes that.
+time anew. A low battery closes CLOSED, and only the user removes that.
 After the mark it measures the traffic of the memory and tells who waits for it: notice.py.
 Paths: MARK, LOCK and LOG in heavy.py, beside the folder of the slots.
 """
@@ -103,9 +103,12 @@ def battery():
 
 
 def say(line):
-    """Print a line. A log that cannot be written does not stop the alarm."""
+    """Print a line. A log that cannot be written does not stop the alarm.
+
+    Two threads call this, so the line and its end go out in one write.
+    """
     try:
-        print(line, flush=True)
+        print(f"{line}\n", end="", flush=True)
     except OSError:
         return
 

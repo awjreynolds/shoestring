@@ -23,7 +23,7 @@ So the memory of the Mac is used, and sometimes it runs short. Then these brakes
 3. **Above `job_gb`** that one command ends.
 4. **Below 15% every running command ends**, and each must be run again. What they had done since their start is lost, also for a long build that was nearly done. What is committed stays. With more slots more is lost at once.
 
-`CLOSED-FOR-MEMORY` belongs to the alarm alone. Whoever wants the queue to stay closed writes `CLOSED` for danger or `CLOSED-FOR-WORK` for work, in the same folder. These two stay until a person or the lead removes them. A battery below 40% closes `CLOSED`.
+`CLOSED-FOR-MEMORY` belongs to the alarm alone. Whoever wants the queue to stay closed writes `CLOSED` for danger or `CLOSED-FOR-WORK` for work, in the same folder. Only the user removes `CLOSED`, and the lead removes `CLOSED-FOR-WORK`. A battery below 40% closes `CLOSED`.
 
 ## What the alarm tells about memory
 

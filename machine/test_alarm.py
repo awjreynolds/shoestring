@@ -487,6 +487,13 @@ class GateTest(Machine):
             self.alarm.look()
         self.assertEqual(there, [False])
 
+    def test_a_line_of_the_log_is_one_write(self):
+        log = mock.Mock()
+        with contextlib.redirect_stdout(log):
+            self.program.say("a line")
+        written = [call.args[0] for call in log.write.call_args_list if call.args[0]]
+        self.assertEqual(written, ["a line\n"])
+
     def test_the_other_gates_stay_and_do_not_hold_this_one(self):
         self.close()
         words = self.memory.read_text()

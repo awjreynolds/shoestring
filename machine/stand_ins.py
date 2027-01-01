@@ -1,7 +1,7 @@
 """A private machine for the tests: its own slots, settings, projects and alarm.
 
-sysctl, ps, pmset, vm_stat, top and osascript are stand-ins that print a file, so no test needs a full memory. The limit of
-one job is 300 MB. Outside macOS /proc answers the two questions about the memory of a process.
+sysctl, ps, pmset, vm_stat, top and osascript are stand-ins that print a file, so no test needs a
+full memory. The limit of one job is 300 MB. Outside macOS /proc answers the two questions about the memory of a process.
 """
 
 import fcntl

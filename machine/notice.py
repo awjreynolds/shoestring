@@ -1,6 +1,7 @@
 """What the memory alarm tells beside its gate: traffic, a queue that memory holds, growth.
 
-Nothing here holds a command back or the alarm up: all but `vm_stat` runs in a thread of its own. A program appears with its name alone, never with a file or a window.
+Nothing here holds a command back or the alarm up: all but `vm_stat` runs in a thread of its own.
+A program appears with its name alone, never with a file or a window.
 The two files lie in the folder of the queue: capacity.py shows HELD, loop/watch.py tells both.
 """
 
@@ -81,7 +82,7 @@ def path_of(pid):
 
 
 def program_of(path):
-    """Return the app that a helper belongs to, or the name of the file. No other folder gives a name."""
+    """Return the app of a helper, or the name of the file. No other folder gives a name."""
     if app := re.search(r"/([^/]+)\.app/", path):
         return app[1]
     version = re.search(r"([^/]+)/versions/[\d.]+$", path)
@@ -162,9 +163,9 @@ class Notice:
             self.fresh.clear()
             self.step(*self.facts)
 
-    def step(self, now, level, total):
+    def step(self, now, level, _):
         self.attempt("growth", self.grow, now)
-        self.attempt("wait", self.wait, now, level, total)
+        self.attempt("wait", self.wait, now, level)
         for name in (HELD, GROWTH):
             self.attempt(name, self.put, name)
 
@@ -189,14 +190,11 @@ class Notice:
             (self.folder / name).unlink(missing_ok=True)
         self.wanted[name] = None
 
-    def wait(self, now, level, total):
+    def wait(self, now, level):
         """Tell once when memory has held a command for WAIT seconds, and when it holds none."""
-        if waiting := self.held(level):
-            self.free, begun = None, (now, time.strftime("%H:%M"))
-            self.since = {name: self.since.get(name, begun) for name in waiting}
-            first, clock = min(self.since.values())
-            if now - first >= WAIT and not self.told:
-                self.tell(f"Build queue waits for memory since {clock}: {self.why(level, total)}.")
+        if first := self.first(now, level):
+            if now - first[0] >= WAIT and not self.told:
+                self.tell()
             return
         self.free = now if self.free is None else self.free
         if now - self.free >= CALM:
@@ -205,9 +203,25 @@ class Notice:
                 self.told, self.wanted[HELD] = False, ""
                 self.log("memory holds the build queue no longer")
 
-    def tell(self, text):
-        """Add the largest programs, when `top` answers, and show the notice."""
-        if reading := self.attempt("top", outside, self.folder):
+    def first(self, now, level):
+        """Return since when memory holds the command that it holds longest, or None."""
+        waiting = self.held(level)
+        if not waiting:
+            return None
+        self.free, begun = None, (now, time.strftime("%H:%M"))
+        self.since = {name: self.since.get(name, begun) for name in waiting}
+        return min(self.since.values())
+
+    def tell(self):
+        """Show the notice with the largest programs, when memory still holds the queue."""
+        reading = self.attempt("top", outside, self.folder)
+        # `top` can take long, so the newest facts decide.
+        now, level, total = self.facts
+        first = self.first(now, level)
+        if first is None or now - first[0] < WAIT:
+            return
+        text = f"Build queue waits for memory since {first[1]}: {self.why(level, total)}."
+        if reading:
             largest = reading[1].most_common(LARGEST)
             text += f" Outside the factory: {', '.join(self.sized(*row) for row in largest)}."
         self.told, self.wanted[HELD] = True, text + "\n"
