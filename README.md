@@ -2,7 +2,7 @@
 
 **You set the requirements. AI writes the code. Programs run the tests for each change.**
 
-Shoestring is a software factory for Claude and Codex in T3 Code on one Mac. You can use both subscriptions or only one.
+**Few tokens. Many workers.** Shoestring is a software factory for your Claude and Codex subscriptions. You can use both subscriptions or only one. T3 Code runs the agents on one Mac.
 
 - **You are over the loop.** You give approval for the roadmap and answer questions. Programs start the jobs.
 - **AI only for judgment.** Programs wait without AI tokens. With your permission, they merge changes after review and approval.

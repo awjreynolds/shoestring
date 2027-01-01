@@ -3,6 +3,10 @@
   <defs>
     <path id="lace" d="M1064 126c83 0 128-81 77-81-30 0-53 31-77 81-24-50-47-81-77-81-49 0-8 81 77 81 35 0 55 33 65 57M1064 126c-36 0-60 32-73 57"/>
     <path id="arrow" d="M-13-12 9 0-13 12Z"/>
+    <g id="ai">
+      <circle r="12"/><circle r="2" fill="#ffc454"/>
+    </g>
+    <rect id="tool" x="-11" y="-11" width="22" height="22" rx="3"/>
   </defs>
   <rect width="1280" height="640" fill="#0d1117"/>
   <text x="68" y="149" font-size="146" font-weight="850" letter-spacing="-4" fill="#f1f5fa">Shoestring</text>
@@ -14,29 +18,33 @@
   </g>
   <text x="76" y="240" font-size="50" font-weight="700" fill="#f1f5fa">You set the requirements. AI writes the code.</text>
   <text x="76" y="297" font-size="47" font-weight="650" fill="#f1f5fa">Programs run the tests for each change.</text>
-  <text x="76" y="351" font-size="34" font-weight="650" fill="#74acff">Keep token costs low. Run many workers. Claude and Codex on one Mac.</text>
+  <text x="76" y="351" font-size="40" font-weight="650" fill="#74acff">Few tokens. Many workers. Claude and Codex on one Mac.</text>
   <g stroke-width="4">
     <g stroke="#ffc454" fill="#382a11">
       <rect x="78" y="424" width="146" height="90" rx="14"/>
       <rect x="275" y="424" width="192" height="90" rx="14"/>
       <rect x="759" y="424" width="198" height="90" rx="14"/>
-      <circle cx="858" cy="424" r="14"/><circle cx="858" cy="424" r="3" fill="#ffc454"/>
+      <use href="#ai" x="151" y="446"/>
+      <use href="#ai" x="371" y="446"/>
+      <use href="#ai" x="858" y="446"/>
     </g>
     <g stroke="#50d9ac" fill="#10362e">
       <rect x="518" y="424" width="190" height="90" rx="14"/>
       <rect x="1022" y="424" width="180" height="90" rx="14"/>
+      <use href="#tool" x="613" y="446"/>
+      <use href="#tool" x="1112" y="446"/>
     </g>
   </g>
   <g fill="#c2cddb">
     <path d="M227 469h36M470 469h36M711 469h36" stroke="#c2cddb" stroke-width="6"/>
     <use href="#arrow" x="263" y="469"/><use href="#arrow" x="506" y="469"/><use href="#arrow" x="747" y="469"/>
   </g>
-  <g text-anchor="middle" font-size="42" font-weight="750">
-    <text x="151" y="485" fill="#ffc454">Lead</text>
-    <text x="371" y="485" fill="#ffc454">Worker</text>
-    <text x="613" y="485" fill="#50d9ac">Checks</text>
-    <text x="858" y="485" fill="#ffc454">Review</text>
-    <text x="1112" y="485" fill="#50d9ac">Merge</text>
+  <g text-anchor="middle" font-size="41" font-weight="750">
+    <text x="151" y="497" fill="#ffc454">Lead</text>
+    <text x="371" y="497" fill="#ffc454">Worker</text>
+    <text x="613" y="497" fill="#50d9ac">Checks</text>
+    <text x="858" y="497" fill="#ffc454">Review</text>
+    <text x="1112" y="497" fill="#50d9ac">Merge</text>
   </g>
   <g fill="#ffc454" font-size="31" font-weight="650">
     <text x="990" y="401" text-anchor="middle">Approval by the lead</text>
