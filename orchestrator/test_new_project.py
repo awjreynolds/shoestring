@@ -103,6 +103,16 @@ class NewProject(New):
         self.assertEqual(json.loads((shop.work / "queue.json").read_text()), [])
         self.assertIn("7", (away / "work/queue.json").read_text())
 
+    def test_a_new_project_asks_for_the_right_to_merge(self):
+        checkout = self.repository()
+        code, said = self.call("new-project.py", checkout, "--check", "true")
+        self.assertEqual(code, 0, said)
+        questions = ("What comes first?", "What may no agent read or change?", "May I merge")
+        places = [said.find(question) for question in (*questions, "copy from here")]
+        self.assertNotIn(-1, places, said)
+        self.assertEqual(places, sorted(places))
+        self.assertIn("merge = false", said)
+
     def test_it_reads_the_repository(self):
         project = self.project()
         settings = tomllib.loads(project.file.read_text())

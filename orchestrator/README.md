@@ -8,16 +8,16 @@ Shoestring begins general and becomes yours. What you correct once stays correct
 
 ## Start
 
-1. Open a session with `cd FACTORY && codex` or `cd FACTORY && claude`. Say “start” for the project list. For Codex, follow [Supervised Codex](#supervised-codex) below. Trust the folder when Claude asks, otherwise its limits for long commands do not count.
-2. It shows the projects of this Mac. Choose one, or say "add CHECKOUT". It asks for the command that proves a branch there, for example `npm test`. That makes a private folder `~/.shoestring/NAME` and changes nothing in the repository.
-3. On a new project, answer the first questions: what comes first, and what nobody may read or change, such as customer data, payments and live systems.
+1. Open a session with `cd FACTORY && codex` or `cd FACTORY && claude`. Say “start”, the first time and each later time. For Codex, follow [Supervised Codex](#supervised-codex) below. Trust the folder when Claude asks, otherwise its limits for long commands do not count.
+2. On a new Mac it leads you through [setup](../setup.md) and then asks for your first repository. Later it shows the projects of this Mac: choose one, or name one more repository. When the memory alarm does not run, for example after a restart of the Mac, it starts it.
+3. For a new project it runs `git fetch origin`, looks for the test command and proposes it. That makes a private folder `~/.shoestring/NAME` and changes nothing in the repository. Then it asks three questions: what comes first, what nobody may read or change, such as customer data, payments and live systems, and whether it may merge.
 4. The orchestrator checks that all is there, tells you what only you can do, and starts to work.
 
 Long checks run on GitHub's machines only for a public repository. Those of a private one run on this Mac, and only its ordinary checks of pull requests use the included minutes of your account.
 
 One session leads one project. For a second project open a second session, also in FACTORY.
 
-Once for each Mac, before the first project: say "set up" in a session in FACTORY. That writes the build queue and your subscriptions into `~/.config/shoestring/`, and every project uses them. Without it no project can be added.
+Setup runs once for each Mac, before the first project. It writes the build queue and your subscriptions into `~/.config/shoestring/`, and every project uses them. Without it no project can be added.
 
 ## Supervised Codex
 
@@ -54,7 +54,7 @@ NAME is the folder name of the checkout. When another project has that name, the
 | --- | --- |
 | New work | What must be true when it is done. The orchestrator splits it into jobs |
 | To know how it goes | "Status" |
-| Merges without a question each time | "You may merge pull requests here". Before that it only prepares them |
+| Merges without a question each time | Yes, when it asks at the start, or later "You may merge pull requests here". Before that it only prepares them |
 | Something left alone | "Do not touch ..." |
 | Something done differently in all projects | "From now on ..." |
 | Fewer faults and chores | "Can we shift anything left?" |
