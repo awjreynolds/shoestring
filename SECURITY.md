@@ -36,7 +36,7 @@ Read this page before you use Shoestring on your Mac.
 
 Agents read tickets, pull requests, web pages and logs. This text can contain instructions that try to control an agent.
 
-- The rules of the lead tell it to use such text only as information. The standard rules of a worker do not contain this rule. No program finds or removes such instructions.
+- The rules of the lead and the standard rules of a worker tell them to use such text only as information. If a brief contains its own rules, the worker does not get the standard rules. No program makes sure that an agent obeys this rule. No program finds or removes such instructions.
 - The merge program refuses to approve a pull request from a fork.
 - A [different program](loop/receive-dot.py) receives patches from an external agent. It accepts only a ticket and files that are on a list. It compares the checksums. That program does not run or commit the patch. It does not examine the quality or the safety of the code.
 - If an agent runs the tests of a patch, the code in the patch gets the access of that agent.

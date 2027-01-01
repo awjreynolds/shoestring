@@ -7,7 +7,7 @@
 ## Done
 
 - [Programs of the loop](loop/README.md): watcher, dispatcher, hand-over, merge, long checks, stop, outside patches
-- [Build queue and memory alarm](machine/README.md)
+- [Build queue and memory alarm](machine/README.md): a command starts at 30% or more on the memory gauge, and the memory gate opens by itself
 - [Cost of a merged pull request, one report each morning](machine/README.md#what-a-merged-pull-request-costs)
 - [Model policy, fuel gauge and guard](delegation/README.md), and a [guard for shell commands](guard/README.md)
 - [Check for lanes that stand still](pulse/README.md)
