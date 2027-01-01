@@ -38,6 +38,8 @@ The lead is the session you talk to. It approves each merge, once you allow merg
 
 You need a Mac with macOS 13 and Python 3.13 or newer, [T3 Code](https://t3.codes/download), a project on GitHub, and one subscription to Claude or ChatGPT. T3 Code runs the worker threads and reports usage. Before you begin, install Git, and Claude Code or the Codex CLI, and sign in.
 
+Agents run commands on your Mac without asking, with your sign-ins: read [what that means](SECURITY.md) first.
+
 **1. Get it and open a session.** The path may hold no space. Trust the folder when Claude asks, or its limits for long commands do not count. With ChatGPT, type `codex` in place of `claude`. It then [needs your help](orchestrator/README.md#supervised-codex) with watching the terminals and running reminders.
 
 ```sh

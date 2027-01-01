@@ -9,12 +9,11 @@
 - [Programs of the loop](loop/README.md): watcher, dispatcher, hand-over, merge, long checks, stop, outside patches
 - [Build queue and memory alarm](machine/README.md)
 - [Cost of a merged pull request, one report each morning](machine/README.md#what-a-merged-pull-request-costs)
-- [Model policy, fuel gauge and guard](delegation/README.md)
-- [Guard for shell commands](guard/README.md)
+- [Model policy, fuel gauge and guard](delegation/README.md), and a [guard for shell commands](guard/README.md)
 - [Check for lanes that stand still](pulse/README.md)
-- [Private words and the joined check](door/README.md)
-- [Setup of a Mac](setup.md)
-- [Settings and an orchestrator for each project, and a start that lists them](orchestrator/README.md)
+- A public repository, with [what agents may do on the Mac](SECURITY.md), [private words and the joined check](door/README.md)
+- [Setup of a Mac](setup.md), [settings and an orchestrator for each project, and a start that lists them](orchestrator/README.md)
+- [One agreement on the roadmap, then work without a question for each item](orchestrator/rules.md#the-agreed-roadmap), and the [text `overview`](overview.py): what waits for the human, and what every project works on
 - [Versions, with an update after a yes and a way back](AGENTS.md#a-newer-version)
 
 ## What is left, in this order
@@ -23,9 +22,10 @@ The project goes first: the factory gets one worker, or more when the project le
 
 1. **Lower cost and fewer chores.** The part [Lower cost per result](#lower-cost-per-result) says what comes in which order.
 2. **Use it on real work** until one orchestrator per repository works for at least three projects. A project is added when the human says so, and it shows which settings a project really needs.
-3. **One page to read**, on a phone too, with the decisions that wait for the human. The text [`overview`](overview.py) is built and on trial: it shows what waits for the human and what every project works on. The page is planned, not built. For all projects, it also shows plans before anyone builds them, the lanes, both allowances and today's merges, only what T3 and GitHub cannot show. Buttons come later, if missed.
-4. **Move the folder and publish the first release.** The folders on the machine get the name Shoestring, in one step, while no program runs. [Version 0.1.0](CHANGELOG.md) is not released yet.
-5. **Work with a second factory** that belongs to another person.
+3. **One page to read**, on a phone too, with the decisions that wait for the human. Planned, not built. Beside what `overview` says, it shows for all projects plans before anyone builds them, the lanes, both allowances and today's merges, only what T3 and GitHub cannot show. Buttons come later, if missed.
+4. **Publish the first release**, [version 0.1.0](CHANGELOG.md). Before it, the folders on the machine get the name Shoestring, in one step, while no program runs.
+5. **A small program outside of the session.** It tells when a working project has no live programs, and starts the memory alarm after a restart. Planned, not built.
+6. **Work with a second factory** that belongs to another person.
 
 ## How we improve it
 

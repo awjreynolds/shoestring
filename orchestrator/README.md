@@ -62,11 +62,15 @@ NAME is the folder name of the checkout. When another project has that name, the
 
 It comes to you by itself for money, publishing, live systems, a deletion of what it did not make, and a change of direction.
 
+What you say here binds the lead and the merge program. It is no lock on the Mac: workers run commands without asking, with your sign-ins. [SECURITY.md](../SECURITY.md) says what they can do and what holds them back.
+
 ## Stop, and go on later
 
 Say "Finish". It also finishes by itself when the roadmap is empty or all that is left waits for you. The workers end, `finish-project.py` asks the programs of this project to end, and the last words are one prompt. After that nothing of this project uses your allowance. Other projects go on.
 
 To go on, type `/clear` and paste that prompt, tomorrow or in a month. Or open a session in FACTORY and choose the project: `~/.shoestring/NAME/lead/continue.md` holds the prompt. When the prompt ends with "The user has decided:", write your decision behind it.
+
+**When the session of a Claude lead ends without "Finish"**, its programs and reminders end with it. Workers that run finish in T3 Code. Nothing new starts, nothing merges, nothing starts again by itself, and nobody tells you. Run `python3 -B start.py` in FACTORY: it calls the project "stopped". Choose the project in a new session to go on. With Codex the programs run in your own terminals, so they go on until you end them, but no lead acts on what they report.
 
 When an orchestrator does not answer:
 
