@@ -348,7 +348,7 @@ class NewProject(New):
         checkout = self.repository()
         before = self.files(checkout)
         (checkout / ".config").mkdir()
-        self.config.rename(checkout / ".config/shoestring-factory")
+        self.config.rename(checkout / ".config/shoestring")
         before = self.files(checkout)
         self.refused(checkout, "lies inside of the repository", HOME=str(checkout))
         self.assertEqual(self.files(checkout), before)
@@ -590,8 +590,8 @@ class ListOfProjects(New):
 
     def test_the_factory_itself_becomes_a_project_with_the_name_that_the_list_has(self):
         """The programs run from its checkout, and its entry was written before its settings."""
-        checkout = self.repository("shoestring-factory", place=self.factory)
-        file = self.home / ".shoestring/shoestring-factory/project.toml"
+        checkout = self.repository("shoestring", place=self.factory)
+        file = self.home / ".shoestring/shoestring/project.toml"
         text = QUEUE.format(self.top)
         text += f'[[projects]]\nname = "factory"\ncheckout = "{checkout}"\nslots = 1\n'
         text += f'settings = "{file}"\n'
@@ -607,7 +607,7 @@ class ListOfProjects(New):
         self.assertEqual(tomllib.loads(file.read_text())["checkout"], str(checkout))
         self.assertEqual(self.git(checkout, "status", "--porcelain"), "")
         self.assertIn("stays as it is", self.new(checkout)[1])
-        project = Project(self, "shoestring-factory", checkout)
+        project = Project(self, "shoestring", checkout)
         for call in ("t3 thread", "gh run", "gh pr"):
             project.says(call, [])
         code, said = project.check()
@@ -716,7 +716,7 @@ class Broken(New):
     def home_of(self, number):
         """Make one more home as the setup leaves it."""
         home = self.top / f"homes/{number}"
-        config = home / ".config/shoestring-factory"
+        config = home / ".config/shoestring"
         config.mkdir(parents=True)
         for path in self.config.iterdir():
             (config / path.name).write_text(path.read_text())
@@ -725,7 +725,7 @@ class Broken(New):
     def broken(self, checkout, number):
         """End a call at its step `number`, call again and return whether it came so far."""
         home = self.home_of(number)
-        listed = home / ".config/shoestring-factory/machine.toml"
+        listed = home / ".config/shoestring/machine.toml"
         words = [self.factory / "orchestrator/new-project.py", checkout, "--check", "true"]
         first = subprocess.run(
             [sys.executable, "-B", "-c", CRASH, str(number), *words],

@@ -23,7 +23,7 @@ A bare `lake` or `cargo` is only counted.
 
 ## The projects
 
-They come from `[[projects]]` in `~/.config/shoestring-factory/machine.toml`, or in the file that `FACTORY_MACHINE` names. The guard reads that file once for each command and needs two keys: `checkout`, and `settings`, the settings file of the project. The worktrees lie in `~/.t3/worktrees/NAME`, where NAME is the last part of `checkout`. When two checkouts have the same name, the `.git` of a worktree says to which it belongs.
+They come from `[[projects]]` in `~/.config/shoestring/machine.toml`, or in the file that `FACTORY_MACHINE` names. The guard reads that file once for each command and needs two keys: `checkout`, and `settings`, the settings file of the project. The worktrees lie in `~/.t3/worktrees/NAME`, where NAME is the last part of `checkout`. When two checkouts have the same name, the `.git` of a worktree says to which it belongs.
 
 From the settings of a project:
 

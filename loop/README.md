@@ -244,7 +244,7 @@ Dot asks with a file `run-TICKET.json` in its folder, with exactly `ticket`, `su
 
 ### Shared machines
 
-GitHub limits by account how many jobs run at the same time. So all listed projects with the same owner share one number. The list is that of the [machine](../ROADMAP.md): `~/.config/shoestring-factory/machine.toml`, or the file in the variable `FACTORY_MACHINE`.
+GitHub limits by account how many jobs run at the same time. So all listed projects with the same owner share one number. The list is that of the [machine](../ROADMAP.md): `~/.config/shoestring/machine.toml`, or the file in the variable `FACTORY_MACHINE`.
 
 ```toml
 [github]

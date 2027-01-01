@@ -1098,7 +1098,7 @@ os.kill(os.getpid(), signal.SIGKILL)
         shop = self.shop
         first = self.prompt(self.call("new-project.py", shop.checkout)[1])
         self.assertIn("The roadmap is empty.", first)
-        listed = self.home / ".config/shoestring-factory/machine.toml"
+        listed = self.home / ".config/shoestring/machine.toml"
         before = listed.read_text()
         # The user gives a direction: programs start, a job runs, its hand-over is read.
         children = shop.start()

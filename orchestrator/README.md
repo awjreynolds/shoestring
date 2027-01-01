@@ -17,7 +17,7 @@ Long checks run on GitHub's machines only for a public repository. Those of a pr
 
 One session leads one project. For a second project open a second session, also in FACTORY.
 
-Once for each Mac, before the first project: say "set up" in a session in FACTORY. That writes the build queue and your subscriptions into `~/.config/shoestring-factory/`, and every project uses them. Without it no project can be added.
+Once for each Mac, before the first project: say "set up" in a session in FACTORY. That writes the build queue and your subscriptions into `~/.config/shoestring/`, and every project uses them. Without it no project can be added.
 
 ## Supervised Codex
 
@@ -46,7 +46,7 @@ The folder lies outside of every repository, also behind a link. No page or note
 
 NAME is the folder name of the checkout. When another project has that name, the folder above goes in front of it (`beta/app` becomes `beta-app`), and when that is taken too, a number goes behind. A project that stands in the list already keeps the name that it has there, and only its state folder is called as here. `new-project.py` says the name before it makes anything. One repository has one project.
 
-`~/.config/shoestring-factory/machine.toml` lists the projects. Each program that changes it does so through [safe_write.py](../safe_write.py): one at a time, and the file is replaced as a whole.
+`~/.config/shoestring/machine.toml` lists the projects. Each program that changes it does so through [safe_write.py](../safe_write.py): one at a time, and the file is replaced as a whole.
 
 ## What you say
 

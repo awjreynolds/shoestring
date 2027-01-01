@@ -28,6 +28,16 @@ class Start(World):
         self.assertEqual((HERE / "README.md").read_text().splitlines()[0], "# Shoestring")
         self.assertTrue(self.call("start.py")[1].startswith("Shoestring 0."))
 
+    def test_no_old_paths(self):
+        old = b"shoestring" + b"-factory"
+        files = subprocess.check_output(["git", "ls-files", "-z"], cwd=HERE).split(b"\0")
+        found = [
+            os.fsdecode(name)
+            for name in files
+            if name and (old in name or old in (HERE / os.fsdecode(name)).read_bytes())
+        ]
+        self.assertEqual(found, [])
+
     def facts(self, **more):
         code, out, error = self.call("start.py", "--json", **more)
         self.assertEqual((code, error), (0, ""))

@@ -22,7 +22,7 @@ FORM = {
     "slots?": NUMBER,
     "subscriptions": [{"vendor": str, "plan?": str, "lead?": str, "worker?": str}],
 }
-STATE = "~/.local/state/shoestring-factory"
+STATE = "~/.local/state/shoestring"
 INSTANCE = re.compile(r"[a-zA-Z][a-zA-Z0-9_-]{0,63}")
 RECEIPT, COPIES = "setup-receipt.json", "copies"
 # What the receipt says of a file that the setup did not write yet.

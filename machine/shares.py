@@ -25,7 +25,7 @@ from factory_settings import Refused
 # Only the tests set it.
 VARIABLE = "FACTORY_MACHINE"
 # Outside every checkout, so no push carries it and no update touches it.
-PLACE = "~/.config/shoestring-factory/machine.toml"
+PLACE = "~/.config/shoestring/machine.toml"
 # The name of all folders that belong to no listed project, together.
 OTHERS = "others"
 # About four commands fill the fast cores. More slots let short commands pass beside long ones, and

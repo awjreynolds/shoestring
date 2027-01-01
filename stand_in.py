@@ -106,7 +106,7 @@ class World(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory(prefix="factory-test-")
         self.top = Path(self.enterContext(temporary)).resolve()
         self.source, self.factory = self.top / "source", self.top / "factory"
-        self.list = self.top / ".config/shoestring-factory/machine.toml"
+        self.list = self.top / ".config/shoestring/machine.toml"
         if self.template.exists():
             shutil.copytree(self.template, self.top, dirs_exist_ok=True)
             self.git("remote", "set-url", "origin", self.source)
@@ -234,7 +234,7 @@ class World(unittest.TestCase):
 
 def dispatch_home(home):
     """Give the private dispatcher's fuel guard the builder named in PLAN."""
-    file = home / ".config/shoestring-factory/delegation.toml"
+    file = home / ".config/shoestring/delegation.toml"
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text(
         '[[subscriptions]]\nvendor = "anthropic"\nplan = ""\n'

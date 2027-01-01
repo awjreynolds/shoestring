@@ -222,7 +222,7 @@ class Status(Machine):
                 self.assertEqual(len(told["warnings"]), lines)
 
     def test_the_fixed_place_is_read_when_nothing_names_a_file(self):
-        place = self.folder / ".config/shoestring-factory/machine.toml"
+        place = self.folder / ".config/shoestring/machine.toml"
         place.parent.mkdir(parents=True)
         command = [sys.executable, "-B", str(HERE / "capacity.py"), "status"]
         named = {"HOME": str(self.folder), "FACTORY_MACHINE": ""}

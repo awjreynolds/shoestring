@@ -39,7 +39,7 @@ At most 10. A job gets 3 threads of Lean or 4 jobs of Cargo, so about four comma
 
 ## Start on a new Mac
 
-1. Copy [machine.toml](machine.toml) to `~/.config/shoestring-factory/machine.toml`. It lies outside every checkout, so no push carries it. Without a `[[projects]]` table it is valid too: no project yet.
+1. Copy [machine.toml](machine.toml) to `~/.config/shoestring/machine.toml`. It lies outside every checkout, so no push carries it. Without a `[[projects]]` table it is valid too: no project yet.
 2. Set `folder`, `slots` (1 to 10) and `job_gb`, the memory that one job may hold in GB. Without `job_gb` it is 14. A new value holds for jobs that come after it.
 3. `python3 machine/watch-memory.py start`. The alarm closes the queue below 25% on the memory gauge, when all build processes together hold more than 24 GB or `job_gb` + 10, whichever is more, or below 40% battery. It reads `job_gb` when it starts: after a change of `job_gb`, end the alarm and start it again. After a restart of the Mac, start it again too.
 

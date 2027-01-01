@@ -110,7 +110,7 @@ class Apart(TwoProjects):
 
     def test_another_home_shows_only_its_own_projects(self):
         home = self.top / "another"
-        folder = home / ".config/shoestring-factory"
+        folder = home / ".config/shoestring"
         self.assertEqual(self.listed(HOME=str(home)), {})
         folder.mkdir(parents=True)
         self.assertEqual(self.listed(HOME=str(home)), {})

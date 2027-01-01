@@ -3,7 +3,7 @@
 usage: python3 capacity.py [--settings FILE] status [--json]
        python3 capacity.py [--settings FILE] first NAME | --none
 FILE names the projects and their shares. Without it:
-~/.config/shoestring-factory/machine.toml.
+~/.config/shoestring/machine.toml.
 status: at most 12 lines for a person, or the same facts as JSON.
 first: from the next free slot on, this project goes before the others, or none does. It changes the
 one line `first` of FILE. Nothing that runs is stopped, and nothing is started again.

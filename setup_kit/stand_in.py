@@ -19,7 +19,7 @@ from unittest import mock
 from loop.git_for_tests import INIT, git_exec_path, git_path
 
 ROOT = Path(__file__).resolve().parent.parent
-CONFIG = ".config/shoestring-factory"
+CONFIG = ".config/shoestring"
 T3 = ".t3/userdata/settings.json"
 CLAUDE, CODEX = ".claude/settings.json", ".codex/hooks.json"
 GIGABYTE = 2**30
@@ -39,7 +39,7 @@ DRIVER = (
 )
 SERVERS = "-c features.plugins=false mcp list --json"
 WEEK_FILES = (".claude/week-left.txt", ".claude/week-reset.txt")
-JOB = "Library/LaunchAgents/shoestring-factory.week-of-claude.plist"
+JOB = "Library/LaunchAgents/shoestring.week-of-claude.plist"
 # A launchd that knows one job: the file `loaded` holds the plist as it was when it took it. As the
 # real one it takes no job twice, and says 113 for one that it does not have.
 LAUNCHD = """

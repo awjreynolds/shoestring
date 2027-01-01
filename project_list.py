@@ -24,7 +24,7 @@ sys.path.append(str(HERE / "loop"))
 import state_owner
 
 VARIABLE = "FACTORY_MACHINE"
-PLACE = "~/.config/shoestring-factory/machine.toml"
+PLACE = "~/.config/shoestring/machine.toml"
 OTHERS = factory_settings.OTHERS
 ENTRY = {
     "name": str,

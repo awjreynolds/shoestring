@@ -371,11 +371,11 @@ class Landed(Landing):
     def test_a_changed_program_stops_the_own_ones(self):
         self.pull("loop/watch.py", "text.md")
         other = self.top / "other/project.toml"
-        for name in ("other/lead", ".config/shoestring-factory"):
+        for name in ("other/lead", ".config/shoestring"):
             (self.top / name).mkdir(parents=True)
         other.write_text(self.file.read_text().replace(f"{self.top}/lead", f"{other.parent}/lead"))
         rows = (("mine", self.file), ("theirs", other))
-        (self.top / ".config/shoestring-factory/machine.toml").write_text(
+        (self.top / ".config/shoestring/machine.toml").write_text(
             "".join(
                 f'[[projects]]\nname = "{name}"\ncheckout = "{self.factory}"\n'
                 f'settings = "{file}"\nslots = 0\n'

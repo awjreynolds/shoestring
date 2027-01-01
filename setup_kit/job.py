@@ -16,7 +16,7 @@ from pathlib import Path
 
 from setup_kit import mac
 
-LABEL = "shoestring-factory.week-of-claude"
+LABEL = "shoestring.week-of-claude"
 PROGRAM = mac.ROOT / "delegation/week.py"
 # Where the gauge reads the week: WEEK_FILES of delegation/fuel.py. A test compares them.
 FILES = (".claude/week-left.txt", ".claude/week-reset.txt")

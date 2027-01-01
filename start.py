@@ -6,7 +6,7 @@ usage: python3 -B start.py [--settings FILE] [--json | NAME]
   NAME    the prompt with which a session goes on with that project, and nothing else
   --json  the same facts for a program
 FILE is the settings file of the machine. Without it: the variable FACTORY_MACHINE, then
-~/.config/shoestring-factory/machine.toml. Without that folder nothing is set up, and it says only
+~/.config/shoestring/machine.toml. Without that folder nothing is set up, and it says only
 that. After an update that broke off it says only what stands and how to end it. Nothing is
 started, stopped or changed.
 """

@@ -2,7 +2,7 @@
 
 usage: python3 heavy.py [--settings FILE] COMMAND [ARG ...]
 FILE names the projects and their shares. Without it:
-~/.config/shoestring-factory/machine.toml.
+~/.config/shoestring/machine.toml.
 Waits its turn for a free slot, runs the command at lower priority and returns its exit code. The
 slot is taken until the last process of the command has ended, also when this program is killed.
 Only a process that leaves the process group of the command does not count.

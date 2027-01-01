@@ -118,7 +118,7 @@ class Written(OnAMac):
                 {"vendor": "openai", "plan": "", "lead": "codex", "worker": "codexWorker"},
             ],
         )
-        folder = str(self.mac.path(".local/state/shoestring-factory/heavy-slots"))
+        folder = str(self.mac.path(".local/state/shoestring/heavy-slots"))
         queue = {"folder": folder, "slots": 6, "job_gb": 14}
         self.assertEqual(self.table(MACHINE), {"queue": queue})
         workers = self.table(T3)["providerInstances"]

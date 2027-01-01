@@ -19,13 +19,13 @@ Ask these together, once:
 
 1. **Which plan for each selected subscription?** A plan is free text and may stay empty. Never ask for an account name.
 2. **With only one vendor:** say what is lost. No second company reviews the work, and nothing takes over when the week is used up. It works, and a second one can come later.
-3. **Which folder may hold the state?** Propose `~/.local/state/shoestring-factory`. It lies outside of every repository.
+3. **Which folder may hold the state?** Propose `~/.local/state/shoestring`. It lies outside of every repository.
 4. **How many builds at a time?** Propose the number in the line `memory`.
 
 Write the answers into a file outside of the repository:
 
 ```toml
-state = "~/.local/state/shoestring-factory"
+state = "~/.local/state/shoestring"
 slots = 6            # leave it out to take the proposal
 
 [[subscriptions]]
@@ -45,11 +45,11 @@ Include only the selected subscriptions. A second subscription of the same vendo
 2. After a yes, run the same command with `--yes CODE`, the code that it printed last. The yes is for these changes only: when something is different by then, it refuses, and you show the new ones and ask again. It keeps a copy of each file of the user, changes only its own part, and puts this clone on the newest release, so that updates reach it. Before the first release there is none: the line `the factory follows releases` stays `missing`, and that stops nothing. A second run changes nothing.
 3. Run the check again. The line `memory alarm` says `it never ran`: start it with the command in that line, and again after each restart of the Mac. Without it no build starts. What is left is for the user, or comes with a later version of the factory.
 
-With one Claude subscription it also gives launchd a small job, `~/Library/LaunchAgents/shoestring-factory.week-of-claude.plist`. Every 10 minutes it asks Claude Code what is left of the week, without a terminal and without a model, and writes that for the gauge. When the status line of Claude Code writes it already, there is no job. A status line whose text does not show that counts as one when the files are there.
+With one Claude subscription it also gives launchd a small job, `~/Library/LaunchAgents/shoestring.week-of-claude.plist`. Every 10 minutes it asks Claude Code what is left of the week, without a terminal and without a model, and writes that for the gauge. When the status line of Claude Code writes it already, there is no job. A status line whose text does not show that counts as one when the files are there.
 
 `python3 -B setup.py undo` takes back exactly what was written. A part that the user changed since then stays, and is named.
 
-The copies lie in `~/.config/shoestring-factory/copies`. They can hold keys, as the files themselves can, so only the user can read them, and `undo` deletes them.
+The copies lie in `~/.config/shoestring/copies`. They can hold keys, as the files themselves can, so only the user can read them, and `undo` deletes them.
 
 ## 4. The next step
 

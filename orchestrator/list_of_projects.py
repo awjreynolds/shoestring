@@ -9,7 +9,7 @@ from pathlib import Path
 
 from kit import Refused, state_owner
 
-PLACE, VARIABLE = ".config/shoestring-factory/machine.toml", "FACTORY_MACHINE"
+PLACE, VARIABLE = ".config/shoestring/machine.toml", "FACTORY_MACHINE"
 NAMING = (
     "A project is named after the folder of its checkout. When another project has that name, the "
     "folder above goes in front of it, and when that is taken too, a number goes behind"
