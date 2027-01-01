@@ -12,6 +12,7 @@ import unittest
 from unittest import mock
 
 from loop.git_for_tests import INIT
+from machine import shares
 from setup_kit import checks, clone, job, mac
 from setup_kit.stand_in import (
     BOTH,
@@ -522,9 +523,12 @@ class Rules(unittest.TestCase):
             self.assertIsNone(checks.readings([], None))
 
     def test_the_proposal_for_each_memory(self):
-        wanted = {8: (1, 2), 16: (2, 4), 24: (3, 7), 36: (4, 10), 48: (6, 14), 128: (6, 37)}
+        wanted = {8: (1, 2), 16: (2, 4), 24: (3, 7), 36: (4, 10), 48: (6, 14), 128: (10, 37)}
         for size, proposal in wanted.items():
             self.assertEqual(mac.proposal(size * GIGABYTE), proposal, size)
+
+    def test_the_setup_and_the_queue_know_the_same_most_slots(self):
+        self.assertEqual(mac.MOST_SLOTS, shares.MOST_SLOTS)
 
     def test_the_hook_names_its_file_also_with_odd_signs_in_the_path(self):
         for name in ("a b", "it's", "$HOME", '"x"', "back\\slash"):

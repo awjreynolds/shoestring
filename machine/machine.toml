@@ -5,7 +5,7 @@
 
 [queue]
 folder = "/private/folder/heavy-slots" # the slots, the line and the gate files
-slots = 6 # at most 6
+slots = 6 # at most 10
 job_gb = 14 # the memory that one job may hold
 
 # The program for GitHub's machines reads this table. The queue only passes it by.

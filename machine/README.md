@@ -12,11 +12,28 @@ Several projects, each with its own orchestrator, share the build slots of one M
 
 The memory rules, the alarm and the gate files hold for the whole machine. A share changes none of them.
 
+## When a command starts, and what that risks
+
+A command starts when it is its turn, a slot is free and the memory gauge (`sysctl kern.memorystatus_level`) stands at 30% or more. Nothing is counted for what the new command or the running ones may still take. One command starts at each look of the alarm, every two to three seconds.
+
+So the memory of the Mac is used, and sometimes it runs short. Then these brakes work, in this order:
+
+1. **Below 25%** the alarm writes the gate file `CLOSED-FOR-MEMORY`. Nothing new starts, and what runs goes on. The Mac can be slow for a while.
+2. **The gate opens by itself** when each look of two minutes found 30% or more and all builds within their limit. A look without an answer, more than 30 seconds between two looks, or a new start of the alarm begins the two minutes anew. Nobody has to do anything.
+3. **Above `job_gb`** that one command ends.
+4. **Below 15% every running command ends**, and each must be run again. What they had done since their start is lost, also for a long build that was nearly done. What is committed stays. With more slots more is lost at once.
+
+`CLOSED-FOR-MEMORY` belongs to the alarm alone. Whoever wants the queue to stay closed writes `CLOSED` for danger or `CLOSED-FOR-WORK` for work, in the same folder. These two stay until a person or the lead removes them. A battery below 40% closes `CLOSED`.
+
+## How many slots
+
+At most 10. A job gets 3 threads of Lean or 4 jobs of Cargo, so about four commands fill the fast cores. From the fifth on they share the cores, and each one takes longer. More slots let short commands pass beside long ones.
+
 ## Start on a new Mac
 
 1. Copy [machine.toml](machine.toml) to `~/.config/shoestring-factory/machine.toml`. It lies outside every checkout, so no push carries it. Without a `[[projects]]` table it is valid too: no project yet.
-2. Set `folder`, `slots` and `job_gb`, the memory that one job may hold in GB. Without `job_gb` it is 14. A new value holds for jobs that come after it.
-3. `python3 machine/watch-memory.py start`. The alarm closes the queue below 25% free memory, when all build processes together hold more than 24 GB or `job_gb` + 10, whichever is more, or below 40% battery. It reads `job_gb` when it starts: after a change of `job_gb`, end the alarm and start it again. After a restart of the Mac, start it again too.
+2. Set `folder`, `slots` (1 to 10) and `job_gb`, the memory that one job may hold in GB. Without `job_gb` it is 14. A new value holds for jobs that come after it.
+3. `python3 machine/watch-memory.py start`. The alarm closes the queue below 25% on the memory gauge, when all build processes together hold more than 24 GB or `job_gb` + 10, whichever is more, or below 40% battery. It reads `job_gb` when it starts: after a change of `job_gb`, end the alarm and start it again. After a restart of the Mac, start it again too.
 
 ## A share
 
