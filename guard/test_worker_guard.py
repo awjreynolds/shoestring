@@ -2,7 +2,6 @@
 
 import json
 import os
-import re
 import subprocess
 import sys
 import unittest
@@ -13,12 +12,14 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import worker_guard
 
-TEMPORARY = worker_guard.TEMPORARY
+# Linux and a Mac both have it, and it is no scratch folder of the guard. The usual temporary
+# folder is one: a made-up worktree in it would count as the worker's own with all beside it.
+BESIDE_SCRATCH = "/var/tmp"
 
 
 class Worker(unittest.TestCase):
     def setUp(self):
-        self.top = Path(self.enterContext(TemporaryDirectory())).resolve()
+        self.top = Path(self.enterContext(TemporaryDirectory(dir=BESIDE_SCRATCH))).resolve()
         self.home, self.tree = self.top / "home", self.top / "work/tree"
         (self.home / ".config/shoestring").mkdir(parents=True)
         (self.tree / "build").mkdir(parents=True)
@@ -28,8 +29,6 @@ class Worker(unittest.TestCase):
 class Rules(Worker):
     def setUp(self):
         super().setUp()
-        # The made-up worktree lies in the temporary folder of this Mac, which is no scratch here.
-        self.enterContext(mock.patch.object(worker_guard, "TEMPORARY", re.compile("-")))
         scratch = self.top / "scratch"
         scratch.mkdir()
         self.enterContext(mock.patch("tempfile.gettempdir", lambda: str(scratch)))
@@ -130,11 +129,10 @@ class Rules(Worker):
         )
 
     def test_the_temporary_folder_of_a_mac(self):
-        with mock.patch.object(worker_guard, "TEMPORARY", TEMPORARY):
-            top = "/private/var/folders/ab/c1"
-            self.all_give("", f"rm -rf {top}/T/job43*", f"rm -rf {top}/T/x")
-            self.all_give("rm outside", f"rm -rf {top}/T", f"rm -rf {top}", f"rm -rf {top}/C/x")
-            self.all_give("rm wildcard", f"rm -rf {top}/T/*", f"rm -rf {top}/*")
+        top = "/private/var/folders/ab/c1"
+        self.all_give("", f"rm -rf {top}/T/job43*", f"rm -rf {top}/T/x")
+        self.all_give("rm outside", f"rm -rf {top}/T", f"rm -rf {top}", f"rm -rf {top}/C/x")
+        self.all_give("rm wildcard", f"rm -rf {top}/T/*", f"rm -rf {top}/*")
 
     def test_a_target_outside(self):
         self.all_give(
@@ -158,7 +156,7 @@ class Rules(Worker):
             "rm -rf build",
             "rm -rf $PWD/docs/old",
             "rm -rf /tmp/own",
-            "rm -rf /private/tmp/own/deep",
+            f"rm -rf {os.path.realpath('/tmp')}/own/deep",
             "cd build && rm -rf ../out",
             "(cd ~/x && ls); rm -rf out",
             "(cd build && rm -rf a) && rm -rf b",
