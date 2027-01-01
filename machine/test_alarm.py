@@ -431,6 +431,22 @@ class GateTest(Machine):
                 self.now += 2
                 self.opens_after_two_minutes()
 
+    def test_a_look_that_fails_after_the_level_begins_the_time_anew(self):
+        fails = mock.Mock(side_effect=OSError)
+        for where, name, value in (
+            (self.program, "battery", fails),
+            (self.program.heavy, "MARK", mock.Mock(touch=fails)),
+        ):
+            with self.subTest(name):
+                self.close()
+                self.look_for(100)
+                self.alarm.checked = float("-inf")
+                self.now += 2
+                with mock.patch.object(where, name, value), self.assertRaises(OSError):
+                    self.alarm.look()
+                self.now += 2
+                self.opens_after_two_minutes()
+
     def test_a_pause_between_two_looks_begins_the_time_anew(self):
         self.close()
         self.opens_after_two_minutes(step=30)

@@ -170,16 +170,15 @@ class Alarm:
         self.traffic, self.notice = notice.Traffic(), notice.Notice(heavy.DIRECTORY, say)
 
     def room_found(self, before):
-        """Remember a look that found room. Return for how many seconds each look did."""
+        """Return the times of the first and the last of the looks in a row, with this one."""
         now = time.clock_gettime(time.CLOCK_MONOTONIC)  # It also counts while the Mac sleeps.
         first, last = before or (now, now)
-        self.calm = (first if now - last <= MOST_BETWEEN_LOOKS else now, now)
-        return now - self.calm[0]
+        return (first if now - last <= MOST_BETWEEN_LOOKS else now, now)
 
     def look(self):
         """Measure once, close or open the gate for memory, look at the battery, leave the mark."""
         # A look that fails on its way leaves None, so the time begins anew.
-        before, self.calm = self.calm, None
+        before, self.calm, calm = self.calm, None, None
         found = builds()
         total = sum(size for size, _, _ in found)
         level = heavy.memory_left()
@@ -190,8 +189,10 @@ class Alarm:
         )
         if total > TOTAL_LIMIT or level < LEVEL_LIMIT:
             close_gate(heavy.MEMORY_GATE, f"Closed by the memory alarm at {line}")
-        elif level >= START_LEVEL and self.room_found(before) >= OPEN_SECONDS:
-            open_gate(level)
+        elif level >= START_LEVEL:
+            calm = self.room_found(before)
+            if calm[1] - calm[0] >= OPEN_SECONDS:
+                open_gate(level)
         if time.monotonic() - self.checked > BATTERY_SECONDS:
             charge = battery()
             if charge is not None and charge < BATTERY_LIMIT:
@@ -199,6 +200,7 @@ class Alarm:
             else:
                 self.checked = time.monotonic()
         heavy.MARK.touch()
+        self.calm = calm
         now = time.monotonic()
         self.traffic.look(now)
         try:
