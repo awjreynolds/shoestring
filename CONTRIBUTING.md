@@ -20,7 +20,7 @@ uv run --no-project --python 3.13 python -B door/joined.py HEAD
 
 The command joins your commit with the `main` branch of `origin` in a temporary clone. Then it runs all test files, ruff and the [check for private words](door/README.md).
 
-The check refuses other e-mail addresses, paths of home folders and common types of keys. The change is ready only if the last line starts with `GREEN`.
+The check looks for e-mail addresses, paths of home folders and common types of keys. It permits no-reply addresses. The change is ready only if the last line starts with `GREEN`.
 
 ## Open a pull request
 

@@ -62,7 +62,7 @@ NAME is the folder name of the checkout. When another project has that name, the
 
 It comes to you by itself for money, publishing, live systems, a deletion of what it did not make, and a change of direction.
 
-What you say here binds the lead and the merge program. It is no lock on the Mac: workers run commands without asking, with your sign-ins. [SECURITY.md](../SECURITY.md) says what they can do and what holds them back.
+The lead writes what you allow into `grants.md`, and the merge program reads its line `merge`. An agent can change that file too. It is no lock on the Mac: workers run commands without asking, with your sign-ins. [SECURITY.md](../SECURITY.md) says what they can do and what holds them back.
 
 ## Stop, and go on later
 
@@ -70,7 +70,14 @@ Say "Finish". It also finishes by itself when the roadmap is empty or all that i
 
 To go on, type `/clear` and paste that prompt, tomorrow or in a month. Or open a session in FACTORY and choose the project: `~/.shoestring/NAME/lead/continue.md` holds the prompt. When the prompt ends with "The user has decided:", write your decision behind it.
 
-**When the session of a Claude lead ends without "Finish"**, its programs and reminders end with it. Workers that run finish in T3 Code. Nothing new starts, nothing merges, nothing starts again by itself, and nobody tells you. Run `python3 -B start.py` in FACTORY: it calls the project "stopped". Choose the project in a new session to go on. With Codex the programs run in your own terminals, so they go on until you end them, but no lead acts on what they report.
+**When the session of the lead ends without "Finish"**, nobody tells you, and nothing that ended starts again by itself.
+
+- Workers go on in T3 Code.
+- With Claude, the programs are background tasks of the session and the reminders belong to it. Claude Code ends them when it exits. After a crash some can go on.
+- With Codex, the programs run in your own terminals and go on.
+- A dispatcher that goes on still starts jobs, and a merge program still merges what is approved. The watcher ends after one event.
+
+Run `python3 -B start.py` in FACTORY. "working" means that at least one program runs, not that a lead is there: end the programs with the first step below. "stopped" says nothing about workers: look in T3 Code. Then choose the project in a new session.
 
 When an orchestrator does not answer:
 
