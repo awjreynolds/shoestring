@@ -38,7 +38,6 @@ class Vendor(NamedTuple):
     worker: str
     variable: str
     folder: str
-    hooks: str
     install: str
     sign_in: str
     # So begin the names of the variables that can change who is signed in.
@@ -53,7 +52,6 @@ VENDORS = {
         "claudeWorker",
         "CLAUDE_CONFIG_DIR",
         ".claude",
-        "settings.json",
         "curl -fsSL https://claude.ai/install.sh | bash",
         "auth login",
         ("ANTHROPIC_", "CLAUDE_", "HOME"),
@@ -65,7 +63,6 @@ VENDORS = {
         "codexWorker",
         "CODEX_HOME",
         ".codex",
-        "hooks.json",
         "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
         "login",
         ("OPENAI_", "CODEX_", "HOME"),

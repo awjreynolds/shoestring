@@ -442,7 +442,7 @@ def plan_week(plan, rows, held, folder):
     file, seat = plan.file(path), mac.seat("anthropic", held, rows[0]["lead"])
     old = file.mine("whole")
     if file.before is None:
-        if job.status_line(plan.file(folder / VENDORS["anthropic"].hooks).json(), ours=bool(old)):
+        if job.status_line(plan.file(folder / "settings.json").json(), ours=bool(old)):
             plan.notes.append("The status line of Claude Code writes its week, so no job does.")
             return
     elif not old or file.removable(old) is None:

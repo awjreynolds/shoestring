@@ -353,7 +353,7 @@ def week(folder):
     name = "week of Claude Code"
     try:
         held = job.read()
-        writer = job.status_line(mac.settings(folder / VENDORS["anthropic"].hooks), ours=False)
+        writer = job.status_line(mac.settings(folder / "settings.json"), ours=False)
     except ValueError as error:
         return Need(name, UNKNOWN, f"a file is broken: {error}", "repair that file")
     if not held:
