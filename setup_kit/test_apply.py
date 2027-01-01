@@ -360,7 +360,7 @@ class RefusedBeforeAnyWrite(OnAMac):
             "no name for T3": ONE + 'worker = "a b"',
             "full path": 'state = "here"\n' + ONE,
             "outside of": f'state = "{self.mac.root}/state"\n' + ONE,
-            "from 1 to 6": "slots = 7\n" + ONE,
+            "from 1 to 10": "slots = 11\n" + ONE,
             "whole number": "slots = 1.5\n" + ONE,
             "unknown key: slot": "slot = 1\n" + ONE,
         }

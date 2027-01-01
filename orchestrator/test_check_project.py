@@ -571,6 +571,12 @@ class CheckProject(Start):
         (self.top / "slots/CLOSED").write_text("memory was full")
         self.no("only the user opens them: memory was full")
 
+    def test_the_gate_for_memory_is_no_fault(self):
+        (self.top / "slots/CLOSED-FOR-MEMORY").write_text("24% free")
+        code, said = self.shop.check()
+        self.assertEqual(code, 0, said)
+        self.assertIn("ok  builds wait for memory: CLOSED-FOR-MEMORY opens by itself", said)
+
     def test_an_approval_without_the_grant(self):
         shutil.copy(FACTORY / "loop/merge-when-green.py", self.factory / "loop")
         approval = {"repository": "made-up/shop", "base": "trunk", "commit": "a" * 40}

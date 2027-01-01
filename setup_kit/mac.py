@@ -22,7 +22,8 @@ SECONDS = 10
 # What a slim worker of Codex gets first. With it Codex lists no server of a plugin.
 NO_PLUGINS = "features.plugins=false"
 GIGABYTE = 2**30
-MOST_SLOTS = 6
+# The most that the queue takes, as in machine/shares.py.
+MOST_SLOTS = 10
 
 
 class Guard(NamedTuple):
@@ -284,7 +285,7 @@ def proposal(memory):
     """Return the build slots and the gigabytes for a job, from the memory in bytes.
 
     A Mac with 48 GB runs six slots with 14 GB for a job. The rule keeps both shares of the
-    memory. The queue knows no more than six slots.
+    memory, up to the most slots that the queue takes.
     """
     size = memory // GIGABYTE
     return max(1, min(MOST_SLOTS, size // 8)), max(1, size * 14 // 48)
