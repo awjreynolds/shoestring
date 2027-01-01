@@ -1,4 +1,4 @@
-"""Watch memory and battery. Close the build gate when either runs out. Open it after memory.
+"""Watch memory and battery. Close a gate of the queue when either runs out, and go on watching.
 
 usage: watch-memory.py start | watch-memory.py
   start   start the alarm on its own, wait for its first good round, and end. No session keeps it
@@ -8,9 +8,9 @@ There is one alarm for the whole machine, for all projects. One lock: a second a
 each good round it touches its mark. A round is good when every measurement answered and, in danger,
 the gate is closed. Without a fresh mark heavy.py starts nothing. The alarm ends no process. It
 covers builds started beside heavy.py, which the queue cannot see.
-It opens only the gate that it closed for memory: when each look of OPEN_SECONDS found the level
-of a start or more, and nothing that closes the gate. A look without an answer, or a new start of
-the alarm, begins the time anew. A gate with any other words stays until a person removes it.
+CLOSED-FOR-MEMORY is its own gate. It removes it when each look of OPEN_SECONDS found room for a
+start. A look without an answer, a pause between two looks, or a new start of the alarm begins the
+time anew. A low battery closes CLOSED, and only a person or the lead removes that.
 Paths: MARK, LOCK and LOG in heavy.py, beside the folder of the slots.
 """
 
@@ -19,7 +19,6 @@ import os
 import re
 import select
 import socket
-import stat
 import subprocess
 import sys
 import time
@@ -46,6 +45,7 @@ BUILD = {
 TOTAL_LIMIT = max(24, heavy.JOB_LIMIT // heavy.GIGABYTE + 10)
 LEVEL_LIMIT = ALARM_LEVEL
 OPEN_SECONDS = 120
+MOST_BETWEEN_LOOKS = 30
 PAUSE = 2
 REPORT_SECONDS = 60
 BATTERY_LIMIT = 40
@@ -54,11 +54,6 @@ START_SECONDS = 20
 ANSWER_SECONDS = 20
 LOCK_PATIENCE = 3
 ENDING = {"Z", "E"}
-# The whole text of a gate closed for memory, so a word that a person adds makes it another gate.
-OWN_WORDS = re.compile(
-    r"Closed by the memory alarm at \d\d \w+ [\d:]{8} \d+% free, \d+ build processes, "
-    r"[\d.]+GB: (?:[\w+-]+ \d+ [\d.]+GB(?:, )?)*\n"
-)
 
 
 def answer(*command):
@@ -112,82 +107,49 @@ def say(line):
         return
 
 
-def close_gate(reason):
-    """Write the danger file. A file that is there already keeps its first reason."""
+def close_gate(gate, reason):
+    """Write a gate file. A file that is there already keeps its first reason."""
     try:
         # The name alone closes the gate, so it also closes on a disk that takes no text.
-        with open(heavy.DANGER, "x") as gate:  # direct write: an empty file closes the gate too
-            gate.write(f"{reason}\n")
+        with open(gate, "x") as file:  # direct write: an empty file closes the gate too
+            file.write(f"{reason}\n")
     except FileExistsError:
         return
     say(f"ALARM gate closed. {reason}")
 
 
-def closed_for_memory(gate):
-    """Whether a gate is a plain file with exactly the words that this alarm writes for memory."""
-    try:
-        if not stat.S_ISREG(gate.lstat().st_mode):
-            return False
-        return bool(OWN_WORDS.fullmatch(gate.read_text(errors="replace")))
-    except OSError:
-        return False
-
-
 def open_gate(level):
-    """Remove the gate that was closed for memory, or leave all as it is when that is not sure.
-
-    Another may write the gate after its words were read. So the file first gets another name, in
-    one step, and its words are read again there, where nobody writes a new gate. Other words go
-    back to their place. The turn of the queue is held meanwhile: no command starts in the moment
-    without a gate. While a command is in its turn, the next look tries again.
-    """
-    with open(heavy.TURN, "a") as turn:  # direct write: a lock, nothing is written
-        try:
-            fcntl.flock(turn, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            return
-        taken = heavy.DANGER.with_name("CLOSED.taken")
-        try:
-            heavy.DANGER.rename(taken)
-        except FileNotFoundError:
-            return
-        if closed_for_memory(taken):
-            taken.unlink()
-            say(f"{time.strftime('%d %b %H:%M:%S')} gate opened. {level}% free")
-        elif os.path.lexists(heavy.DANGER):
-            taken.unlink()
-        else:
-            taken.rename(heavy.DANGER)
+    """Remove the gate for memory. Nobody else writes it, so nothing of a person is lost."""
+    try:
+        heavy.MEMORY_GATE.unlink()
+    except FileNotFoundError:
+        return
+    say(f"{time.strftime('%d %b %H:%M:%S')} {level}% free. The gate for memory is open again")
 
 
 class Alarm:
     """What one alarm remembers from look to look.
 
     `reported` and `checked` are the times of the last report and of the last look at a battery
-    that was not low. `calm` is the first of the looks in a row that found nothing against opening
-    the gate that was closed for memory, or None.
+    that was not low. `calm` holds the times of the first and the last of the looks in a row that
+    found room for a start, or None.
     """
 
     def __init__(self):
         self.reported = self.checked = float("-inf")
         self.calm = None
 
-    def battery_low(self, now, at_once):
-        """Close the gate on a low battery. Ask at once, or when the last good answer is old."""
-        if not at_once and now - self.checked <= BATTERY_SECONDS:
-            return False
-        charge = battery()
-        if charge is not None and charge < BATTERY_LIMIT:
-            close_gate(f"On battery with {charge}% left. Commit your work.")
-            return True
-        self.checked = now
-        return False
+    def room_found(self, before):
+        """Remember a look that found room. Return for how many seconds each look did."""
+        now = time.clock_gettime(time.CLOCK_MONOTONIC)  # It also counts while the Mac sleeps.
+        first, last = before or (now, now)
+        self.calm = (first if now - last <= MOST_BETWEEN_LOOKS else now, now)
+        return now - self.calm[0]
 
     def look(self):
-        """Measure once, close or open the gate, then leave the mark."""
-        now = time.monotonic()
+        """Measure once, close or open the gate for memory, look at the battery, leave the mark."""
         # A look that fails on its way leaves None, so the time begins anew.
-        since, self.calm = self.calm, None
+        before, self.calm = self.calm, None
         found = builds()
         total = sum(size for size, _, _ in found)
         level = heavy.memory_left()
@@ -197,13 +159,15 @@ class Alarm:
             f"{total:.1f}GB: {largest}"
         )
         if total > TOTAL_LIMIT or level < LEVEL_LIMIT:
-            close_gate(f"Closed by the memory alarm at {line}")
-        own = closed_for_memory(heavy.DANGER)
-        low = self.battery_low(now, at_once=own)
-        if own and not low and total <= TOTAL_LIMIT and level >= START_LEVEL:
-            self.calm = now if since is None else since
-            if now - self.calm >= OPEN_SECONDS:
-                open_gate(level)
+            close_gate(heavy.MEMORY_GATE, f"Closed by the memory alarm at {line}")
+        elif level >= START_LEVEL and self.room_found(before) >= OPEN_SECONDS:
+            open_gate(level)
+        if time.monotonic() - self.checked > BATTERY_SECONDS:
+            charge = battery()
+            if charge is not None and charge < BATTERY_LIMIT:
+                close_gate(heavy.DANGER, f"On battery with {charge}% left. Commit your work.")
+            else:
+                self.checked = time.monotonic()
         heavy.MARK.touch()
         if time.monotonic() - self.reported > REPORT_SECONDS:
             say(line + (" GATE CLOSED" if heavy.closed() else ""))

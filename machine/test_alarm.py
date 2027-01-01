@@ -14,7 +14,6 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import stand_ins
-from shares import alive
 from stand_ins import PATIENCE, Alarm, Machine, wait_until
 
 PS = """case "$*" in *stat=*) exec /bin/ps "$@";; esac
@@ -47,11 +46,11 @@ class AlarmTest(Machine):
         self.mark.unlink(missing_ok=True)
         return wait_until(self.mark.exists, seconds)
 
-    def danger_text(self):
-        """Wait for the danger file and its text: the alarm creates the file before it writes."""
-        self.assertTrue(wait_until(self.danger.exists, PATIENCE))
-        wait_until(self.danger.read_text, PATIENCE)
-        return self.danger.read_text()
+    def text_of(self, gate):
+        """Wait for a gate file and its text: the alarm creates the file before it writes."""
+        self.assertTrue(wait_until(gate.exists, PATIENCE))
+        wait_until(gate.read_text, PATIENCE)
+        return gate.read_text()
 
     def no_mark(self):
         """Finish any round already underway, then observe two complete failed rounds."""
@@ -68,43 +67,43 @@ class AlarmTest(Machine):
         self.alarm()
         self.assertTrue(self.marks_again())
         self.assertTrue(self.marks_again())
-        self.assertFalse(self.danger.exists())
+        self.assertFalse(self.memory.exists())
 
     def test_goes_on_after_a_danger(self):
         job = self.alarm()
         self.assertTrue(self.marks_again())
         self.level.write_text("24\n")
-        self.assertIn("24% free", self.danger_text())
+        self.assertIn("24% free", self.text_of(self.memory))
         self.assertTrue(self.marks_again())
         self.level.write_text("70\n")
         self.assertTrue(self.marks_again())
-        self.assertTrue(self.danger.exists())
-        self.danger.unlink()
+        self.assertTrue(self.memory.exists())
+        self.memory.unlink()
         self.assertTrue(self.marks_again())
-        self.assertFalse(self.danger.exists())
+        self.assertFalse(self.memory.exists())
         self.level.write_text("10\n")
-        self.assertTrue(wait_until(self.danger.exists, PATIENCE))
+        self.assertTrue(wait_until(self.memory.exists, PATIENCE))
         self.assertIsNone(job.poll())
 
     def test_a_waiting_command_starts_after_the_gate_opened_by_itself(self):
         self.write_launcher(self.watcher, "load_alarm(__file__, OPEN_SECONDS=0.5)")
         self.level.write_text("24\n")
         self.alarm()
-        self.danger_text()
+        self.text_of(self.memory)
         job = self.start("true")
         self.still_waits(job)
         self.level.write_text("29\n")
         self.still_waits(job)
-        self.assertTrue(self.danger.exists())
+        self.assertTrue(self.memory.exists())
         self.level.write_text("30\n")
         self.assertIn("Closed by the memory alarm", self.ends_well(job))
-        self.assertFalse(self.danger.exists())
+        self.assertFalse(self.memory.exists())
 
     def test_leaves_the_work_file_alone(self):
         self.work.write_text("Work.\n")
         self.level.write_text("10\n")
         self.alarm()
-        self.assertTrue(wait_until(self.danger.exists, PATIENCE))
+        self.assertTrue(wait_until(self.memory.exists, PATIENCE))
         self.assertEqual(self.work.read_text(), "Work.\n")
 
     def test_adds_up_the_build_processes(self):
@@ -112,9 +111,9 @@ class AlarmTest(Machine):
         self.processes.write_text(f"{os.getpid()} /usr/bin/python\n")
         self.alarm()
         self.assertTrue(self.marks_again())
-        self.assertFalse(self.danger.exists())
+        self.assertFalse(self.memory.exists())
         self.processes.write_text(f"{os.getpid()} /usr/bin/lean\n")
-        self.assertIn("% free, 1 build processes", self.danger_text())
+        self.assertIn("% free, 1 build processes", self.text_of(self.memory))
 
     def test_two_builds_together_above_the_limit(self):
         """Each of the two is below the limit of 24 GB. The sum counts, not the largest."""
@@ -131,7 +130,7 @@ class AlarmTest(Machine):
                 contextlib.redirect_stdout(io.StringIO()),
             ):
                 alarm.Alarm().look()
-                self.assertEqual(self.danger.exists(), closed)
+                self.assertEqual(self.memory.exists(), closed)
 
     def test_the_alarm_counts_compiler_pairs_from_ps(self):
         self.module()
@@ -151,9 +150,9 @@ class AlarmTest(Machine):
                 contextlib.redirect_stdout(io.StringIO()),
             ):
                 alarm.Alarm().look()
-                self.assertTrue(self.danger.exists())
-                self.assertIn("2 build processes, 26.0GB", self.danger.read_text())
-                self.danger.unlink()
+                self.assertTrue(self.memory.exists())
+                self.assertIn("2 build processes, 26.0GB", self.memory.read_text())
+                self.memory.unlink()
 
     def test_the_limit_of_all_builds_leaves_room_for_one_large_job(self):
         self.module()
@@ -176,7 +175,7 @@ class AlarmTest(Machine):
         self.power.write_text(ON_BATTERY.format(39))
         self.mark.unlink()
         self.alarm()
-        self.assertIn("39%", self.danger_text())
+        self.assertIn("39%", self.text_of(self.danger))
         self.assertTrue(self.marks_again())
         self.danger.unlink()
         self.assertTrue(self.marks_again())
@@ -337,44 +336,34 @@ class AlarmTest(Machine):
         self.assertIn("usage:", errors)
 
 
-def nobody(_):
-    """Write nothing into the gate."""
-
-
-def write(gate):
-    gate.write_text("Stop.\n")
-
-
-def put_another(gate):
-    other = gate.with_name("other")
-    other.write_text("Stop.\n")
-    other.replace(gate)
-
-
-def add_a_line(gate):
-    with gate.open("a") as file:
-        file.write("Wait.\n")
-
-
 class GateTest(Machine):
-    """The gate that the alarm closed for memory. The test moves the clock and the levels."""
+    """The gate for memory. The test moves the clock and the levels."""
 
     def setUp(self):
         super().setUp()
         self.module()
         self.addCleanup(sys.modules.pop, "heavy", None)
         self.program = stand_ins.load_alarm(self.folder / "watch-memory.py")
-        self.now, self.percent, self.size, self.charge = 1000, 70, 0, None
+        self.now, self.percent, self.size, self.slow = 1000, 70, 0, 0
         self.said = self.enterContext(contextlib.redirect_stdout(io.StringIO()))
-        answers = {
-            "builds": lambda: [(self.size, 12, "lean")],
-            "battery": lambda: self.charge,
-            "time": types.SimpleNamespace(monotonic=lambda: self.now, strftime=time.strftime),
-        }
-        for name, answer in answers.items():
-            self.enterContext(mock.patch.object(self.program, name, answer))
-        self.enterContext(mock.patch.object(self.program.heavy, "memory_left", self.tell_level))
+        clock = types.SimpleNamespace(
+            monotonic=lambda: self.now,
+            clock_gettime=lambda _: self.now,
+            CLOCK_MONOTONIC=None,
+            strftime=time.strftime,
+        )
+        for where, name, answer in (
+            (self.program, "builds", self.tell_builds),
+            (self.program, "battery", lambda: None),
+            (self.program, "time", clock),
+            (self.program.heavy, "memory_left", self.tell_level),
+        ):
+            self.enterContext(mock.patch.object(where, name, answer))
         self.alarm = self.program.Alarm()
+
+    def tell_builds(self):
+        self.now += self.slow
+        return [(self.size, 12, "lean")]
 
     def tell_level(self):
         if self.percent is None:
@@ -385,36 +374,32 @@ class GateTest(Machine):
         """Let the alarm close the gate at 24%. The level is back at 30% for the next look."""
         self.percent = 24
         self.alarm.look()
-        self.assertIn("Closed by the memory alarm", self.danger.read_text())
+        self.assertIn("Closed by the memory alarm", self.memory.read_text())
         self.percent = 30
 
-    def look_for(self, seconds):
-        """Look each two seconds, at the start and at the end of this time too."""
-        end = self.now + seconds
+    def look_for(self, seconds, step=2):
+        """Look at the start and at the end of this time, and after each step."""
         self.alarm.look()
-        while self.now < end:
-            self.now += 2
+        for _ in range(0, seconds, step):
+            self.now += step
             self.alarm.look()
 
-    def test_it_opens_after_two_minutes_and_not_before(self):
-        self.close()
-        self.look_for(118)
-        self.assertTrue(self.danger.exists())
-        self.look_for(2)
-        self.assertFalse(self.danger.exists())
-        self.assertIn("gate opened. 30% free", self.said.getvalue())
-        self.assertEqual([path.name for path in self.slots.iterdir()], ["turn"])
+    def opens_after_two_minutes(self, step=2):
+        """Begin with the first good look."""
+        self.look_for(120 - step, step)
+        self.assertTrue(self.memory.exists())
+        self.now += step
+        self.alarm.look()
+        self.assertFalse(self.memory.exists())
 
-    def test_it_closes_and_opens_again(self):
+    def test_it_opens_after_two_minutes_and_closes_again(self):
         for _ in range(2):
             self.close()
-            self.look_for(118)
-            self.assertTrue(self.danger.exists())
-            self.look_for(2)
-            self.assertFalse(self.danger.exists())
+            self.opens_after_two_minutes()
+        self.assertEqual(self.said.getvalue().count("30% free. The gate for memory is open"), 2)
 
     def test_one_look_against_it_begins_the_time_anew(self):
-        for name, value in (("percent", 29), ("percent", None), ("size", 25), ("charge", 39)):
+        for name, value in (("percent", 29), ("percent", None), ("size", 25)):
             with self.subTest(name, value=value):
                 self.close()
                 self.look_for(100)
@@ -425,117 +410,55 @@ class GateTest(Machine):
                     self.alarm.look()
                 setattr(self, name, good)
                 self.now += 2
-                self.look_for(118)
-                self.assertTrue(self.danger.exists())
-                self.look_for(2)
-                self.assertFalse(self.danger.exists())
+                self.opens_after_two_minutes()
+
+    def test_a_pause_between_two_looks_begins_the_time_anew(self):
+        self.close()
+        self.opens_after_two_minutes(step=30)
+        self.close()
+        self.look_for(100)
+        self.now += 31
+        self.opens_after_two_minutes()
 
     def test_an_alarm_that_starts_again_begins_the_time_anew(self):
         self.close()
         self.look_for(118)
         self.alarm = self.program.Alarm()
-        self.look_for(118)
-        self.assertTrue(self.danger.exists())
-        self.look_for(2)
-        self.assertFalse(self.danger.exists())
+        self.opens_after_two_minutes()
 
-    def test_a_low_battery_keeps_it_closed(self):
+    def test_the_time_before_the_first_reading_does_not_count(self):
         self.close()
-        self.charge = 39
-        self.look_for(600)
-        self.assertTrue(self.danger.exists())
+        self.slow = 18
+        self.alarm.look()
+        self.slow = 0
+        self.now += 2
+        self.look_for(116)
+        self.assertTrue(self.memory.exists())
+        self.now += 2
+        self.alarm.look()
+        self.assertFalse(self.memory.exists())
 
-    def test_a_gate_with_other_words_stays(self):
-        self.close()
-        own = self.danger.read_text()
-        for words in (
-            "On battery with 39% left. Commit your work.\n",
-            "Stop.\n",
-            "",
-            own + "Keep it closed.\n",
-            own.rstrip("\n") + " Keep it closed.\n",
-            "Keep it closed. " + own,
-        ):
-            with self.subTest(words):
-                self.danger.write_text(words)
-                self.look_for(600)
-                self.assertEqual(self.danger.read_text(), words)
-
-    def test_a_link_to_the_same_words_stays(self):
-        self.close()
-        self.danger.rename(self.folder / "elsewhere")
-        self.danger.symlink_to(self.folder / "elsewhere")
-        self.look_for(600)
-        self.assertTrue(self.danger.is_symlink())
-
-    def test_the_gate_for_work_stays(self):
-        self.close()
-        own = self.danger.read_text()
-        self.work.write_text(own)
-        self.look_for(600)
-        self.assertFalse(self.danger.exists())
-        self.assertEqual(self.work.read_text(), own)
-
-    def test_a_gate_that_another_writes_in_between_stays(self):
-        """Another writes after the words were read: before the file is moved, after it, or both."""
-        move = Path.rename
-
-        for before, after in (
-            (write, nobody),
-            (put_another, nobody),
-            (add_a_line, nobody),
-            (nobody, write),
-            (add_a_line, write),
-        ):
-            with self.subTest(before=before.__name__, after=after.__name__):
-                self.danger.unlink(missing_ok=True)
-                self.close()
-                self.look_for(118)
-                last = []
-
-                def moved(path, target, before=before, after=after, last=last):
-                    if path != self.danger:
-                        return move(path, target)
-                    self.assertTrue(alive(self.slots / "turn"), "a command can start now")
-                    before(path)
-                    last.append(self.danger.read_text())
-                    gone = move(path, target)
-                    after(path)
-                    if self.danger.exists():
-                        last.append(self.danger.read_text())
-                    return gone
-
-                with mock.patch.object(Path, "rename", moved):
-                    self.look_for(2)
-                self.assertEqual(self.danger.read_text(), last[-1])
-                self.look_for(600)
-                self.assertEqual(self.danger.read_text(), last[-1])
-                names = sorted(path.name for path in self.slots.iterdir())
-                self.assertEqual(names, ["CLOSED", "turn"])
-
-    def test_a_gate_that_a_person_removes_in_between_is_no_bad_look(self):
+    def test_it_opens_before_the_slow_question_for_the_battery(self):
         self.close()
         self.look_for(118)
-        flock = fcntl.flock
+        self.alarm.checked = float("-inf")
+        self.now += 2
+        there = []
+        with mock.patch.object(
+            self.program, "battery", lambda: there.append(self.memory.exists()) or None
+        ):
+            self.alarm.look()
+        self.assertEqual(there, [False])
 
-        def remove(*words):
-            self.danger.unlink()
-            return flock(*words)
-
-        self.mark.unlink()
-        with mock.patch.object(fcntl, "flock", remove):
-            self.look_for(2)
-        self.assertFalse(self.danger.exists())
-        self.assertTrue(wait_until(self.mark.exists, PATIENCE))
-
-    def test_a_command_in_its_turn_makes_the_gate_wait(self):
+    def test_the_other_gates_stay_and_do_not_hold_this_one(self):
         self.close()
-        with (self.slots / "turn").open("a") as turn:
-            fcntl.flock(turn, fcntl.LOCK_EX)
-            self.look_for(300)
-            self.assertTrue(self.danger.exists())
-        self.look_for(2)
-        self.assertFalse(self.danger.exists())
+        words = self.memory.read_text()
+        self.work.write_text(words)
+        with mock.patch.object(self.program, "battery", lambda: 39):
+            self.now += 31
+            self.opens_after_two_minutes()
+        self.assertEqual(self.work.read_text(), words)
+        self.assertIn("On battery with 39% left", self.danger.read_text())
 
 
 if __name__ == "__main__":

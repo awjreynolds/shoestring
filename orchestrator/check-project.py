@@ -155,10 +155,14 @@ def alarm(settings):
     else:
         yield True, "the memory alarm answers"
     danger = Path(settings["lead"]["closed"])
-    if danger.exists():
+    try:
         why = danger.read_text(errors="replace").strip()
-        who = "The memory alarm opens its own gate for memory again, only the user opens any other"
-        yield False, f"builds are closed because of danger. {who}: {why}"
+    except FileNotFoundError:
+        pass
+    else:
+        yield False, f"builds are closed because of danger, only the user opens them: {why}"
+    if danger.with_name("CLOSED-FOR-MEMORY").exists():
+        yield True, "builds wait for memory: CLOSED-FOR-MEMORY opens by itself"
 
 
 def limit(settings):

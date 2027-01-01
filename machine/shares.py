@@ -31,7 +31,7 @@ OTHERS = "others"
 # About four commands fill the fast cores. More slots let short commands pass beside long ones, and
 # each one slows the others down. setup_kit/mac.py repeats the number for the old Python of Apple.
 MOST_SLOTS = 10
-GATES = ("CLOSED", "CLOSED-FOR-WORK")
+GATES = ("CLOSED", "CLOSED-FOR-WORK", "CLOSED-FOR-MEMORY")
 GIT = ("git", "rev-parse", "--path-format=absolute", "--git-common-dir")
 SECONDS, TRIES = 5, 3
 READ = ("alarm", "first", "github", "queue")
