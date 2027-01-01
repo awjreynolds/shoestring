@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="246" viewBox="0 0 360 246" font-family="system-ui, sans-serif" font-size="16" fill="#edf3fa">
+  <title>A new model or old evidence starts a comparison. You make the decision.</title>
+  <style>
+    .paper { fill:#141c26; stroke:#334154 }
+    .title { font-size:22px; font-weight:750 }
+    .status { font-size:15px; font-weight:600; fill:#b6c4d9; text-anchor:end }
+    .line { stroke:#657992; stroke-width:2.5; fill:none }
+    .back { color:#74acff; fill:currentColor; font-weight:600 }
+    .wire { stroke:currentColor; stroke-width:2.5; fill:none; stroke-linejoin:round }
+  </style>
+  <defs>
+    <g id="ai" fill="#141c26" stroke="#ffc454" stroke-width="3">
+      <circle r="8.5"/><circle r="1" fill="#ffc454"/>
+    </g>
+    <rect id="program" x="-8" y="-8" width="16" height="16" rx="2" fill="#141c26" stroke="#50d9ac" stroke-width="3"/>
+    <g id="you" fill="#f1f5fa">
+      <circle cy="-5" r="5"/><path d="M-10 9a10 8 0 0 1 20 0Z"/>
+    </g>
+    <path id="tip" d="M-6 5 0-6 6 5Z" fill="currentColor"/>
+  </defs>
+  <rect class="paper" x="3" y="3" width="354" height="240" rx="14"/>
+  <path d="M4 51h352" stroke="#334154"/>
+  <text class="title" x="19" y="36">Model policy</text>
+  <text class="status" x="338" y="34">At start and daily</text>
+  <path class="line" d="M29 78v111"/>
+  <use href="#program" x="29" y="78"/><text x="51" y="84">A program finds a new model.</text>
+  <use href="#ai" x="29" y="115"/><text x="51" y="121">An agent compares the evidence.</text>
+  <use href="#ai" x="29" y="152"/><text x="51" y="158">The lead checks the proposal.</text>
+  <use href="#you" x="29" y="189"/><text x="51" y="195">You accept or reject the change.</text>
+  <g class="back">
+    <path class="wire" d="M29 200v13q0 10 10 10h22m229 0h31q10 0 10-10V88q0-10-10-10h-25"/>
+    <use href="#tip" transform="translate(296 78) rotate(-90)"/>
+    <text x="175" y="229" text-anchor="middle">The evidence gets old</text>
+  </g>
+</svg>

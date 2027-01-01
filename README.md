@@ -1,110 +1,249 @@
 # Shoestring
 
-Shoestring turns a list of jobs into tested pull requests on GitHub, with coding agents on your Mac. **[Try it](#try-it)**
+**You set the requirements. AI writes the code. Programs run the tests for each change.**
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
-  <img src="assets/banner-light.svg" width="100%" alt="Shoestring, written with one shoelace that ends in a bow. You say what right means. AI writes it. Programs decide whether it holds.">
-</picture>
+**Few tokens. Many workers.** Shoestring is a software factory for your Claude and Codex subscriptions. You can use both subscriptions or only one. T3 Code runs the agents on one Mac.
 
-[![Door](https://github.com/awjreynolds/shoestring/actions/workflows/door.yml/badge.svg?branch=main)](https://github.com/awjreynolds/shoestring/actions/workflows/door.yml)
-[![Licence: MIT](https://img.shields.io/badge/MIT-e2521b)](LICENSE)
-[![macOS 13 or newer](https://img.shields.io/badge/macOS-13%2B-3a4152)](#where-it-stands)
-[![Python 3.13 or newer](https://img.shields.io/badge/Python-3.13%2B-1d5796)](#try-it)
+- **You are over the loop.** You give approval for the roadmap and answer questions. Programs start the jobs.
+- **AI only for judgment.** Programs wait without AI tokens. With your permission, they merge changes after review and approval.
+- **Weekly allowance.** The gauge compares the allowance left with the time to the reset. It selects a vendor for each job.
+- **Many workers.** The number of workers has no fixed limit. Your weekly allowance controls how many workers start.
+- **Available CPU.** Projects share Mac build slots. GitHub can run long checks for public repositories. Dot can send patches.
 
-**You go to bed. In the morning there are tested changes that wait for your yes, or a clear question.** Once you allow merges, they can be merged by then. Agents write and review the code, and programs run your own test command on every change. A night without you needs [Claude as the lead](orchestrator/README.md#supervised-codex).
-
-## How it works
+**Shoestring starts at the roadmap.** You supply the roadmap or write one with the [lead](orchestrator/rules.md#the-agreed-roadmap).
 
 <p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/how-dark.svg">
-  <img src="assets/how-light.svg" width="540" alt="A laced shoe. AI on the left, programs on the right, and the lace runs between them. You say what must be true when it is done. 1: the lead splits your goal into jobs. 2: the dispatcher starts jobs while the week has room. 3: workers write code, each in its own worktree. 4: the hand-over runs your check and opens the request. 5: another vendor or a fresh thread reviews. 6: once you allow it, the merge program tests the join, merges and compares. In the morning you find tested changes that wait for your yes, or a clear question.">
-</picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/factory-dark.svg">
+    <img src="assets/factory-light.svg" width="660" alt="The lead sends questions and evidence to you. The worker repairs faults from tests and review. Before the merge, the lead must give approval. If a fault occurs again, the lead selects an earlier check.">
+  </picture>
 </p>
 
-The lead is the session you talk to. It approves each merge, once you allow merges. "The week" is the weekly limit of your subscription.
+You examine the result as work continues. A successful test does not prove that the specification is complete.
 
-## What is different
+[Verification](#verification) · [Weekly limits](#subscriptions-and-builds) · [Setup](#set-up-shoestring) · [Factory guide](docs/factory.md)
 
-- **AI only where judgement is needed.** Programs start the jobs, run the tests and merge. This does not hold for [each step](ROADMAP.md) yet.
-- **Another vendor reviews.** ChatGPT reads what Claude wrote, and the other way round. When only one of them has room, a fresh thread of the same vendor reviews, and the report says so.
-- **The joined result is tested.** Before a merge your check runs on the change [joined with the newest base](loop/README.md#merge-program). After it, a program compares the base with what was tested. If they differ, that merge stays, but no other one follows until the lead has looked.
-- **It watches your limits.** A [gauge](delegation/README.md#what-is-left-decides) reads what is left of each week and decides who builds. When a subscription is at its reserve, no new worker starts on it.
-- **Several projects share one Mac.** One [queue](machine/README.md) gives out the build slots, and closes when memory runs short.
-- **All state is plain files.** A fresh session reads them and goes on, [tomorrow or in a month](orchestrator/README.md#stop-and-go-on-later).
+## One session for each repository
 
-## Try it
+After setup, open a session in the Shoestring checkout. Enter `start`. Select a project from the [list](start.py). For a second project, open a new session in the same checkout.
 
-You need a Mac with macOS 13 and Python 3.13 or newer, [T3 Code](https://t3.codes/download), a project on GitHub, and one subscription to Claude or ChatGPT. T3 Code runs the worker threads and reports usage. Before you begin, install Git, and Claude Code or the Codex CLI, and sign in.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/projects-dark.svg">
+    <img src="assets/projects-light.svg" width="548" alt="Session 1 leads repo 1. Session 2 leads repo 2. Each lead has a separate roadmap and queue. Both projects use one Shoestring checkout and share the build slots.">
+  </picture>
+</p>
 
-**1. Get it and open a session.** The path may hold no space. Trust the folder when Claude asks, or its limits for long commands do not count. With ChatGPT, type `codex` in place of `claude`. It then [needs your help](orchestrator/README.md#supervised-codex) with watching the terminals and running reminders.
+A monorepo is one repository, so one [session](orchestrator/README.md#start) leads all its work. Each project has its own [settings and notes](orchestrator/README.md#what-belongs-to-a-project). Each project has its own programs.
+
+- The dispatcher starts each worker in its own Git worktree.
+- The watcher reports events to this lead.
+- The merge program checks pull requests for this repository.
+
+All sessions share the [weekly allowances](#subscriptions-and-builds) and the memory alarm. To give a project [priority](machine/capacity.py), enter `NAME goes first`. Current builds continue.
+
+## Verification
+
+**Test the changes together.** In a [Shoestring test](docs/factory.md#the-merge-check) on 1 January 2027, each branch added one. The sum had to stay below two.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/sum-dark.svg">
+    <img src="assets/sum-light.svg" width="548" alt="Branch A and branch B each pass alone. Together the branches give a sum of two. The check fails.">
+  </picture>
+</p>
+
+The [merge program](loop/merge-when-green.py) merged the first branch and rejected the second.
+
+### What each check detects
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/code-dark.svg">
+    <img src="assets/code-light.svg" width="360" alt="A type check in your project can reject a number in place of a path. Tests cover their inputs. TLA+ exposes races in the model. Lean checks a proof. A theorem can omit a requirement.">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/review-dark.svg">
+    <img src="assets/review-light.svg" width="360" alt="A reviewer looks for cases that the worker missed. Deliberate faults expose weak tests. The test count detects an empty run. Approval applies to one head commit. A test of the joined tree misses later changes.">
+  </picture>
+</p>
+
+**Each project** gets a review and a [test with one deliberate fault](orchestrator/check-project.py). Before a merge, the merge program checks the head commit and runs the tests on the joined tree.
+
+Your [test command](loop/project-check.py) supplies the other checks. If the command skips all tests and returns zero, the project check can pass.
+
+**Shoestring** has [additional checks](docs/factory.md#verification) for its own code.
+
+- Random inputs for the watcher
+- A list of deliberate faults
+- A test count to find empty test runs
+
+### The job and the watcher
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/job-dark.svg">
+    <img src="assets/job-light.svg" width="360" alt="The lead adds a job to the queue. The dispatcher starts a worker. If a test fails at hand-over, the worker repairs the code.">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/watcher-dark.svg">
+    <img src="assets/watcher-light.svg" width="360" alt="The watcher checks for events without AI. When action is necessary, the watcher tells the lead.">
+  </picture>
+</p>
+
+**The job.** The lead writes a [short brief](loop/brief.py) with one outcome. The [dispatcher](loop/dispatch.py) waits for the base commit and an available subscription. If a check fails, the [hand-over](loop/handover.py) stops before the push. The worker repairs the code and starts the hand-over again. After the checks pass, the hand-over opens a pull request.
+
+**The watcher.** The [watcher](loop/stream.py) tells the lead when a job ends or a merge has a next step. A duplicate report uses no AI tokens. The lead also does a [short check each hour](orchestrator/templates/hourly.md).
+
+### The review and the merge
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/reviewer-dark.svg">
+    <img src="assets/reviewer-light.svg" width="360" alt="The reviewer reports a fault. The worker repairs the code until the tests pass.">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/merge-dark.svg">
+    <img src="assets/merge-light.svg" width="360" alt="The lead gives approval for one head commit. The merge program tests the joined tree again if the base changes. GitHub checks the head commit at the merge.">
+  </picture>
+</p>
+
+**The review.** When both subscriptions are available, one vendor writes the code and the other [reviews the change](orchestrator/rules.md#work). With one available vendor, a new thread does the review. The reviewer tries to make each test fail. A review cannot override a failed check.
+
+**The merge.** New projects start without [permission for merges](loop/grants.py). Until you give permission, the pull request waits. Approval applies to one exact head commit. GitHub rejects a different head commit. The base branch can still change after the last test.
+
+After the merge, the [merge program](loop/merge-when-green.py) compares the result with the tree from the test. A difference stops more merges. The program does not undo the merge.
+
+## Improvement loops
+
+### Faults and new checks
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/fault-dark.svg">
+    <img src="assets/fault-light.svg" width="360" alt="The test must pass on the original code and fail on a copy with a deliberate fault. If both pass, the worker revises the test.">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/earlier-dark.svg">
+    <img src="assets/earlier-light.svg" width="360" alt="The lead selects an earlier check. The check must fail before the repair and pass after the repair. If the fault rate does not fall, the lead replaces the check.">
+  </picture>
+</p>
+
+**Test the tests.** Before work starts, your test command must fail with one deliberate fault. The same command must pass without the fault. [Try the example](docs/factory.md#a-check-to-copy) with a test suite that skips all tests.
+
+On 1 January 2027, the Shoestring tests found **116 of 116 [deliberate faults](door/faults.toml)**. The [fault test](door/faults.py) used a new copy for each fault. Most faults test the repository checks. Others test restarts and the watcher. The list does not include the merge program.
+
+**Move the check earlier.** The lead records each fault that a check missed. If the cause occurs again or causes damage, the lead selects the [earliest effective check](orchestrator/improve.md#the-loop). The lead tries a type check first. If types cannot express the rule, the lead considers a lint rule before a test.
+
+The lead counts faults by hand and compares rates for equal amounts of work. The [roadmap](ROADMAP.md#how-we-improve-it) includes a plan for programs to do this work.
+
+### Costs and program changes
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/cost-dark.svg">
+    <img src="assets/cost-light.svg" width="360" alt="Each day, the lead shows you the cost report. The lead finds repeated work in the fault list. After a change, the lead compares costs and faults.">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/restart-dark.svg">
+    <img src="assets/restart-light.svg" width="360" alt="When the code changes, a trial process loads the new code. If the load fails, the program keeps the old code. Otherwise, the program restarts between rounds.">
+  </picture>
+</p>
+
+**Cost.** On 31 December 2026, the [cost report](machine/cost.py) for one project showed **$13.52 per merged pull request** at API list prices. The lead and its helpers used 18% of the total. Subscriptions covered the work.
+
+The lead still does some repeated tasks. The [daily procedure](orchestrator/improve.md#the-daily-look) uses the fault list to select tasks for a program.
+
+The [model policy](delegation/policy.toml) assigns a cheaper model to small jobs with an automatic check. The [target](ROADMAP.md#lower-cost-per-result) is to use less of the subscription per merge with no increase in faults.
+
+**Program changes.** A session for Shoestring is necessary only if you change the factory. Other projects use the same checkout. Between rounds, each [loop program](loop/rounds.py) checks for new code. If the [trial load](loop/own_code.py) fails, the old code stays in use. The trial does not test behavior.
+
+### Design and model choice
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/design-dark.svg">
+    <img src="assets/design-light.svg" width="360" alt="With both vendors, one agent writes the design and the other looks for faults. The first agent changes the design. The lead shows you the result. Implementation waits for your approval.">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/model-dark.svg">
+    <img src="assets/model-light.svg" width="360" alt="For a new model or old evidence, an agent compares results. The lead examines the proposal. You accept or reject the change.">
+  </picture>
+</p>
+
+**Design.** Before work starts, you can tell the lead to start a [design review](orchestrator/rules.md#work). With one vendor, the second agent uses a new thread. Both agents can make the same error. Implementation waits for your approval.
+
+**Models.** For a new model or old evidence, a [program](delegation/delegation.py) starts the research procedure. The [comparison](delegation/research.md) must use the same benchmark version and effort. If the difference is less than the measurement error, the lead recommends no change.
+
+## Subscriptions and builds
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/week-dark.svg">
+    <img src="assets/week-light.svg" width="360" alt="Near the reset, the gauge gives priority to a vendor with extra allowance. If one vendor has too little, the gauge selects the other vendor if possible. When all subscriptions reach the reserve, new jobs wait.">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/slots-dark.svg">
+    <img src="assets/slots-light.svg" width="360" alt="A build waits for memory and a free slot. The last process in the group releases the slot.">
+  </picture>
+</p>
+
+**Weekly limits.** The [gauge](delegation/fuel.py) compares the percentage of the allowance left with the percentage of the week left. If one vendor has less than half the allowance for an even pace, the gauge looks for another available vendor.
+
+The usual [reserve](docs/factory.md#weekly-allowance) is 10%. At the reserve, no new worker starts on that subscription. Before a reset, the gauge gives priority to a subscription with extra allowance.
+
+**Worker settings.** For a new Claude worker, [setup](setup_kit/apply.py) disables your plugins. For a new Codex worker, setup disables your MCP servers. This decreases the initial context and the number of tokens per worker at startup.
+
+**The Mac.** Projects share [build slots](machine/heavy.py). A project can use slots that other projects do not use. The [memory alarm](machine/watch-memory.py) monitors the Mac.
+
+- Below 25% free memory, the alarm closes the gate to new builds.
+- Below 15% free memory, the [build queue](machine/heavy.py) stops all builds that it controls.
+- When the memory checks pass for two minutes at 30% free memory or more, the alarm opens the memory gate.
+- If the Mac runs on battery power, the alarm closes a second gate below 40% charge. Only you can remove the file `CLOSED` to open this gate.
+
+**GitHub.** For public repositories, the optional [scheduler](loop/hosted.py) runs long checks on GitHub. For a private repository, long checks run on the Mac.
+
+**Dot.** The optional cloud agent Dot sends [patches](loop/receive-dot.py). The program accepts a patch only if the result matches the tree that Dot tested. A review of the patch is still necessary.
+
+## Set up Shoestring
+
+The author is the only user. Shoestring has no [release](CHANGELOG.md) yet.
+
+**[Agents use your sign-ins.](SECURITY.md) Workers and reviewers run commands on your Mac without a prompt.**
+
+### Requirements
+
+- macOS only (version 13 or later) and Python 3.13 or later
+- Git and [GitHub CLI](https://cli.github.com)
+- [T3 Code](https://t3.codes/download)
+- A local checkout with GitHub as `origin`
+- Claude Code with a Claude subscription or Codex CLI with a ChatGPT subscription
+
+### First project
+
+For unattended work, use Claude Code as the lead. For [supervised Codex](orchestrator/README.md#supervised-codex), replace `claude` with `codex`.
+
+Sign in to your AI account. To sign in to GitHub, run `gh auth login`. Use a path without spaces.
+
+Run `git clone https://github.com/awjreynolds/shoestring`.
+
+Start Claude Code in the new checkout.
 
 ```sh
-git clone https://github.com/awjreynolds/shoestring
 cd shoestring
 claude
 ```
 
-**2. Set up this Mac, once.** The agent asks which subscription you use and shows each change before it writes. You handle the sign-ins.
+1. At the Claude Code prompt, trust the folder.
+2. Enter `set up`. Examine the [setup changes](setup.md#3-write) before you give approval.
+3. In a second terminal, run `git fetch origin` in your project checkout.
+4. In the session, enter `add PATH` with the path to your main checkout.
+5. If the lead has no test command, supply one, for example `npm test`.
+6. Give the lead your roadmap or write one with the lead.
+7. Select the first item on the roadmap.
+8. Tell the lead which data and systems the agents must not read or change.
+9. To give approval for merges, enter `You may merge pull requests here`.
 
-```text
-set up
-```
+After each restart of your Mac, start the [memory alarm](machine/README.md#start-on-a-new-mac).
 
-**3. Add your project.** Name its main checkout on your Mac, with GitHub as `origin`. The agent asks for the command that checks a branch, such as `npm test`, unless the rules of the project name one.
-
-```text
-add /path/to/your/repo
-```
-
-**4. Say what must be true, and what to leave alone.** For example:
-
-```text
-Search finds a product with one typo.
-Do not touch the payment code.
-```
-
-Say "overview" at any time. The program behind it asks no model. This is its output from a test run with two made-up projects, without the line with the time and without the second project:
-
-```text
-WAITS FOR YOU: 1
- maps: 31 Dec: Keep maps for 30 days?
-
-TEAPOTS working, threads at work: 1
- teapots : Checkout in two steps
-   now 12 One page for the address
-   handed over, not merged:
-     13 (#41) Keep the basket
- teapots : Search that forgives typos
-   next 14 Accept one wrong letter
-```
-
-Say "You may merge pull requests here" when you trust it that far. Say "Finish" to stop taking new work and save progress. Keep the terminals open until the workers finish and the programs exit. Tomorrow, open a new session in the same folder and choose your project by name.
-
-## Where it stands
-
-Shoestring is young. It has one author, who is its only user so far, and no release yet. It runs on macOS only.
-
-<details>
-<summary><b>What is tested, and what is not yet</b></summary>
-
-- **A private repository with only `main`, and a single vendor:** both fit, and both were tested with local repositories and stand-ins, not yet on GitHub.
-- **Checks on GitHub:** long checks of a private project run on your Mac, and those of a public one can also run on GitHub. The ordinary checks of private pull requests use the included minutes of your GitHub account.
-- **After a restart of the Mac** the [memory alarm](setup.md#3-write) must be started again. Without it no build starts.
-- **Cost:** a [report](machine/README.md#what-a-merged-pull-request-costs) shows the average cost of a merged pull request at list price, and the part that went into running the factory.
-- **Updates:** once there are releases, a session asks before it updates the factory. `python3 -B update.py back` returns to the version before.
-
-</details>
-
-## Where to read on
-
-| Page | What it answers |
-| --- | --- |
-| [Project guide](orchestrator/README.md) | What you can say, permissions, saved work, recovery |
-| [Setup](setup.md) | What is written on your Mac, and how to undo it |
-| [Models](delegation/README.md) | Which model does which work, and on what evidence |
-| [Loop](loop/README.md), [Machine](machine/README.md), [Door](door/README.md), [Guard](guard/README.md) | How the programs work, and their limits |
-| [Roadmap](ROADMAP.md) | What is built, and what comes next |
-
-[MIT licence](LICENSE).
+[Project guide](orchestrator/README.md) · [Contribute](CONTRIBUTING.md) · [MIT license](LICENSE)

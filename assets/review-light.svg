@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="464" viewBox="0 0 360 464" font-family="system-ui, sans-serif" font-size="16" fill="#152232">
+  <title>The limits of a review and the checks before a merge</title>
+  <style>
+    .name { font-size:19px; font-weight:720 }
+    .symbol { fill:none; stroke:#723cc4; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round }
+    .note { font-size:15px; font-weight:600; fill:#48576e; text-anchor:end }
+  </style>
+  <defs>
+    <circle id="hit" r="5.5" fill="#006c52"/>
+    <circle id="miss" r="5" stroke="#904c00" stroke-width="2.5" fill="none"/>
+    <g id="key"><use href="#hit" x="56" y="19"/><use href="#miss" x="56" y="40"/></g>
+  </defs>
+  <rect x="3" y="3" width="354" height="458" rx="14" fill="#f6f8fa" stroke="#ccd5df"/>
+  <path d="M4 47h352M19 129h322M19 211h322M19 293h322M19 375h322" stroke="#ccd5df"/>
+  <g font-weight="650">
+    <use href="#hit" x="26" y="25"/><text x="41" y="31" fill="#006c52">Detects</text>
+    <use href="#miss" x="166" y="25"/><text x="181" y="31" fill="#904c00">Does not detect</text>
+  </g>
+  <g transform="translate(0 72)">
+    <g class="symbol">
+      <path d="M16-6Q28-22 40-6 28 10 16-6Z"/>
+      <circle cx="28" cy="-6" r="3.5"/>
+    </g>
+    <text class="name" x="50">AI review</text>
+    <use href="#key"/>
+    <text x="71" y="24">A case that the worker missed</text>
+    <text x="71" y="45">A case that both agents missed</text>
+  </g>
+  <g transform="translate(0 154)">
+    <path class="symbol" d="M23-17h10m-8 0v7L18 2q-1 2 2 2h16q3 0 2-2l-7-12v-7m-9 12h12"/>
+    <text class="name" x="50">Deliberate faults</text>
+    <use href="#key"/>
+    <text x="71" y="24">A false pass on a known fault</text>
+    <text x="71" y="45">A fault outside the list</text>
+  </g>
+  <g transform="translate(0 236)">
+    <path class="symbol" d="M23-14h15M23-6h15M23 2h15M17-14h1M17-6h1M17 2h1"/>
+    <text class="name" x="50">Test count</text>
+    <use href="#key"/>
+    <text x="71" y="24">A file with only skipped tests</text>
+    <text x="71" y="45">A weak assertion</text>
+  </g>
+  <g transform="translate(0 318)">
+    <g class="symbol">
+      <path d="M16-6h5m14 0h5"/><circle cx="28" cy="-6" r="7"/>
+    </g>
+    <text class="name" x="50">Head commit</text>
+    <use href="#key"/>
+    <text x="71" y="24">A new head after approval</text>
+    <text x="71" y="45">A change to the base branch</text>
+  </g>
+  <g transform="translate(0 400)">
+    <g class="symbol">
+      <circle cx="21" cy="-14" r="3"/><circle cx="35" cy="-14" r="3"/><circle cx="21" cy="2" r="3"/>
+      <path d="M21-11v10m14-10q0 6-7 6t-7 4"/>
+    </g>
+    <text class="name" x="50">Test of the joined tree</text>
+    <use href="#key"/>
+    <text x="71" y="24">A sum above the limit</text>
+    <text x="71" y="45">A change after the test</text>
+  </g>
+</svg>

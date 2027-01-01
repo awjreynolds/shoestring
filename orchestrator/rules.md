@@ -40,6 +40,9 @@ The same way in for a new project, after `/clear` and after a finish.
 ## Work
 
 - You split, brief, read and decide. A worker writes the code, in its own worktree. The gauge decides how many work, no other limit does.
+- If the user requests a design review, tell one agent to propose a design. Tell a second agent to find faults in the proposal.
+  If both vendors are available, use one agent from each vendor. With only one vendor, use a new thread for the review.
+  Tell the first agent to revise the design. Show the revision to the user. Do not start implementation before the user gives approval.
 - Take the next free number N. Write WORK/briefs/N.md: one outcome, the files, the acceptance checks. Then add the job to WORK/queue.json: `num`, `title` ("Job N: ..."), `branch` ("job-N-..."), `base` (a full commit, or the branch of a job that must end first), `cargo` (true for a heavy build), `file`, and the mark of its kind of work that `show` names. A row may also have `workstream`, the name of a numbered item of the roadmap, and the overview then shows the job under it. The dispatcher starts the job and adds the rules of WORK/briefs/rules.md. A job that must wait gets the base `HOLD: the reason. NEXT: the next step`. Without both no finish is possible.
 - The watcher ends with each event. Do what the event needs, and start the watcher again at once. When another program ends, read its output, repair the cause, then start it again.
 - When the user says "overview", run `python3 -B FACTORY/overview.py` and show what it prints, unchanged.

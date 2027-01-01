@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="246" viewBox="0 0 360 246" font-family="system-ui, sans-serif" font-size="16" fill="#edf3fa">
+  <title>Weekly allowance and the selection of a vendor for new jobs</title>
+  <defs>
+    <g id="choice" stroke="#50d9ac" stroke-width="2.5" fill="none">
+      <rect x="-7" y="-7" width="14" height="14" rx="2"/>
+      <path d="M0 9v10q0 5 6 5h9m-5-5 5 5-5 5"/>
+    </g>
+  </defs>
+  <rect x="3" y="3" width="354" height="240" rx="14" fill="#141c26" stroke="#334154"/>
+  <path d="M4 51h352M19 115h322M19 179h322" stroke="#334154"/>
+  <text x="19" y="36" font-size="22" font-weight="750">Weekly limits</text>
+  <text x="338" y="34" text-anchor="end" font-size="15" font-weight="600" fill="#b6c4d9">Automatic</text>
+  <use href="#choice" x="27" y="71"/>
+  <text x="47" y="77">Extra allowance near the reset</text>
+  <use href="#choice" x="27" y="135"/>
+  <text x="47" y="141">Less than half the even pace</text>
+  <use href="#choice" x="27" y="199"/>
+  <text x="47" y="205">All vendors at the reserve</text>
+  <g fill="#50d9ac" font-weight="650">
+    <text x="53" y="101">Use this vendor first.</text>
+    <text x="53" y="165">If possible, use the other vendor.</text>
+    <text x="53" y="229">New jobs wait.</text>
+  </g>
+</svg>
