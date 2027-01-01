@@ -1,6 +1,6 @@
 # Changelog
 
-What each version changes for the person who uses the factory. The newest stands first. No version is released yet.
+What each version changes for the person who uses the factory. The newest stands first.
 
 ## 0.1.0
 

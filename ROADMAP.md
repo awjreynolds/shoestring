@@ -15,6 +15,7 @@
 - [Setup of a Mac](setup.md), [settings and an orchestrator for each project, and a start that lists them](orchestrator/README.md)
 - [One agreement on the roadmap, then work without a question for each item](orchestrator/rules.md#the-agreed-roadmap), and the [text `overview`](overview.py): what waits for the human, and what every project works on
 - [Versions, with an update after a yes and a way back](AGENTS.md#a-newer-version)
+- The first release, [version 0.1.0](CHANGELOG.md)
 
 ## What is left, in this order
 
@@ -23,8 +24,8 @@ The project goes first: the factory gets one worker, or more when the project le
 1. **Lower cost and fewer chores.** The part [Lower cost per result](#lower-cost-per-result) says what comes in which order.
 2. **Use it on real work** until one orchestrator per repository works for at least three projects. A project is added when the human says so, and it shows which settings a project really needs.
 3. **One page to read**, on a phone too, with the decisions that wait for the human. Planned, not built. Beside what `overview` says, it shows for all projects plans before anyone builds them, the lanes, both allowances and today's merges, only what T3 and GitHub cannot show. Buttons come later, if missed.
-4. **Publish the first release**, [version 0.1.0](CHANGELOG.md). Before it, the folders on the machine get the name Shoestring, in one step, while no program runs.
-5. **A small program outside of the session.** It tells when a working project has no live programs, and starts the memory alarm after a restart. Planned, not built.
+4. **A small program outside of the session.** It tells when a working project has no live programs, and starts the memory alarm after a restart. Planned, not built.
+5. **One piece of work across several repositories.** Today each settings file names one repository and one session leads one project. Planned, not built; a design comes first.
 6. **Work with a second factory** that belongs to another person.
 
 ## How we improve it

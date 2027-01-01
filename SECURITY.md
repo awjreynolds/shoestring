@@ -65,4 +65,4 @@ Do not report a vulnerability in a public issue.
 2. Describe the vulnerability and its effect. Write the steps that show it, and the full commit ID of your version.
 3. Remove keys and private data from the report. Submit the report.
 
-One person maintains this project. There is no guaranteed time for an answer. There is no release at this time. Corrections go into `main`.
+One person maintains this project. There is no guaranteed time for an answer. Corrections go into `main`, and a later release carries them.
