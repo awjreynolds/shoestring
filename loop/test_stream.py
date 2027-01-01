@@ -950,13 +950,13 @@ accepted, but another list than the recorded one: {}
     def test_alarms_are_told_once_until_they_come_again(self):
         gate = self.gate
         gate.parent.mkdir()
-        gate.write_text("On battery with 30% left.")
-        self.assertIn("On battery with 30% left", self.told())
+        gate.write_text("The disk makes errors.")
+        self.assertIn("The disk makes errors", self.told())
         self.silent()
         gate.unlink()
         self.silent()
-        gate.write_text("On battery with 30% left.")
-        self.assertIn("On battery", self.told())
+        gate.write_text("The disk makes errors.")
+        self.assertIn("The disk makes errors", self.told())
         gate.unlink()
         (self.code / "usage.py").write_text("print('now 97.5% after 1 h')")
         self.assertIn("allowance", self.told())

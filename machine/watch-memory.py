@@ -1,4 +1,4 @@
-"""Watch memory and battery. Close a gate of the queue when either runs out, and go on watching.
+"""Watch the memory. Close a gate of the queue when it runs out, and go on watching.
 
 usage: watch-memory.py start | watch-memory.py
   start   start the alarm on its own, wait for its first good round, and end. No session keeps it
@@ -10,14 +10,13 @@ the gate is closed. Without a fresh mark heavy.py starts nothing. The alarm ends
 covers builds started beside heavy.py, which the queue cannot see.
 CLOSED-FOR-MEMORY is its own gate. It removes it when each look of OPEN_SECONDS found room for a
 start. A look without an answer, a pause between two looks, or a new start of the alarm begins the
-time anew. A low battery closes CLOSED, and only the user removes that.
+time anew.
 After the mark it measures the traffic of the memory and tells who waits for it: notice.py.
 Paths: MARK, LOCK and LOG in heavy.py, beside the folder of the slots.
 """
 
 import fcntl
 import os
-import re
 import select
 import socket
 import subprocess
@@ -51,8 +50,6 @@ OPEN_SECONDS = 120
 MOST_BETWEEN_LOOKS = 30
 PAUSE = 2
 REPORT_SECONDS = 60
-BATTERY_LIMIT = 40
-BATTERY_SECONDS = 30
 START_SECONDS = 20
 ANSWER_SECONDS = 20
 LOCK_PATIENCE = 3
@@ -87,19 +84,6 @@ def builds():
         raise ValueError(f"ps lists {len(named)} processes and not this one")
     found = [(footprint(pid), pid, name) for pid, name in named.items() if name in BUILD]
     return sorted(found, reverse=True)
-
-
-def battery():
-    """Return the charge in percent while the machine runs on battery, or None on mains power."""
-    text = answer("pmset", "-g", "batt")
-    if "'AC Power'" in text:
-        return None
-    if "'Battery Power'" not in text:
-        raise ValueError(f"pmset names no source of power: {text!r}")
-    charge = re.search(r"(\d+)%", text)
-    if charge is None:
-        raise ValueError(f"pmset names no charge: {text!r}")
-    return int(charge[1])
 
 
 def say(line):
@@ -164,13 +148,12 @@ def why_held(level, total):
 class Alarm:
     """What one alarm remembers from look to look.
 
-    `reported` and `checked` are the times of the last report and of the last look at a battery
-    that was not low. `calm` holds the times of the first and the last of the looks in a row that
-    found room for a start, or None.
+    `reported` is the time of the last report. `calm` holds the times of the first and the last of
+    the looks in a row that found room for a start, or None.
     """
 
     def __init__(self):
-        self.reported = self.checked = float("-inf")
+        self.reported = float("-inf")
         self.calm = None
         self.traffic = notice.Traffic()
         self.notice = notice.Notice(heavy.DIRECTORY, say, held_for_memory, why_held)
@@ -182,7 +165,7 @@ class Alarm:
         return (first if now - last <= MOST_BETWEEN_LOOKS else now, now)
 
     def look(self):
-        """Measure once, close or open the gate for memory, look at the battery, leave the mark."""
+        """Measure once, close or open the gate for memory, leave the mark."""
         # A look that fails on its way leaves None, so the time begins anew.
         before, self.calm, calm = self.calm, None, None
         found = builds()
@@ -199,12 +182,6 @@ class Alarm:
             calm = self.room_found(before)
             if calm[1] - calm[0] >= OPEN_SECONDS:
                 open_gate(level)
-        if time.monotonic() - self.checked > BATTERY_SECONDS:
-            charge = battery()
-            if charge is not None and charge < BATTERY_LIMIT:
-                close_gate(heavy.DANGER, f"On battery with {charge}% left. Commit your work.")
-            else:
-                self.checked = time.monotonic()
         heavy.MARK.touch()
         self.calm = calm
         now = time.monotonic()
