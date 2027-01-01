@@ -54,7 +54,7 @@ class Loop(unittest.TestCase):
             dispatch_home(one.top)
             one.queue({})
             one.enters({"3": '{"threadId": "t3"}', "5": "exit 1: no"})
-            (one.state / "fuel.json").write_text(json.dumps({"build": "nobody"}))
+            (one.state / "fuel.json").write_text(json.dumps(PLAN | {"build": "none"}))
 
             def check():
                 whole(one.state)

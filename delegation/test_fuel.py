@@ -63,6 +63,10 @@ class Fuel(unittest.TestCase):
     def test_reserve(self):
         self.assertEqual([state(tank(n, 100), NOW) for n in (11, 10)], ["save", "reserve"])
 
+    def test_a_week_that_ran_out_unread_is_named(self):
+        self.assertEqual(planned(BOTH, tank(50, -2), tank(80, 100))["expired"], ["claudeAgent"])
+        self.assertEqual(planned(BOTH, tank(9, 100), tank(80, 100))["expired"], [])
+
     def test_burn_uses_the_reserve_down_to_three(self):
         found = [state(tank(n, 1), NOW) for n in (8, 4, 3)]
         self.assertEqual(found, ["burn", "burn", "reserve"])
@@ -75,6 +79,10 @@ class Fuel(unittest.TestCase):
 
     def test_claude_at_reserve(self):
         self.assertEqual(who(tank(9, 100), tank(80, 100)), ("codex", "medium", "codex"))
+
+    def test_a_fallback_without_a_model_for_reviews_reviews_nothing(self):
+        table = machine(review=[(ASTRA, "medium")])
+        self.assertEqual(who(tank(80, 100), tank(9, 100), table=table)[2], "none")
 
     def test_codex_at_reserve(self):
         self.assertEqual(who(tank(80, 100), tank(9, 100)), ("claudeAgent", "low", "claudeAgent"))
