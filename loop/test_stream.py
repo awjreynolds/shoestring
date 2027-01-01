@@ -968,6 +968,19 @@ accepted, but another list than the recorded one: {}
         self.assertNotIn("queue program", out)
         self.silent()
 
+    def test_the_notices_of_the_memory_alarm_wake_once_and_its_own_gate_does_not(self):
+        self.gate.parent.mkdir()
+        self.gate.with_name("CLOSED-FOR-MEMORY").write_text("24% free.\n")
+        self.silent()
+        self.gate.with_name("MEMORY-NOTICE").write_text("Build queue waits for memory.\n")
+        self.gate.with_name("MEMORY-GROWTH").write_text("One grows.\nAnother grows.\n")
+        out = self.told()
+        for line in ("Build queue waits for memory.", "One grows.", "Another grows."):
+            self.assertIn(f"PROBLEM: {line}\n", out)
+        self.silent()
+        self.gate.write_text("Closed by the memory alarm. Keep it closed.\n")
+        self.assertIn("Keep it closed.", self.told())
+
     def test_a_missing_program_for_long_checks_is_told(self):
         words = ["python3", "-B", str(self.code / "hosted.py"), "--settings"]
         words.append(str(self.own.settings))
@@ -1635,6 +1648,7 @@ class Small(Machine):
         reads = [
             *(own.here / name for name in named.split()),
             *(own.root / name for name in ("", "goal.md", "slots/CLOSED", "slots/WORK")),
+            *(own.root / "slots" / name for name in ("MEMORY-NOTICE", "MEMORY-GROWTH")),
             *(self.code / name for name in ("usage.py", "archive.py")),
             *(own.mark, own.settings, self.pulse()),
         ]

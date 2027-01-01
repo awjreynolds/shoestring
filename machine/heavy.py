@@ -24,7 +24,7 @@ after a look that the alarm took while the command already had its slot.
 Nothing starts while one of three files in the folder of the slots exists. A waiting command goes on
 waiting.
 CLOSED: closed because of danger. A person, the lead or the memory alarm on a low battery writes it.
-Only a person or the lead removes it, after a look at the cause.
+Only the user removes it, after a look at the cause.
 CLOSED-FOR-WORK: closed for work. The lead sets it and removes it.
 CLOSED-FOR-MEMORY: the memory ran short. Only the memory alarm writes it and removes it.
 Every heavy command goes through this program. Never start one beside it.
@@ -65,7 +65,7 @@ DIRECTORY = Path(SETTINGS["queue"]["folder"])
 QUIET = DIRECTORY / "QUIET"
 DANGER, WORK, MEMORY_GATE = (DIRECTORY / name for name in shares.GATES)
 GATES = {
-    DANGER: "The build gate is closed because of danger. Only a person or the lead opens it, "
+    DANGER: "The build gate is closed because of danger. Only the user opens it, "
     "after a look at the cause.",
     WORK: "The lead has closed the build gate for work.",
     MEMORY_GATE: "The build gate is closed until the memory has come back. Nothing to do: the "

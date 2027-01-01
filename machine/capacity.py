@@ -60,6 +60,14 @@ def blocked(folder, queue, running, waiting, closed):
     return ""
 
 
+def memory_notice(folder):
+    """Return the sentence of the alarm while memory holds the queue, or an empty text."""
+    try:
+        return (folder / shares.HELD).read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        return ""
+
+
 def members(group):
     """Return the name and the number of each process of a group."""
     said = subprocess.check_output(["ps", "-axo", "pgid=,pid=,comm="], text=True, timeout=10)
@@ -92,6 +100,7 @@ def facts(settings, now):
         "slots": settings["queue"]["slots"],
         "closed": closed,
         "blocked": blocked(folder, settings["queue"], running, waiting, closed),
+        "notice": memory_notice(folder),
         "warnings": settings.get("warnings", []),
         "projects": [
             {
@@ -135,6 +144,8 @@ def table(told):
     lines += [f"{gate}: nothing new starts" for gate in told["closed"]]
     if told["blocked"]:
         lines.append(told["blocked"])
+    if told["notice"]:
+        lines.append(told["notice"])
     if told["warnings"]:
         lines.append(f"warning: {'; '.join(told['warnings'])}")
     if left := [left_text(row) for row in told["running"] if row.get("left")]:

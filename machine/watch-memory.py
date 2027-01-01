@@ -10,7 +10,8 @@ the gate is closed. Without a fresh mark heavy.py starts nothing. The alarm ends
 covers builds started beside heavy.py, which the queue cannot see.
 CLOSED-FOR-MEMORY is its own gate. It removes it when each look of OPEN_SECONDS found room for a
 start. A look without an answer, a pause between two looks, or a new start of the alarm begins the
-time anew. A low battery closes CLOSED, and only a person or the lead removes that.
+time anew. A low battery closes CLOSED, and only the user removes that.
+After the mark it measures the traffic of the memory and tells who waits for it: notice.py.
 Paths: MARK, LOCK and LOG in heavy.py, beside the folder of the slots.
 """
 
@@ -26,6 +27,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import heavy
+import notice
+import shares
 from capacity import ALARM_LEVEL, START_LEVEL
 
 PROGRAM = Path(__file__).resolve()
@@ -100,9 +103,12 @@ def battery():
 
 
 def say(line):
-    """Print a line. A log that cannot be written does not stop the alarm."""
+    """Print a line. A log that cannot be written does not stop the alarm.
+
+    Two threads call this, so the line and its end go out in one write.
+    """
     try:
-        print(line, flush=True)
+        print(f"{line}\n", end="", flush=True)
     except OSError:
         return
 
@@ -127,6 +133,34 @@ def open_gate(level):
     say(f"{time.strftime('%d %b %H:%M:%S')} {level}% free. The gate for memory is open again")
 
 
+def held_for_memory(level):
+    """Return the names of the commands that wait for memory: a free slot is not enough for them."""
+    settings = heavy.settings_now()
+    if settings is None:
+        return []
+    share = shares.shares(settings)
+    line = shares.line(heavy.DIRECTORY, share)
+    gates = shares.closed_gates(heavy.DIRECTORY)
+    if gates == [heavy.MEMORY_GATE.name]:
+        return [ticket.name for ticket in line]
+    held = shares.holders(heavy.DIRECTORY, share)
+    full = len(held) >= settings["queue"]["slots"]
+    if gates or full or level >= START_LEVEL or os.path.lexists(heavy.QUIET):
+        return []
+    # All folders of no project have one slot together. Behind it they wait for that slot.
+    others = shares.held_by(held.values())[shares.OTHERS]
+    return [ticket.name for ticket in line if not (others and ticket.project == shares.OTHERS)]
+
+
+def why_held(level, total):
+    """Say what keeps the commands from a start."""
+    if total > TOTAL_LIMIT:
+        return f"the builds hold {total:.0f} GB, {TOTAL_LIMIT} GB allowed"
+    if level >= START_LEVEL:
+        return f"{level}% free again, the gate opens after two quiet minutes"
+    return f"{level}% free, {START_LEVEL}% needed"
+
+
 class Alarm:
     """What one alarm remembers from look to look.
 
@@ -138,18 +172,19 @@ class Alarm:
     def __init__(self):
         self.reported = self.checked = float("-inf")
         self.calm = None
+        self.traffic = notice.Traffic()
+        self.notice = notice.Notice(heavy.DIRECTORY, say, held_for_memory, why_held)
 
     def room_found(self, before):
-        """Remember a look that found room. Return for how many seconds each look did."""
+        """Return the times of the first and the last of the looks in a row, with this one."""
         now = time.clock_gettime(time.CLOCK_MONOTONIC)  # It also counts while the Mac sleeps.
         first, last = before or (now, now)
-        self.calm = (first if now - last <= MOST_BETWEEN_LOOKS else now, now)
-        return now - self.calm[0]
+        return (first if now - last <= MOST_BETWEEN_LOOKS else now, now)
 
     def look(self):
         """Measure once, close or open the gate for memory, look at the battery, leave the mark."""
         # A look that fails on its way leaves None, so the time begins anew.
-        before, self.calm = self.calm, None
+        before, self.calm, calm = self.calm, None, None
         found = builds()
         total = sum(size for size, _, _ in found)
         level = heavy.memory_left()
@@ -160,8 +195,10 @@ class Alarm:
         )
         if total > TOTAL_LIMIT or level < LEVEL_LIMIT:
             close_gate(heavy.MEMORY_GATE, f"Closed by the memory alarm at {line}")
-        elif level >= START_LEVEL and self.room_found(before) >= OPEN_SECONDS:
-            open_gate(level)
+        elif level >= START_LEVEL:
+            calm = self.room_found(before)
+            if calm[1] - calm[0] >= OPEN_SECONDS:
+                open_gate(level)
         if time.monotonic() - self.checked > BATTERY_SECONDS:
             charge = battery()
             if charge is not None and charge < BATTERY_LIMIT:
@@ -169,8 +206,12 @@ class Alarm:
             else:
                 self.checked = time.monotonic()
         heavy.MARK.touch()
+        self.calm = calm
+        now = time.monotonic()
+        self.traffic.look(now)
+        self.notice.look(now, level, total)
         if time.monotonic() - self.reported > REPORT_SECONDS:
-            say(line + (" GATE CLOSED" if heavy.closed() else ""))
+            say(f"{line}; {self.traffic.words()}" + (" GATE CLOSED" if heavy.closed() else ""))
             self.reported = time.monotonic()
 
 

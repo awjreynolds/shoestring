@@ -52,6 +52,8 @@ GOAL = Path(SETTINGS["paths"]["goal"])
 TRAIN = FOLDER / "train.json"
 CLOSED = Path(SETTINGS["lead"]["closed"])
 WORK = Path(SETTINGS["lead"].get("closed_for_work", CLOSED.with_name("CLOSED-FOR-WORK")))
+# The memory alarm writes them: a queue that memory holds, and programs that grow. A line, an alarm.
+NOTICES = [CLOSED.with_name(name) for name in ("MEMORY-NOTICE", "MEMORY-GROWTH")]
 ALARM = next(
     (
         row
@@ -61,7 +63,7 @@ ALARM = next(
     None,
 )
 GITHUB = SETTINGS["repository"]
-READS = [REPO, GOAL, TRAIN, CLOSED, WORK, HERE / "usage.py", HERE / "archive.py"]
+READS = [REPO, GOAL, TRAIN, CLOSED, WORK, *NOTICES, HERE / "usage.py", HERE / "archive.py"]
 PIN = FOLDER / job_rows.PROJECT_ID
 STARTED = FOLDER / "dispatched.json"
 READS.extend([PIN, STARTED])
@@ -147,6 +149,8 @@ def alarms():
         for word, gate in gates.items()
         if gate.exists()
     ]
+    for file in NOTICES:
+        problems += file.read_text().splitlines() if file.exists() else []
     if not ALARM:
         return problems
     mark = Path(ALARM["mark"])

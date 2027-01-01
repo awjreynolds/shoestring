@@ -13,6 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import notice
 import stand_ins
 from stand_ins import PATIENCE, Alarm, Machine, wait_until
 
@@ -32,6 +33,10 @@ class AlarmTest(Machine):
         self.processes.write_text("1 /sbin/launchd\n")
         self.fake("pmset", f"exec cat '{self.power}'")
         self.fake("ps", PS.format(self.processes))
+        for name in ("vm_stat", "top", "osascript"):
+            self.fake(name, "exit 1")
+        self.enterContext(mock.patch.dict(os.environ, PATH=self.environment["PATH"]))
+        self.enterContext(mock.patch.object(notice, "Thread"))
         self.watcher = self.folder / "watch-memory.py"
         self.write_launcher(self.watcher, "load_alarm(__file__)")
 
@@ -208,6 +213,20 @@ class AlarmTest(Machine):
                 self.fake(name, good)
                 self.assertTrue(self.marks_again())
 
+    def test_no_answer_about_memory_leaves_the_mark_on_time(self):
+        for answer in ("exit 1", "exec sleep 60 2>/dev/null"):
+            with self.subTest(answer):
+                for name in ("vm_stat", "top"):
+                    self.fake(name, answer)
+                job = self.alarm()
+                self.assertTrue(self.marks_again())
+                started = time.monotonic()
+                for _ in range(5):
+                    self.assertTrue(self.marks_again())
+                self.assertLess(time.monotonic() - started, 15)
+                job.kill()
+                self.assertIn("; traffic unknown", job.communicate()[0])
+
     def test_a_build_process_that_the_system_does_not_measure(self):
         self.processes.write_text("1 /usr/bin/lean\n")
         self.alarm()
@@ -359,6 +378,8 @@ class GateTest(Machine):
             (self.program.heavy, "memory_left", self.tell_level),
         ):
             self.enterContext(mock.patch.object(where, name, answer))
+        self.enterContext(mock.patch.object(notice.subprocess, "check_output", side_effect=OSError))
+        self.enterContext(mock.patch.object(notice, "Thread"))
         self.alarm = self.program.Alarm()
 
     def tell_builds(self):
@@ -412,6 +433,22 @@ class GateTest(Machine):
                 self.now += 2
                 self.opens_after_two_minutes()
 
+    def test_a_look_that_fails_after_the_level_begins_the_time_anew(self):
+        fails = mock.Mock(side_effect=OSError)
+        for where, name, value in (
+            (self.program, "battery", fails),
+            (self.program.heavy, "MARK", mock.Mock(touch=fails)),
+        ):
+            with self.subTest(name):
+                self.close()
+                self.look_for(100)
+                self.alarm.checked = float("-inf")
+                self.now += 2
+                with mock.patch.object(where, name, value), self.assertRaises(OSError):
+                    self.alarm.look()
+                self.now += 2
+                self.opens_after_two_minutes()
+
     def test_a_pause_between_two_looks_begins_the_time_anew(self):
         self.close()
         self.opens_after_two_minutes(step=30)
@@ -449,6 +486,13 @@ class GateTest(Machine):
         ):
             self.alarm.look()
         self.assertEqual(there, [False])
+
+    def test_a_line_of_the_log_is_one_write(self):
+        log = mock.Mock()
+        with contextlib.redirect_stdout(log):
+            self.program.say("a line")
+        written = [call.args[0] for call in log.write.call_args_list if call.args[0]]
+        self.assertEqual(written, ["a line\n"])
 
     def test_the_other_gates_stay_and_do_not_hold_this_one(self):
         self.close()

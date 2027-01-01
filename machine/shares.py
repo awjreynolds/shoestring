@@ -32,6 +32,8 @@ OTHERS = "others"
 # each one slows the others down. setup_kit/mac.py repeats the number for the old Python of Apple.
 MOST_SLOTS = 10
 GATES = ("CLOSED", "CLOSED-FOR-WORK", "CLOSED-FOR-MEMORY")
+# What the memory alarm tells. loop/watch.py repeats the names.
+HELD, GROWTH = "MEMORY-NOTICE", "MEMORY-GROWTH"
 GIT = ("git", "rev-parse", "--path-format=absolute", "--git-common-dir")
 SECONDS, TRIES = 5, 3
 READ = ("alarm", "first", "github", "queue")
