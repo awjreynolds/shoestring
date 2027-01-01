@@ -60,10 +60,13 @@ WORDS_HEAD = """# No commit and no pull request of this project may hold one of 
 # new-project.py wrote what it knows of this Mac. Add the names of people and customers. Take out a
 # word that is an ordinary one in this project.
 """
-DECISIONS = """Only the user can decide:
-- the direction: what the orchestrator works on first
-- what nobody may read or change: customer data, payments, live systems, private words
-- whether the orchestrator may merge. It begins with `merge = false`: it only prepares pull requests"""
+DECISIONS = """Only the user can decide. Ask one at a time. Step 4 of the rules says where answers go:
+- the direction: "What comes first? Name the file of your roadmap, or we write one together."
+- the limits: "What may no agent read or change? For example customer data, payments, live systems,
+  private words."
+- the merges: "May I merge pull requests here? Yes: I merge each one after its review and a green
+  check, and do not ask you again. No: I only prepare them, and each one waits for you."
+  It begins with `merge = false`, and only a clear yes of the user changes that."""
 # Long checks on the machines of GitHub are only for public repositories.
 HOSTING = {
     True: "Public repository: its long checks may run on GitHub's machines. [machines] names them.",
@@ -390,7 +393,8 @@ def main():
     tell(top, own, settings, called, place if made else "")
     if new:
         print(f"\nAdded {own['repository']} to the list {listed}, with no share of the slots.")
-    print(f"\nNext, in a session in {FACTORY} that leads no project yet, also in this one:\n")
+    print('\nNext, unless python3 -B start.py calls this project "working",')
+    print(f"in a session in {FACTORY} that leads no project yet, also in this one:\n")
     print(kit.block(text))
 
 
