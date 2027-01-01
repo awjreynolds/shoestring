@@ -209,10 +209,12 @@ The usual [reserve](docs/factory.md#weekly-allowance) is 10%. At the reserve, no
 
 **[Agents use your sign-ins.](SECURITY.md) Workers and reviewers run commands on your Mac without a prompt.**
 
+For [supervised Codex](orchestrator/README.md#supervised-codex), replace the last line with `codex`.
+
 ```sh
 git clone https://github.com/awjreynolds/shoestring
 cd shoestring
-claude  # or codex
+claude
 ```
 
 Trust the folder when the program asks. Then enter `start`.
@@ -237,7 +239,7 @@ The session checks your Mac and tells you what is missing.
 - Claude Code with a Claude subscription or Codex CLI with a ChatGPT subscription
 - A local checkout of your repository with GitHub as `origin`
 
-Clone Shoestring into a path without spaces. For unattended work, use Claude Code as the lead. Codex as the lead needs [your supervision](orchestrator/README.md#supervised-codex).
+Clone Shoestring into a path without spaces. For unattended work, use Claude Code as the lead.
 
 The author is the only user. The first release is [version 0.1.0](CHANGELOG.md).
 

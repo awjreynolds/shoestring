@@ -88,6 +88,16 @@ class OnAMac(unittest.TestCase):
         return tomllib.loads(text) if name.endswith(".toml") else json.loads(text)
 
 
+class SignedOut(OnAMac):
+    def test_codex_that_is_signed_out_is_refused_before_anything_is_written(self):
+        servers = {SERVERS: ("[]", 0)}
+        self.mac.tool("codex", {"login status": ("Not logged in", 1), **servers})
+        self.refused("REFUSED: codex: nobody is signed in. Repair: codex login")
+        self.apply(ONE)
+        self.mac.tool("codex", {"login status": ("Logged in using ChatGPT", 0), **servers})
+        self.apply()
+
+
 class Written(OnAMac):
     def test_without_a_yes_it_shows_the_change_and_writes_nothing(self):
         self.own_files()

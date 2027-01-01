@@ -112,6 +112,8 @@ class NewProject(New):
         self.assertNotIn(-1, places, said)
         self.assertEqual(places, sorted(places))
         self.assertIn("merge = false", said)
+        for again in (said, self.call("new-project.py", checkout)[1]):
+            self.assertIn('unless python3 -B start.py calls this project "working"', again)
 
     def test_it_reads_the_repository(self):
         project = self.project()

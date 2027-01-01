@@ -9,11 +9,9 @@ This page holds the reasons. An orchestrator does not read it at the start: it r
 | The policy: each kind of work, its candidates, the evidence and the day it was read | [policy.toml](policy.toml), in each release | A release |
 | The machine: the subscriptions of one person and what they decided differently | `~/.config/shoestring/delegation.toml` | The setup, and `change` after a yes. No update touches it |
 
-```
-python3 delegation/delegation.py show      # the table that holds here, its limits, the plan; code 1: nothing may start
-python3 delegation/delegation.py check     # for the orchestrator: silent when all is well
-python3 delegation/fuel.py --json          # the gauge for this folder: who builds, who reviews, at what effort
-```
+- `python3 delegation/delegation.py show`: the table that holds here, its limits, the plan; code 1: nothing may start
+- `python3 delegation/delegation.py check`: for the orchestrator: silent when all is well
+- `python3 delegation/fuel.py --json`: the gauge for this folder: who builds, who reviews, at what effort
 
 ## The policy
 

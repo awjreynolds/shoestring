@@ -393,7 +393,8 @@ def main():
     tell(top, own, settings, called, place if made else "")
     if new:
         print(f"\nAdded {own['repository']} to the list {listed}, with no share of the slots.")
-    print(f"\nNext, in a session in {FACTORY} that leads no project yet, also in this one:\n")
+    print('\nNext, unless python3 -B start.py calls this project "working",')
+    print(f"in a session in {FACTORY} that leads no project yet, also in this one:\n")
     print(kit.block(text))
 
 
