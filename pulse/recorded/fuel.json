@@ -1,0 +1,11 @@
+{
+ "build": "claudeAgent",
+ "effort": "low",
+ "review": "codex",
+ "why": "balanced",
+ "states": {
+  "claudeAgent": "normal",
+  "codex": "normal"
+ },
+ "benchmarks": "current"
+}

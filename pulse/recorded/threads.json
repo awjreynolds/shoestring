@@ -1,0 +1,52 @@
+[
+ {
+  "threadId": "mcp:1",
+  "title": "Part 11: a table",
+  "status": "running",
+  "providerInstanceId": "c1",
+  "pendingBackgroundTasks": [],
+  "waitingForInput": false,
+  "updatedAt": "2026-12-30T05:20:10.309Z",
+  "createdAt": "2026-12-30T01:00:00.000Z"
+ },
+ {
+  "threadId": "mcp:2",
+  "title": "Part 12: review of #72",
+  "status": "running",
+  "providerInstanceId": "c2",
+  "pendingBackgroundTasks": [],
+  "waitingForInput": false,
+  "updatedAt": "2026-12-30T05:25:44.213Z",
+  "createdAt": "2026-12-30T01:00:00.000Z"
+ },
+ {
+  "threadId": "mcp:3",
+  "title": "Part 10: a page",
+  "status": "completed",
+  "providerInstanceId": "c1",
+  "pendingBackgroundTasks": [],
+  "waitingForInput": false,
+  "updatedAt": "2026-12-30T04:50:00.000Z",
+  "createdAt": "2026-12-30T01:00:00.000Z"
+ },
+ {
+  "threadId": "mcp:4",
+  "title": "Part 9: a review",
+  "status": "completed",
+  "providerInstanceId": "c2",
+  "pendingBackgroundTasks": [],
+  "waitingForInput": false,
+  "updatedAt": "2026-12-30T04:40:00.000Z",
+  "createdAt": "2026-12-30T01:00:00.000Z"
+ },
+ {
+  "threadId": "mcp:5",
+  "title": "A talk with a person",
+  "status": "idle",
+  "providerInstanceId": "c2",
+  "pendingBackgroundTasks": [],
+  "waitingForInput": false,
+  "updatedAt": "2026-11-27T17:14:23.039Z",
+  "createdAt": "2026-12-30T01:00:00.000Z"
+ }
+]

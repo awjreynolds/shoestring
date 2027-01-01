@@ -1,0 +1,110 @@
+# The settings of one project of the factory. new-project.py wrote them, from now on they are yours.
+# A table that is missing means that this project has none: [dot], [machines], [hosted], [red_runs],
+# [tidy].
+# {hosting}
+# Limits are in minutes.
+state = {work/pulse}
+repository = {repository}
+checkout = {checkout}
+every_minutes = 5
+repeat_minutes = 60
+
+{lanes}
+
+[[lanes]]
+name = "Merge line"
+kind = "merge"
+quiet_minutes = 120
+
+[[lanes]]
+name = "Own programs"
+kind = "programs"
+quiet_minutes = 80
+
+[threads]
+word = "Job"
+title = '^Job (\d+)'
+queue = {work/queue.json}
+started = {work/dispatched.json}
+gauge = ["python3", "-B", {fuel.py}, "--json", "--folder", {checkout}]
+
+[merge]
+base = {branch}
+branch = 'job-(\d+)'
+
+# Without `mark`: the program that calls the pulse. Its mark is the last pulse.
+[[programs]]
+name = "watcher"
+minutes = 30
+
+[[programs]]
+name = "memory alarm"
+mark = {alarm mark}
+minutes = 5
+
+[[programs]]
+name = "merge program"
+mark = {work/merge-round}
+minutes = 80
+
+[[programs]]
+name = "dispatcher"
+mark = {work/dispatch-round}
+minutes = 5
+
+[paths]
+folder = {work}
+goal = {goal.md}
+checks_lock = {work/checks.lock}
+worktrees = {worktrees}
+refusals = {refusals}
+
+# `join`: the command that joins the base. `check`: it runs the command of this project, its last
+# text here, and writes the line that the hand-over asks for. Both get the base as their last word.
+# `private`: a pattern that no commit may match. `private_words`: a file with more of them, one in
+# each line. It names people of this Mac, so it never lies in a repository.
+[handover]
+join = ["git", "merge", "--no-edit"]
+check = ["python3", "-B", {project-check.py}, {check}]
+private = {private}
+private_words = {private.txt}
+
+# Work is merged into `work`. A project with a release branch names it as `release`.
+# `check_files`: files that decide what the checks do.
+[train]
+work = {branch}
+always = []
+digests = []
+check_files = '\.github/.*'
+
+[lead]
+home = {home}
+folder = {lead}
+pulse = {pulse}
+train = {work/train.json}
+closed = {closed}
+closed_for_work = {closed_for_work}
+prompts = [{lead/prompts/hourly.md}, {lead/prompts/daily.md}]
+watchers = ["watcher"]
+
+# In the order of their start. The watcher ends with each event and is started again.
+# A project with [hosted] adds its program here: hosted.py, with --settings FILE and run.
+[[lead.children]]
+name = "watcher"
+command = ["python3", "-B", {stream.py}, "--settings", {project.toml}, "--once"]
+
+[[lead.children]]
+name = "dispatcher"
+command = ["python3", "-B", {dispatch.py}, "--settings", {project.toml}]
+
+[[lead.children]]
+name = "merge program"
+command = ["python3", "-B", {merge-when-green.py}, "--settings", {project.toml}, "run"]
+
+# A table [roadmap] with `file` and `heading` tells overview.py where the order of the work stands: a
+# file of the repository, and the heading above its numbered items.
+
+# The one memory alarm of this Mac. All projects share it.
+[alarm]
+mark = {alarm mark}
+round_seconds = {round_seconds}

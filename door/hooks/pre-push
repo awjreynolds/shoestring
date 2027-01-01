@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Git runs this before a push. Set up once, see door/README.md.
+set -euo pipefail
+settings="${FACTORY_SETTINGS:-$(git config --type=path factory.settings || true)}"
+exec python3 -B "$(dirname "$0")/../door.py" --push "$2" --settings "$settings"

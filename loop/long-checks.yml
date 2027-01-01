@@ -1,0 +1,57 @@
+# The long checks of a new project. Copy it to .github/workflows/ and change each line with CHANGE.
+name: Long checks
+run-name: long-checks ${{ inputs.suite }} ${{ inputs.commit }} ${{ inputs.request }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full 40-digit id of a commit on a branch of this repository
+        type: string
+        required: true
+      suite:
+        description: What to run
+        type: choice
+        required: true
+        options: [build, tests] # CHANGE: the names under [hosted.suites]
+      request:
+        description: The number by which the program that asks finds this run
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: long-checks-${{ inputs.suite }}-${{ inputs.commit }}
+  cancel-in-progress: false
+
+jobs:
+  part:
+    name: ${{ inputs.suite }} ${{ matrix.part }} of ${{ strategy.job-total }}
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON('{"build":[1],"tests":[1,2]}')[inputs.suite] }} # CHANGE: the parts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.commit }}
+      - name: Run the part and write result.json
+        env:
+          SUITE: ${{ inputs.suite }}
+          PART: ${{ matrix.part }}
+          PARTS: ${{ strategy.job-total }}
+        run: python3 -B scripts/long-check.py "$SUITE" "$PART" "$PARTS" result.json # CHANGE
+      - name: Keep the result
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: long-checks-${{ inputs.suite }}-${{ matrix.part }}-of-${{ strategy.job-total }}
+          path: result.json
+          if-no-files-found: error
+          retention-days: 3

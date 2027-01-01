@@ -1,0 +1,106 @@
+# Machine
+
+Several projects, each with its own orchestrator, share the build slots of one Mac. The orchestrators never talk to each other. A program divides the slots. It needs Python 3.13, `git` and macOS.
+
+| Program | What it does |
+| --- | --- |
+| `heavy.py COMMAND` | Waits for its turn, then runs the command in a slot with a memory limit |
+| `capacity.py status` | Says who holds which slot, who waits and who borrows |
+| `capacity.py first NAME` | Lets one project go before the others |
+| `cost.py [DAYS]` | Prints what a merged pull request cost at list price, for each project |
+| `watch-memory.py start` | Starts the memory alarm, one for the whole machine. Without it no job starts |
+
+The memory rules, the alarm and the gate files hold for the whole machine. A share changes none of them.
+
+## Start on a new Mac
+
+1. Copy [machine.toml](machine.toml) to `~/.config/shoestring-factory/machine.toml`. It lies outside every checkout, so no push carries it. Without a `[[projects]]` table it is valid too: no project yet.
+2. Set `folder`, `slots` and `job_gb`, the memory that one job may hold in GB. Without `job_gb` it is 14. A new value holds for jobs that come after it.
+3. `python3 machine/watch-memory.py start`. The alarm closes the queue below 25% free memory, when all build processes together hold more than 24 GB or `job_gb` + 10, whichever is more, or below 40% battery. It reads `job_gb` when it starts: after a change of `job_gb`, end the alarm and start it again. After a restart of the Mac, start it again too.
+
+## A share
+
+A share is a guarantee, not a ceiling.
+
+- What a project does not use, the others may borrow.
+- A project that holds less than its share and waits gets the next free slot. Nothing that runs is stopped for it, so behind long jobs this can take hours.
+- Inside a project the folders named in the file `FIRST` go first, then the oldest job.
+- A share can be 0, for example when there are more projects than slots. All projects with share 0 together then count as one project with a share of 1: their oldest job takes its turn by age. So none waits forever, and a guaranteed project can have one slot less for the length of one job. To avoid that, let the shares together stay one below the slots.
+- The program finds the project from the folder of the call. A worktree belongs to its checkout. Nobody states a project. When git gives no answer three times, the job counts as of no project, and the queue says so.
+- All folders of no listed project together get one slot, when no project waits. The queue says so in one line.
+
+Each new line in `finished.log` gives the local date and time, exit code, peak memory, seconds the job ran and waited for a slot, the commit at launch (`unknown` outside Git), folder and command. Old lines stay in place.
+
+## When a slot is free
+
+A slot belongs to the work, not to the program that started it. `keeper.py` holds the slot before it starts the command, and until the last process of the command has ended, also when somebody kills `heavy.py`. Such a job goes on without its memory limit, and `status` names its processes. When somebody ends the keeper, the queue stops the command. Only when neither of the two lives any more can a process of a job run without a slot. A command that ends and leaves a process running keeps its slot in the same way, and the queue says so. A stopped process holds it too. Nothing ends these processes for you. A process that starts a process group of its own, as a daemon does, no longer counts. With fewer slots in the settings, the jobs in the higher ones still count.
+
+## One project goes first
+
+```
+python3 machine/capacity.py first NAME    # this project goes first
+python3 machine/capacity.py first --none  # the shares alone decide again
+```
+
+- While the first project has a waiting job, it gets each free slot, also above its share. Each other project that waits keeps one slot, so that work that is nearly done can end. All others with share 0 keep one together.
+- What the first project does not use, the others use by their shares. No slot stands idle for it.
+- It counts from the next free slot on. Nothing that runs is stopped, and nothing is started again.
+- The command changes one line of the settings, `first = "NAME"`. Another program reads it with `shares.first(shares.named([]))`: its table of the list, or `None`.
+
+## Add a project
+
+1. Add a `[[projects]]` table: `name`, `checkout`, `slots`, and `settings`, the full path of the settings file of the project. The number of projects has no limit.
+2. Lower other shares until the sum fits the slots. A wrong file is refused with the reason.
+
+A wrong value in one entry is a fault of that project only, and the status shows it as a warning. A wrong `slots` counts as 0. Without a valid `name` and `checkout`, its jobs count as jobs of no project. Two equal names or checkouts, or shares above the slots, make the whole file wrong.
+
+Waiting jobs read the file again each second, so nothing is restarted. While the file is wrong, running jobs go on and nothing new starts. Never change `folder` while a job runs or waits: two folders are two queues.
+
+This is the one list of projects. A project stays in it after its end, with share 0. The list does not say which project works. Other programs read it with `shares.projects(shares.named([]))`. A missing or wrong path in `settings` is a `fault` of that project alone. The queue goes on.
+
+## GitHub's machines
+
+The table `[github]` with `machines`, the number of jobs at the same time that the plan gives to the account, belongs to another program. The queue does not use it. A wrong value is a warning in the status and stops no build.
+
+## Look
+
+```
+python3 machine/capacity.py status         # at most 12 lines
+python3 machine/capacity.py status --json  # the same facts for a program
+```
+
+## What a merged pull request costs
+
+```
+python3 -B machine/cost.py                     # the last 7 kept days
+python3 -B machine/cost.py 1                   # only yesterday
+python3 -B machine/cost.py --morning SETTINGS  # once a day for all projects together
+```
+
+- For each day and for all days it gives the average list price of a merged pull request: Claude, Codex, both, and the part that went into running the factory. Days are whole days of UTC. A day without a merge has no average. Its cost still counts in "all days".
+- **Each day is counted once.** The result stays in `cost-days.jsonl` in the folder of the queue, and a report adds up what stands there. Later prices, moved files or deleted logs do not change a kept day.
+- **No history.** The first run counts yesterday. A later run counts the whole days since the last one. Nothing before the first kept day is counted, also not for a project that comes into the list later.
+- **A project without an answer** has no row for that day, and the report says why: it is broken, or GitHub gave no whole answer. The next run tries that day again for this project only. While the settings of one project cannot be read, the sessions of no project wait too.
+- **A file of kept days that cannot be read** is refused with its name and the line. Repair that line by hand. No program changes it.
+- **Running the factory** is each session of the project outside a worktree: the orchestrator and its helpers.
+- **Which project:** a session in a worktree belongs to the project of the worktree. An orchestrator belongs to the project whose programs it started with `--settings`, also when it sits in the factory's folder. What fits no project, or two, stands below the table with its dollars.
+- **Quality:** "3 of 5" are reviews that found faults, from the line `VERDICT:` at the top of each `NUMBER-review.md` in the folder of the jobs. The approvals are those that the merge program ended for a red check, from the log. "(2d)" says that only two of the days have a record.
+- `>` marks an average that is too low, because a model has no price in [prices.toml](../delegation/prices.toml). The line below names it.
+- With `--morning` the first call of a day, in local time, prints the report. A later one says in one line who showed it and when. The mark lies in the folder of the queue. A call that failed leaves none. SETTINGS is the settings file of the project that asks.
+
+## Not covered
+
+- **A second home folder of Claude or Codex**, as a second subscription can have, is not in the cost report. Nor are sessions of another machine.
+- **A project that is out of the list** is not shown. Its kept days stay in the file.
+- **A day that waits for weeks** is counted from the session files that are left by then. When some were deleted meanwhile, its cost is too low.
+- **A fork of a Codex session** counts only its own rows, when it says where they begin. Those of subagents do. A fork that does not say it is named in the report, because the history of its parent may count twice.
+- **A failed long run on the release branch** is not in the approvals that ended red. The merge program writes the same words when that run is missing.
+- **Codex older than a week** is compressed. Reading it needs the program `zstd`. Without it the report names these sessions.
+- **Workers have no limit here.** The fuel gauges alone decide who may start.
+- **The weekly allowance has no share.** One project can use it up for all.
+- **A clock that jumps back** breaks the order of arrival: after a jump of a day, jobs that wait since before it stand behind new ones for a day.
+- **A stream of one kind can pass others without end.** While jobs of listed projects always wait, a job of no project does not start. While jobs named in `FIRST` always wait, other jobs of the same project do not start.
+
+## Tests
+
+`test_sharing.py` lets three projects compete with short jobs in a private folder, also while one of them starts and stops going first. No test touches the real queue or the real alarm. Only the tests set the variable `FACTORY_MACHINE`, which names another settings file.

@@ -1,0 +1,156 @@
+# What a million tokens cost through the API, in US dollars. machine/cost.py counts with it.
+# Each release renews it: look up every model at its page, then set `read`. See README.md, "A release".
+# Standard speed, worldwide. A model without an entry here is named in the report and not counted.
+
+# The day on which both pages were read.
+read = "2027-01-01"
+
+[pages]
+anthropic = "https://platform.claude.com/docs/en/about-claude/pricing"
+# The maker's own page. The public list of LiteLLM is not needed as a source.
+openai = "https://developers.openai.com/api/docs/pricing"
+
+# cache_write: kept for 5 minutes (Anthropic) or 30 minutes (OpenAI).
+# cache_write_long: kept for 1 hour (Anthropic). OpenAI has one of 12 hours, but a Codex session
+# does not say which one it used, so each of its writes counts as the short one.
+# above, over: a request with more input tokens than `above`, cached ones too, costs `over`
+# for all its tokens.
+[models."claude-opus-5-6"]
+input = 4
+output = 20
+cache_read = 0.2
+cache_write = 5
+cache_write_long = 8
+
+[models."claude-opus-5-5"]
+input = 4
+output = 20
+cache_read = 0.2
+cache_write = 5
+cache_write_long = 8
+
+[models."claude-sonnet-5-6"]
+input = 2
+output = 10
+cache_read = 0.1
+cache_write = 2.5
+cache_write_long = 4
+
+[models."claude-sonnet-5-5"]
+input = 2
+output = 10
+cache_read = 0.1
+cache_write = 2.5
+cache_write_long = 4
+
+[models."claude-fable-5-2"]
+input = 8
+output = 40
+cache_read = 0.2
+cache_write = 10
+cache_write_long = 16
+
+[models."claude-haiku-5-5"]
+input = 0.1
+output = 0.5
+cache_read = 0.01
+cache_write = 0.125
+cache_write_long = 0.2
+above = 100_000
+over = {input = 0.5, output = 2.5, cache_read = 0.05, cache_write = 0.625, cache_write_long = 1}
+
+[models."gpt-6.3-astra"]
+input = 8
+output = 40
+cache_read = 0.4
+cache_write = 10
+above = 272_000
+over = {input = 16, output = 60, cache_read = 0.8, cache_write = 20}
+
+[models."gpt-6.2-astra"]
+input = 8
+output = 40
+cache_read = 0.4
+cache_write = 10
+above = 272_000
+over = {input = 16, output = 60, cache_read = 0.8, cache_write = 20}
+
+[models."gpt-6-astra"]
+input = 10
+output = 50
+cache_read = 1
+cache_write = 12.5
+above = 272_000
+over = {input = 20, output = 75, cache_read = 2, cache_write = 25}
+
+[models."gpt-6.2-sol"]
+input = 2
+output = 10
+cache_read = 0.1
+cache_write = 2.5
+above = 272_000
+over = {input = 4, output = 15, cache_read = 0.2, cache_write = 5}
+
+[models."gpt-6.1-sol"]
+input = 2
+output = 10
+cache_read = 0.1
+cache_write = 2.5
+above = 272_000
+over = {input = 4, output = 15, cache_read = 0.2, cache_write = 5}
+
+[models."gpt-6-sol"]
+input = 2
+output = 10
+cache_read = 0.2
+cache_write = 2.5
+above = 272_000
+over = {input = 4, output = 15, cache_read = 0.4, cache_write = 5}
+
+[models."gpt-6.1-terra"]
+input = 1
+output = 5
+cache_read = 0.05
+cache_write = 1.25
+above = 272_000
+over = {input = 2, output = 7.5, cache_read = 0.1, cache_write = 2.5}
+
+[models."gpt-6-luna"]
+input = 0.1
+output = 0.5
+cache_read = 0.01
+cache_write = 0.125
+above = 272_000
+over = {input = 0.2, output = 0.75, cache_read = 0.02, cache_write = 0.25}
+
+[models."gpt-5.6-sol"]
+input = 5
+output = 30
+cache_read = 0.5
+cache_write = 6.25
+above = 272_000
+over = {input = 10, output = 45, cache_read = 1, cache_write = 12.5}
+
+[models."gpt-5.6-terra"]
+input = 2
+output = 12
+cache_read = 0.2
+cache_write = 2.5
+above = 272_000
+over = {input = 4, output = 18, cache_read = 0.4, cache_write = 5}
+
+[models."gpt-5.6-luna"]
+input = 0.2
+output = 1.2
+cache_read = 0.02
+cache_write = 0.25
+above = 272_000
+over = {input = 0.4, output = 1.8, cache_read = 0.04, cache_write = 0.5}
+
+# The page names no price for a cache write of this model.
+[models."gpt-5.5"]
+input = 5
+output = 30
+cache_read = 0.5
+above = 272_000
+over = {input = 10, output = 45, cache_read = 1}

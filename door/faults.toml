@@ -1,0 +1,855 @@
+# The faults that the tests of faults.py, joined.py, land.py and of a program that starts itself anew
+# must catch. See README.md.
+
+[[fault]]
+name = "a child of a failing test lives on"
+file = "door/bounded.py"
+old = '''            end(job.pid)
+            GROUPS'''
+new = '            GROUPS'
+test = "door/test_faults.py Faults.test_a_child_that_a_failing_test_leaves_behind"
+
+[[fault]]
+name = "a child of a failing test holds the pipe"
+file = "door/bounded.py"
+old = '''    with log.open("wb") as said:  # direct write: child output for this run
+        return wait(command, folder, seconds, ENV, said, subprocess.STDOUT)'''
+new = '''    done = subprocess.run(command, cwd=folder, env=ENV, capture_output=True)
+    log.write_bytes(done.stdout + done.stderr)
+    return done.returncode'''
+test = "door/test_faults.py Faults.test_a_child_that_a_failing_test_leaves_behind"
+
+[[fault]]
+name = "a stopped runner leaves its tests behind"
+file = "door/bounded.py"
+old = '''                    for group in GROUPS:
+                        end(group)
+'''
+new = ""
+test = "door/test_faults.py Faults.test_a_stop_ends_the_tests_too"
+
+[[fault]]
+name = "a red clean state is accepted"
+file = "door/faults.py"
+old = 'return f"without a fault this test is red: {test} {error}".rstrip()'
+new = 'return ""'
+test = "door/test_faults.py Faults.test_tests_that_are_red_without_a_fault"
+
+[[fault]]
+name = "a test that does not exist is accepted"
+file = "door/faults.py"
+old = 'return f"no such test ran: {test}"'
+new = 'return ""'
+test = "door/test_faults.py Faults.test_a_named_test_that_does_not_exist"
+
+[[fault]]
+name = "an old text that is there twice is accepted"
+file = "door/faults.py"
+old = 'if fault["old"] else 0) != 1:'
+new = 'if fault["old"] else 0) < 1:'
+test = "door/test_faults.py Faults.test_an_old_text_that_is_not_there_exactly_once"
+
+[[fault]]
+name = "a lost line is no failure"
+file = "door/faults.py"
+old = "sys.exit(caught != len(faults))"
+new = "sys.exit(caught != len(lines))"
+test = "door/test_faults.py Faults.test_a_lost_line_is_a_failure"
+
+[[fault]]
+name = "a lost line is not named"
+file = "door/faults.py"
+old = 'if fault["name"] not in lines]'
+new = 'if False]'
+test = "door/test_faults.py Faults.test_a_lost_line_is_a_failure"
+
+[[fault]]
+name = "the time limit counts as caught"
+file = "door/faults.py"
+old = 'return TIME_LIMIT, ""'
+new = 'return CAUGHT, ""'
+test = "door/test_faults.py Faults.test_a_fault_that_ends_in_the_time_limit_is_not_caught"
+
+[[fault]]
+name = "a run without its end counts as caught"
+file = "door/faults.py"
+old = 'return NOT_JUDGED, f"the tests did'
+new = 'return CAUGHT, f"the tests did'
+test = "door/test_faults.py Faults.test_a_test_that_did_not_judge_the_fault_is_no_catch"
+
+[[fault]]
+name = "the committed files are tested, not the ones of now"
+file = "door/faults.py"
+old = "shutil.copy2(source, target, follow_symlinks=False)"
+new = 'target.write_text(bounded.git(checkout, "show", f"HEAD:{name}") + "\n")'
+test = "door/test_faults.py Faults.test_the_files_as_they_are_now_are_tested"
+
+[[fault]]
+name = "a file outside the copy is accepted"
+file = "door/faults.py"
+old = "if not file.is_relative_to(clean) or not file.is_file():"
+new = "if not file.is_file():"
+test = "door/test_faults.py Faults.test_a_file_outside_the_checkout_is_not_touched"
+
+[[fault]]
+name = "HEAD is checked without main"
+file = "door/joined.py"
+old = "joined = join(root, place, head, main)"
+new = 'joined = join(root, place, head, "")'
+test = "door/test_joined.py Checks.test_two_heads_that_are_green_alone_and_red_together"
+
+[[fault]]
+name = "a red check ends the others"
+file = "door/joined.py"
+old = "                red.append(name)"
+new = "                sys.exit(name)"
+test = "door/test_joined.py Checks.test_all_red_checks_are_named_and_the_others_still_run"
+
+[[fault]]
+name = "the name of the branch is not checked"
+file = "door/joined.py"
+old = 'given.startswith(("refs/heads/", "refs/tags/"))'
+new = "False"
+test = "door/test_joined.py Checks.test_the_door_asks_nobody_and_checks_the_name_of_the_branch"
+
+[[fault]]
+name = "main moved during the run and nobody looks"
+file = "door/joined.py"
+old = "if moved(state.main, main_now(self.root)):"
+new = "if False:"
+test = "door/test_joined.py Merge.test_main_moves_once_during_the_checks"
+
+[[fault]]
+name = "it starts again for ever"
+file = "door/joined.py"
+old = "SECONDS, STARTS = 4, 900, 3"
+new = "SECONDS, STARTS = 4, 900, 5"
+test = "door/test_joined.py Merge.test_main_moves_during_every_check"
+
+[[fault]]
+name = "main moved, GitHub refused and it gives up"
+file = "door/joined.py"
+old = "if moved(state.main, after):"
+new = "if False:"
+test = "door/test_joined.py Merge.test_main_moves_and_github_refuses"
+
+[[fault]]
+name = "another tree on main is not seen"
+file = "door/joined.py"
+old = "if tree != state.tree:"
+new = "if False:"
+test = "door/test_joined.py Merge.test_main_moves_right_before_the_merge"
+
+[[fault]]
+name = "a merge that did not happen counts"
+file = "door/joined.py"
+old = "if after == state.main:"
+new = "if False:"
+test = "door/test_joined.py Merge.test_a_merge_that_did_not_happen"
+
+[[fault]]
+name = "a merge that lost its answer is not verified"
+file = "door/joined.py"
+old = 'if code != 0 and self.row()["state"] != "MERGED":'
+new = "if code != 0:"
+test = "door/test_joined.py Merge.test_a_merge_without_an_answer_is_still_verified"
+
+[[fault]]
+name = "another head is not seen"
+file = "door/joined.py"
+old = 'if row["headRefOid"] != head:'
+new = "if False:"
+test = "door/test_joined.py Merge.test_another_head_during_the_checks"
+
+[[fault]]
+name = "gh does not get the head"
+file = "door/joined.py"
+old = '"--match-head-commit", state.head, '
+new = ""
+test = "door/test_joined.py Merge.test_the_checked_tree_is_merged"
+
+[[fault]]
+name = "a private address may sign the merge"
+file = "door/joined.py"
+old = ' or re.search(door.EMAIL, email)'
+new = ""
+test = "door/test_joined.py Merge.test_an_address_that_the_door_refuses"
+
+[[fault]]
+name = "the projects of the caller reach the tests"
+file = "door/bounded.py"
+old = 'OWN = ("GIT_", "FACTORY_")'
+new = 'OWN = "GIT_"'
+test = "door/test_joined.py Checks.test_the_projects_of_the_caller_do_not_reach_a_test"
+
+[[fault]]
+name = "a failed import or a time limit in the test counts as caught"
+file = "door/faults.py"
+old = ' if row["type"] not in recorded.NO_PROOF]'
+new = ']'
+test = "door/test_faults.py Faults.test_a_test_that_did_not_judge_the_fault_is_no_catch"
+
+[[fault]]
+name = "an error of a test that did not run counts as caught"
+file = "door/faults.py"
+old = ' if row["test"] in record["ran"]]'
+new = ']'
+test = "door/test_faults.py Faults.test_a_test_that_did_not_run_is_no_catch"
+
+[[fault]]
+name = "a catch by an error does not say so"
+file = "door/faults.py"
+old = '(recorded.ERROR, BY_ERROR)'
+new = '(recorded.ERROR, CAUGHT)'
+test = "door/test_faults.py Faults.test_a_catch_by_an_error_says_so"
+
+[[fault]]
+name = "a changed file is not seen"
+file = "door/joined.py"
+old = '''    found += git(place, *names, env=own).splitlines()
+'''
+new = ''
+test = "door/test_joined.py Checks.test_a_check_that_changes_the_checked_files"
+
+[[fault]]
+name = "a new file is not seen"
+file = "door/joined.py"
+old = '{*found, *git(place, "ls-files", "--others", env=own).splitlines()}'
+new = 'set(found)'
+test = "door/test_joined.py Checks.test_a_check_that_changes_the_checked_files"
+
+[[fault]]
+name = "a new file that git ignores is not seen"
+file = "door/joined.py"
+old = '"--others", env=own'
+new = '"--others", "--exclude-standard", env=own'
+test = "door/test_joined.py Checks.test_a_check_that_changes_the_checked_files"
+
+[[fault]]
+name = "a changed index is not seen"
+file = "door/joined.py"
+old = '''    found += [f"{name} in the index" for name in git(place, *names).splitlines()]
+'''
+new = ''
+test = "door/test_joined.py Checks.test_a_check_that_changes_the_checked_files"
+
+[[fault]]
+name = "another HEAD is not seen"
+file = "door/joined.py"
+old = '== state.tree else ["HEAD"]'
+new = '== state.tree else []'
+test = "door/test_joined.py Checks.test_a_check_that_changes_the_checked_files"
+
+[[fault]]
+name = "a test file without an end is green"
+file = "door/joined.py"
+old = 'return "RED, the tests did not come to their end"'
+new = 'return GREEN'
+test = "door/test_joined.py Checks.test_a_test_file_that_does_not_come_to_its_end_or_runs_nothing"
+
+[[fault]]
+name = "a test file without a test is green"
+file = "door/joined.py"
+old = 'return "RED, no test ran"'
+new = 'return GREEN'
+test = "door/test_joined.py Checks.test_a_test_file_that_does_not_come_to_its_end_or_runs_nothing"
+
+[[fault]]
+name = "a conflict is not red"
+file = "door/joined.py"
+old = 'red = [] if joined else [CONFLICT]'
+new = 'red = []'
+test = "door/test_joined.py Checks.test_with_a_conflict_the_head_alone_is_checked_and_stays_red"
+
+[[fault]]
+name = "with a conflict nothing is checked"
+file = "door/joined.py"
+old = '''            return False
+    return True'''
+new = '''            refuse(CONFLICT)
+    return True'''
+test = "door/test_joined.py Checks.test_with_a_conflict_the_head_alone_is_checked_and_stays_red"
+
+[[fault]]
+name = 'a landing takes any address'
+file = "door/land.py"
+old = 'if not email.endswith(NO_REPLY):'
+new = 'if False:'
+test = "door/test_land.py Refusals.test_an_address_that_is_wrong_or_missing_is_told_before_anything_else"
+
+[[fault]]
+name = 'a landing looks at GitHub before the address'
+file = "door/land.py"
+old = '''    email = address()
+    words'''
+new = '''    bounded.ask(["gh"], ROOT)
+    email = address()
+    words'''
+test = "door/test_land.py Refusals.test_an_address_that_is_wrong_or_missing_is_told_before_anything_else"
+
+[[fault]]
+name = 'a missing address is not named'
+file = "door/land.py"
+old = 'if email is None:'
+new = 'if email is None and sys.exit(1):'
+test = "door/test_land.py Refusals.test_an_address_that_is_wrong_or_missing_is_told_before_anything_else"
+
+[[fault]]
+name = 'a closed request lands'
+file = "door/land.py"
+old = 'if row["state"] not in ("OPEN", "MERGED"):'
+new = 'if False:'
+test = "door/test_land.py Refusals.test_a_request_that_cannot_land"
+
+[[fault]]
+name = 'a draft lands'
+file = "door/land.py"
+old = 'if row["isDraft"]:'
+new = 'if False:'
+test = "door/test_land.py Refusals.test_a_request_that_cannot_land"
+
+[[fault]]
+name = 'a request into another branch lands'
+file = "door/land.py"
+old = 'if row["baseRefName"] != "main":'
+new = 'if False:'
+test = "door/test_land.py Refusals.test_a_request_that_cannot_land"
+
+[[fault]]
+name = 'a request of a stranger lands'
+file = "door/land.py"
+old = 'if row["isCrossRepository"]:'
+new = 'if False:'
+test = "door/test_land.py Refusals.test_a_request_that_cannot_land"
+
+[[fault]]
+name = 'another head than the one that was read lands'
+file = "door/land.py"
+old = 'if row["headRefOid"] != self.head:'
+new = 'if False:'
+test = "door/test_land.py Refusals.test_the_head_moves_while_it_waits_for_the_checks"
+
+[[fault]]
+name = 'nobody looks at the head after the load'
+file = "door/land.py"
+old = 'if pull.good():'
+new = 'if True:'
+test = "door/test_land.py Refusals.test_the_head_moves_while_it_waits_for_a_calm_machine"
+
+[[fault]]
+name = 'another origin is accepted'
+file = "door/land.py"
+old = 'if found := own_repository.strangers(CHECKOUT, REPOSITORY):'
+new = 'if found := []:'
+test = "door/test_land.py Refusals.test_a_short_commit_and_another_origin"
+
+[[fault]]
+name = 'a red check on GitHub is waited for'
+file = "door/land.py"
+old = '''        if red:
+'''
+new = '''        if False:
+'''
+test = "door/test_land.py Refusals.test_a_red_check_on_github_is_named"
+
+[[fault]]
+name = 'a check without a result is good'
+file = "door/land.py"
+old = '        return late if results else [FIRST]'
+new = '        return [] if results else [FIRST]'
+test = "door/test_land.py Refusals.test_checks_that_never_end_or_never_appear"
+
+[[fault]]
+name = 'no check at all is good'
+file = "door/land.py"
+old = 'return late if results else [FIRST]'
+new = 'return late'
+test = "door/test_land.py Refusals.test_checks_that_never_end_or_never_appear"
+
+[[fault]]
+name = 'a busy machine is no reason to wait'
+file = "door/land.py"
+old = '''    wait_for_calm()
+'''
+new = '''    pass
+'''
+test = "door/test_land.py Refusals.test_a_machine_that_stays_busy"
+
+[[fault]]
+name = 'as many tasks as cores are calm'
+file = "door/land.py"
+old = '>= cores:'
+new = '> cores:'
+test = "door/test_land.py Refusals.test_a_machine_that_stays_busy"
+
+[[fault]]
+name = 'a red joined check goes on'
+file = "door/land.py"
+old = '''    if code:
+        rows'''
+new = '''    if False:
+        rows'''
+test = "door/test_land.py Refusals.test_a_red_joined_check"
+
+[[fault]]
+name = 'the programs are stopped before the check'
+file = "door/land.py"
+old = '                check_and_merge(pull, email, lock)'
+new = '''                rounds.stop()
+                check_and_merge(pull, email, lock)'''
+test = "door/test_land.py Refusals.test_a_red_joined_check"
+
+[[fault]]
+name = 'a changed program does not stop the own ones'
+file = "door/land.py"
+old = '        stop_programs(pull, begin)'
+new = '        pass'
+test = "door/test_land.py Landed.test_a_changed_program_stops_the_own_ones"
+
+[[fault]]
+name = 'the lead is not told of other projects'
+file = "door/land.py"
+old = 'rows = others() if changed else []'
+new = 'rows = []'
+test = "door/test_land.py Landed.test_a_changed_program_stops_the_own_ones"
+
+[[fault]]
+name = 'a changed test stops programs'
+file = "door/land.py"
+old = '''        and not Path(name).name.startswith("test_")
+'''
+new = ''
+test = "door/test_land.py Landed.test_text_tests_and_the_setup_stop_nothing"
+
+[[fault]]
+name = 'a changed text stops programs'
+file = "door/land.py"
+old = 'if name.endswith(".py")'
+new = 'if name'
+test = "door/test_land.py Landed.test_text_tests_and_the_setup_stop_nothing"
+
+[[fault]]
+name = 'a changed setup stops programs'
+file = "door/land.py"
+old = '''        and not name.startswith("setup_kit/")
+'''
+new = ''
+test = "door/test_land.py Landed.test_text_tests_and_the_setup_stop_nothing"
+
+[[fault]]
+name = 'joined.py works in the checkout'
+file = "door/land.py"
+old = '*words], cwd=place,'
+new = '*words], cwd=CHECKOUT,'
+test = "door/test_land.py Landed.test_joined_gets_the_commit_in_a_folder_that_goes_away"
+
+[[fault]]
+name = 'one lost answer ends a landing'
+file = "door/land.py"
+old = 'TRIES = 3'
+new = 'TRIES = 1'
+test = "door/test_land.py Landed.test_it_waits_for_the_checks_and_for_a_calm_machine"
+
+[[fault]]
+name = 'an edit in the checkout is not seen'
+file = "door/land.py"
+old = 'if rows := git(CHECKOUT, "status", "--porcelain").splitlines():'
+new = 'if rows := []:'
+test = "door/test_land.py Landed.test_a_checkout_that_must_stay_as_it_is"
+
+[[fault]]
+name = 'a checkout on another branch is moved'
+file = "door/land.py"
+old = '"--abbrev-ref", "HEAD")) != "main":'
+new = '"--abbrev-ref", "HEAD")) == "":'
+test = "door/test_land.py Landed.test_a_checkout_that_must_stay_as_it_is"
+
+[[fault]]
+name = 'an ignored file is written over'
+file = "door/land.py"
+old = '"--no-overwrite-ignore", new, '
+new = 'new, '
+test = "door/test_land.py Landed.test_git_refuses_to_run_over_an_ignored_file"
+
+[[fault]]
+name = 'the checkout of another program is moved'
+file = "door/land.py"
+old = 'if not CHECKOUT.is_dir() or not CHECKOUT.samefile(ROOT):'
+new = 'if False:'
+test = "door/test_land.py Landed.test_the_checkout_of_another_repository_is_not_moved"
+
+[[fault]]
+name = 'a second call merges again'
+file = "door/land.py"
+old = '        while pull.wait_for_checks():'
+new = '        while pull.wait_for_checks() or True:'
+test = "door/test_land.py Again.test_after_a_kill_between_the_merge_and_the_move"
+
+[[fault]]
+name = 'a second call forgets the restart'
+file = "door/land.py"
+old = 'begin = broken["old"] if broken else old'
+new = 'begin = old'
+test = "door/test_land.py Again.test_after_a_kill_behind_the_move_the_restart_is_not_forgotten"
+
+[[fault]]
+name = 'another request goes past an open move'
+file = "door/land.py"
+old = 'if (open_one := record()) and'
+new = 'if (open_one := None) and'
+test = "door/test_land.py Again.test_after_a_kill_behind_the_move_the_restart_is_not_forgotten"
+
+[[fault]]
+name = 'the checkout moves under a busy program'
+file = "door/land.py"
+old = 'if left := rounds.stop():'
+new = 'if left := rounds.stop() and {}:'
+test = "door/test_land.py Again.test_a_program_that_does_not_end_keeps_the_checkout_where_it_is"
+
+[[fault]]
+name = 'a repeated call writes a second line'
+file = "door/land.py"
+old = ' and (done.news or begin not in text):'
+new = ':'
+test = "door/test_land.py Again.test_a_repeated_call_writes_no_second_line"
+
+[[fault]]
+name = 'two landings merge at once'
+file = "door/land.py"
+old = '''            fcntl.flock(file, fcntl.LOCK_EX)
+'''
+new = ''
+test = "door/test_land.py Again.test_two_at_once"
+
+[[fault]]
+name = 'a killed landing leaves joined.py without the lock'
+file = "door/land.py"
+old = '''                pass_fds=[lock.fileno()],
+'''
+new = ''
+test = "door/test_land.py Again.test_two_at_once"
+
+[[fault]]
+name = 'a stopped landing leaves joined.py behind'
+file = "door/land.py"
+old = '''                    child.terminate()
+                    child.wait()'''
+new = '                    pass'
+test = "door/test_land.py Again.test_a_request_to_stop_ends_joined_too"
+
+[[fault]]
+name = "an unchecked main is taken in"
+file = "door/land.py"
+old = '''        unchecked(pull)
+        commit'''
+new = '        commit'
+test = "door/test_land.py Again.test_an_unchecked_main_is_not_taken_in"
+
+[[fault]]
+name = "a check that turned red during the load is not seen"
+file = "door/land.py"
+old = 'return row["state"] == "OPEN" and not self.late(row)'
+new = 'return row["state"] == "OPEN"'
+test = "door/test_land.py Refusals.test_a_check_turns_red_while_it_waits_for_a_calm_machine"
+
+[[fault]]
+name = "a check that began again during the load is not waited for"
+file = "door/land.py"
+old = 'return row["state"] == "OPEN" and not self.late(row)'
+new = 'return row["state"] == "OPEN" and bool(self.late(row) or True)'
+test = "door/test_land.py Landed.test_a_check_that_runs_again_meanwhile_is_waited_for"
+
+[[fault]]
+name = "nobody looks at the checkout after the stop"
+file = "door/land.py"
+old = '            if why := hindrance(new):'
+new = '            if why := "":'
+test = "door/test_land.py Landed.test_a_checkout_that_changes_while_the_programs_end"
+
+[[fault]]
+name = "nobody looks at HEAD after the stop"
+file = "door/land.py"
+old = 'git(CHECKOUT, "rev-parse", "HEAD")) != old:'
+new = 'old) != old:'
+test = "door/test_land.py Landed.test_a_checkout_that_changes_while_the_programs_end"
+
+[[fault]]
+name = "the move has a time limit"
+file = "door/land.py"
+old = ', new, seconds=None)'
+new = ', new)'
+test = "door/test_land.py Landed.test_a_changed_program_stops_the_own_ones"
+
+[[fault]]
+name = "the restart is forgotten before it is told"
+file = "door/land.py"
+old = '''        write_log(pull, commit, done)
+'''
+new = '''        write_log(pull, commit, done)
+        RECORD.unlink(missing_ok=True)
+'''
+test = "door/test_land.py Again.test_after_a_kill_before_the_last_lines"
+
+[[fault]]
+name = "an empty difference forgets the stopped programs"
+file = "door/land.py"
+old = 'bool(changed or broken)'
+new = 'bool(changed)'
+test = "door/test_land.py Again.test_stopped_programs_start_again_when_main_took_the_change_back"
+
+[[fault]]
+name = "a local commit on top counts as arrived"
+file = "door/land.py"
+old = 'hindrance(new) if old != new else ""'
+new = 'hindrance(new) if not contains(old, new) else ""'
+test = "door/test_land.py Landed.test_a_local_commit_on_top_of_the_merge"
+
+[[fault]]
+name = "new code is taken after one look"
+file = "loop/rounds.py"
+old = "if disk == self.runs or disk != before:"
+new = "if disk == self.runs:"
+test = "loop/test_own_code.py Anew.test_two_looks_must_agree_before_a_trial"
+
+[[fault]]
+name = "new code is not tried first"
+file = "loop/rounds.py"
+old = "why = own_code.trial(self.script, self.root, sys.argv[1:])"
+new = 'why = ""'
+test = "loop/test_own_code.py Anew.test_broken_new_code_leaves_the_old_one_running_and_is_told_once"
+
+[[fault]]
+name = "what a program cannot do is told at each look"
+file = "loop/rounds.py"
+old = '''        if disk in self.noted:
+            return
+'''
+new = ""
+test = "loop/test_own_code.py Anew.test_broken_new_code_leaves_the_old_one_running_and_is_told_once"
+
+[[fault]]
+name = "a program starts anew while Git works"
+file = "loop/own_code.py"
+old = 'lock = git / "index.lock"'
+new = 'lock = git / "other.lock"'
+test = "loop/test_own_code.py Anew.test_a_half_moved_checkout_is_waited_for"
+
+[[fault]]
+name = "a program starts anew during an update"
+file = "loop/own_code.py"
+old = "return (move, False) if content(move) else (None, False)"
+new = "return None, False"
+test = "loop/test_own_code.py Anew.test_a_half_moved_checkout_is_waited_for"
+
+[[fault]]
+name = "a stop is forgotten over a start anew"
+file = "loop/rounds.py"
+old = 'if row == "stop" or row.startswith("anew ")]'
+new = 'if row.startswith("anew ")]'
+test = "loop/test_own_code.py Anew.test_stop_while_the_new_code_loads_ends_it"
+
+[[fault]]
+name = "a program that started anew does a round before the stop"
+file = "loop/rounds.py"
+old = '''        register(lock)
+    # A stop that came while this process started itself anew.
+    between()
+'''
+new = '''        register(lock)
+'''
+test = "loop/test_own_code.py Anew.test_stop_while_the_new_code_loads_ends_it"
+
+[[fault]]
+name = "a program starts anew after Finish"
+file = "loop/rounds.py"
+old = "if starts.read() or own_code.moving"
+new = "if own_code.moving"
+test = "loop/test_own_code.py Anew.test_after_finish_it_does_not_start_anew"
+
+[[fault]]
+name = "a program starts anew without an end"
+file = "loop/rounds.py"
+old = "if self.tries >= TRIES:"
+new = "if False:"
+test = "loop/test_own_code.py Anew.test_code_that_never_agrees_is_tried_twice"
+
+[[fault]]
+name = "a program trusts code that changed while it began"
+file = "loop/rounds.py"
+old = "sure = not own_code.changed_since(moment(start), self.script, self.root)"
+new = "sure = True"
+test = "loop/test_own_code.py Anew.test_a_file_that_changed_while_the_program_began"
+
+[[fault]]
+name = "a program from before counts as current"
+file = "loop/rounds.py"
+old = 'return "unknown"'
+new = 'return "current"'
+test = "loop/test_own_code.py Anew.test_a_journal_from_before_is_unknown"
+
+[[fault]]
+name = "a run without a command loses its file"
+file = "loop/rounds.py"
+old = "if mine and bare:"
+new = "if False:"
+test = "loop/test_own_code.py Anew.test_a_process_without_a_command_is_still_its_run"
+
+[[fault]]
+name = "a run that waits to be collected counts as live"
+file = "loop/rounds.py"
+old = 'bare = len(command.split()) < 2 and "<defunct>" not in command'
+new = "bare = len(command.split()) < 2"
+test = "loop/test_own_code.py Anew.test_a_process_without_a_command_is_still_its_run"
+
+[[fault]]
+name = "an import inside a function does not count"
+file = "loop/own_code.py"
+old = "for node in ast.walk(tree):"
+new = "for node in tree.body:"
+test = "loop/test_own_code.py Files.test_what_the_dispatcher_loads_late_counts_and_other_programs_do_not"
+
+[[fault]]
+name = "each file of the checkout counts"
+file = "loop/own_code.py"
+old = "left += [other for name in names for other in named.get(name, ())]"
+new = "left += [other for some in named.values() for other in some]"
+test = "loop/test_own_code.py Anew.test_a_text_a_test_and_another_program_start_nothing"
+
+[[fault]]
+name = "the watcher forgets its place over a start anew"
+file = "loop/stream.py"
+old = "self.place = EMPTY | json.loads(PLACE.read_text())"
+new = "self.place = EMPTY | json.loads(PLACE.read_text()) | {'first': {}}"
+test = "loop/test_stream.py Stream.test_a_start_anew_in_the_middle_of_the_wait_tells_each_event_once"
+
+[[fault]]
+name = "a changed text is not named"
+file = "loop/rounds.py"
+old = "if known.get(path) != digest]"
+new = "if path not in known]"
+test = "loop/test_own_code.py Texts.test_a_changed_text_is_named_until_it_is_read"
+
+[[fault]]
+name = "any script with the file of a run counts as a program"
+file = "loop/rounds.py"
+old = "if mine and bare:"
+new = "if mine:"
+test = "loop/test_own_code.py Anew.test_a_process_without_a_command_is_still_its_run"
+
+[[fault]]
+name = "the file of a program that just begins is taken away"
+file = "loop/rounds.py"
+old = "half = [path for path in half if"
+new = "half = [path for path in FOLDER.glob('*.txt.new') if"
+test = "loop/test_rounds.py Rounds.test_a_program_that_begins_during_the_look_keeps_its_half_file"
+
+[[fault]]
+name = "an update comes in while the new code loads"
+file = "loop/rounds.py"
+old = "os.set_inheritable(file.fileno(), True)"
+new = "os.set_inheritable(file.fileno(), False)"
+test = "loop/test_own_code.py Anew.test_no_update_comes_in_while_the_new_code_loads"
+
+[[fault]]
+name = "code that changed after the trial is started"
+file = "loop/rounds.py"
+old = "if own_code.signature(self.script, self.root) == disk:"
+new = "if True:"
+test = "loop/test_own_code.py Anew.test_the_last_look_before_the_start_anew_sees_a_move"
+
+[[fault]]
+name = "a move that began after the trial is not seen"
+file = "loop/rounds.py"
+old = "if not own_code.moving(self.root)[0]:"
+new = "if True:"
+test = "loop/test_own_code.py Anew.test_the_last_look_before_the_start_anew_sees_a_move"
+
+[[fault]]
+name = "the next look counts from the start of a trial"
+file = "loop/rounds.py"
+old = '''        try:
+            self.compare()
+        finally:
+            # A trial can take as long as the time between two looks.
+            self.next = time.monotonic() + LOOK
+'''
+new = '''        self.next = time.monotonic() + LOOK
+        self.compare()
+'''
+test = "loop/test_own_code.py Anew.test_a_slow_trial_neither_repeats_at_once_nor_makes_the_pause_longer"
+
+[[fault]]
+name = "a trial makes the pause longer"
+file = "loop/rounds.py"
+old = '''        seconds -= time.monotonic() - began
+'''
+new = ""
+test = "loop/test_own_code.py Anew.test_a_slow_trial_neither_repeats_at_once_nor_makes_the_pause_longer"
+
+[[fault]]
+name = "a program that starts itself anew has no name"
+file = "loop/rounds.py"
+old = 'found[pid] = Path(script).name or "starts-itself-anew"'
+new = 'found[pid] = "starts-itself-anew"'
+test = "loop/test_own_code.py Anew.test_a_process_without_a_command_is_still_its_run"
+
+[[fault]]
+name = "a trial does not ask whether the program may start"
+file = "loop/own_code.py"
+old = '''program.get("may_start", lambda: None)()
+'''
+new = ""
+test = "loop/test_own_code.py MayStart.test_the_merge_program_refuses_the_checkout_of_another_repository"
+
+[[fault]]
+name = "a trial does not ask the list of projects"
+file = "loop/hosted.py"
+old = "def may_start():"
+new = "def may_begin():"
+test = "loop/test_runners.py Limit.test_a_trial_of_new_code_refuses_a_project_that_is_not_listed"
+
+[[fault]]
+name = "a trial does not load what the dispatcher loads late"
+file = "loop/dispatch.py"
+old = '''    import fuel_guard  # noqa: F401 - only whether it loads
+'''
+new = ""
+test = "loop/test_own_code.py MayStart.test_the_dispatcher_loads_what_it_needs_for_the_first_job"
+
+[[fault]]
+name = "a held line of a job is lost"
+file = "loop/stream.py"
+old = '''                if self.wait(lines, thread):
+'''
+new = '''                if self.wait(lines, thread):
+                    old |= lines.keys()
+'''
+test = "loop/test_stream.py Stream.test_a_start_anew_in_the_middle_of_the_wait_tells_each_event_once"
+
+[[fault]]
+name = "a held line is lost while the new code loads"
+file = "loop/stream.py"
+old = '''                if self.wait(lines, thread):
+'''
+new = '''                if self.wait(lines, thread):
+                    old |= lines.keys()
+'''
+test = "loop/test_stream.py Stream.test_an_event_that_comes_while_the_new_code_loads_is_told_once"
+
+[[fault]]
+name = "a run is lost when the clock is set"
+file = "loop/rounds.py"
+old = '''
+MOVES = 60
+'''
+new = '''
+MOVES = 0
+'''
+test = "loop/test_own_code.py Anew.test_a_clock_that_is_set_loses_no_run"
+
+[[fault]]
+name = "a start anew forgets its run when the clock is set"
+file = "loop/rounds.py"
+old = '''kept if same_run(rows, pid, start) else []'''
+new = '''kept if identity(pid, start) in rows else []'''
+test = "loop/test_own_code.py Anew.test_a_clock_that_is_set_loses_no_run"

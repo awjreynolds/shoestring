@@ -1,0 +1,68 @@
+[
+ {
+  "number": 71,
+  "headRefName": "work/part-11-table",
+  "headRefOid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "baseRefName": "next",
+  "isDraft": false,
+  "mergeStateStatus": "UNSTABLE",
+  "createdAt": "2026-12-30T04:55:46Z",
+  "updatedAt": "2026-12-30T05:10:00Z",
+  "statusCheckRollup": [
+   {
+    "__typename": "CheckRun",
+    "workflowName": "Quick checks",
+    "name": "links",
+    "status": "COMPLETED",
+    "conclusion": "SUCCESS",
+    "startedAt": "2026-12-30T04:56:00Z",
+    "completedAt": "2026-12-30T04:57:00Z"
+   },
+   {
+    "__typename": "CheckRun",
+    "workflowName": "Quick checks",
+    "name": "tests",
+    "status": "IN_PROGRESS",
+    "conclusion": "",
+    "startedAt": "2026-12-30T05:00:00Z",
+    "completedAt": "0001-01-01T00:00:00Z"
+   }
+  ]
+ },
+ {
+  "number": 72,
+  "headRefName": "work/part-8-page",
+  "headRefOid": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "baseRefName": "next",
+  "isDraft": false,
+  "mergeStateStatus": "CLEAN",
+  "createdAt": "2026-12-30T04:30:00Z",
+  "updatedAt": "2026-12-30T05:00:00Z",
+  "statusCheckRollup": [
+   {
+    "__typename": "CheckRun",
+    "workflowName": "Quick checks",
+    "name": "links",
+    "status": "COMPLETED",
+    "conclusion": "FAILURE",
+    "startedAt": "2026-12-30T04:31:00Z",
+    "completedAt": "2026-12-30T04:32:00Z"
+   },
+   {
+    "__typename": "CheckRun",
+    "workflowName": "Quick checks",
+    "name": "links",
+    "status": "COMPLETED",
+    "conclusion": "SUCCESS",
+    "startedAt": "2026-12-30T04:50:00Z",
+    "completedAt": "2026-12-30T04:52:00Z"
+   },
+   {
+    "__typename": "StatusContext",
+    "context": "outside",
+    "state": "SUCCESS",
+    "startedAt": "2026-12-30T04:33:00Z"
+   }
+  ]
+ }
+]

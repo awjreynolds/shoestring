@@ -1,0 +1,7 @@
+.DS_Store
+__pycache__/
+map/page-*.html
+map/tmp-*.html
+# Sessions of several projects share this folder. What they leave there stays on this Mac.
+.claude/*
+!.claude/settings.json

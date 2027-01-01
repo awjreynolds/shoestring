@@ -1,0 +1,87 @@
+# One orchestrator for one repository
+
+An orchestrator is one session that leads the work on one repository. Several can lead on one Mac at the same time, each with its own repository. They share the programs in this checkout, the build queue, the memory alarm and the gauges.
+
+Shoestring begins general and becomes yours. What you correct once stays corrected, as a check in your project or as a [rule of your own](improve.md#own-rules) that no update touches.
+
+`FACTORY` is the folder of this checkout, `CHECKOUT` the folder of your repository.
+
+## Start
+
+1. Open a session with `cd FACTORY && codex` or `cd FACTORY && claude`. Say “start” for the project list. For Codex, follow [Supervised Codex](#supervised-codex) below. Trust the folder when Claude asks, otherwise its limits for long commands do not count.
+2. It shows the projects of this Mac. Choose one, or say "add CHECKOUT". It asks for the command that proves a branch there, for example `npm test`. That makes a private folder `~/.shoestring/NAME` and changes nothing in the repository.
+3. On a new project, answer the first questions: what comes first, and what nobody may read or change, such as customer data, payments and live systems.
+4. The orchestrator checks that all is there, tells you what only you can do, and starts to work.
+
+Long checks run on GitHub's machines only for a public repository. Those of a private one run on this Mac, and only its ordinary checks of pull requests use the included minutes of your account.
+
+One session leads one project. For a second project open a second session, also in FACTORY.
+
+Once for each Mac, before the first project: say "set up" in a session in FACTORY. That writes the build queue and your subscriptions into `~/.config/shoestring-factory/`, and every project uses them. Without it no project can be added.
+
+## Supervised Codex
+
+Codex CLI 0.180.0-alpha.5.1 reached sign-in in an empty home. In a local test with scripted replies, `codex exec` returned a session ID for a two-second command. The run ended before the command wrote its file. The tool showed no lifetime guarantee. We saw no recurring scheduler. `codex queue` queues one message.
+
+Keep the lead open. Run each START line in its own terminal in FACTORY. Report exits to the lead immediately, including each watcher event. The lead checks the running programs with `rounds.py` as described in [the rules](rules.md#start).
+
+Set two reminders in your calendar for the times on the first lines of the hourly and daily prompt files. Ask the lead for the paths and times. At each reminder, tell the same session to read and run the corresponding prompt. Check both reminders in the calendar and remove both at Finish. If you need unattended work, use a Claude lead with background tasks and session scheduling.
+
+## What belongs to a project
+
+| In `~/.shoestring/NAME` | What it is |
+| --- | --- |
+| `owner.json` | The repository and the checkout to which the folder belongs. Every program looks at it before it reads, writes or stops anything, and refuses the folder of another project |
+| `project.toml` | The settings. `check` under `[handover]` holds your command. [project-check.py](../loop/project-check.py) runs it and writes the line that a hand-over asks for, so your command needs no special last line |
+| `private.txt` | Words that no commit and no pull request may hold, one in each line. It begins with your home folder, your user name, and your name and address in Git. Add the names of people and customers |
+| `lead/`, `work/`, `goal.md` | The notes, the briefs with the queue, and the log |
+
+If a listed project loses its folder, restore the whole folder at the original path. The settings and prompts contain absolute paths. For a prelisted checkout with no history, or an intentional empty start, run `python3 -B orchestrator/new-project.py CHECKOUT --fresh --check 'COMMAND'`. Existing folders stay intact.
+
+The first nonempty T3 list with a single project ID sets `work/t3-project-id`. A mixed list or a different ID stops the operation. Check the checkout and the recorded thread IDs before resuming.
+
+Each project check saves its output in `work/check-project-*.log`. A failed check prints the log path and up to three different failure lines: those in which unittest or pytest names a failed test, or without one the first lines with a word such as FAIL or ERROR. When the check is green, the pre-push hook of the project runs in the same temporary worktree, as Git runs it for a new branch. Without `work/check.patch` there is no such worktree, and the hook does not run. Nothing is pushed. A hook that refuses stops the start. A hook that holds only the command of the check does not run again.
+
+The folder lies outside of every repository, also behind a link. No page or note in it may be a link out of it.
+
+NAME is the folder name of the checkout. When another project has that name, the folder above goes in front of it (`beta/app` becomes `beta-app`), and when that is taken too, a number goes behind. A project that stands in the list already keeps the name that it has there, and only its state folder is called as here. `new-project.py` says the name before it makes anything. One repository has one project.
+
+`~/.config/shoestring-factory/machine.toml` lists the projects. Each program that changes it does so through [safe_write.py](../safe_write.py): one at a time, and the file is replaced as a whole.
+
+## What you say
+
+| You want | You say |
+| --- | --- |
+| New work | What must be true when it is done. The orchestrator splits it into jobs |
+| To know how it goes | "Status" |
+| Merges without a question each time | "You may merge pull requests here". Before that it only prepares them |
+| Something left alone | "Do not touch ..." |
+| Something done differently in all projects | "From now on ..." |
+| Fewer faults and chores | "Can we shift anything left?" |
+| An end | "Finish" |
+
+It comes to you by itself for money, publishing, live systems, a deletion of what it did not make, and a change of direction.
+
+## Stop, and go on later
+
+Say "Finish". It also finishes by itself when the roadmap is empty or all that is left waits for you. The workers end, `finish-project.py` asks the programs of this project to end, and the last words are one prompt. After that nothing of this project uses your allowance. Other projects go on.
+
+To go on, type `/clear` and paste that prompt, tomorrow or in a month. Or open a session in FACTORY and choose the project: `~/.shoestring/NAME/lead/continue.md` holds the prompt. When the prompt ends with "The user has decided:", write your decision behind it.
+
+When an orchestrator does not answer:
+
+1. Run `python3 -B FACTORY/loop/rounds.py --settings ~/.shoestring/NAME/project.toml stop`. It asks the programs to end and cuts nothing off.
+2. Stop the workers of this project in T3, and close the session.
+3. Open a new session in FACTORY and choose the project.
+
+## The files here
+
+| File | What it does |
+| --- | --- |
+| [new-project.py](new-project.py) | Makes the settings, the notes and the prompts. A second run finishes what a broken one left, else it changes nothing |
+| [check-project.py](check-project.py) | Says in plain lines whether an orchestrator can start, and runs the check of the project once, then its pre-push hook without a push |
+| [list_of_projects.py](list_of_projects.py) | The entry of a project in the list of this Mac |
+| [finish-project.py](finish-project.py) | Refuses while something is open, ends the programs, prints the prompt |
+| [rules.md](rules.md) | The one source of the rules for each orchestrator |
+| [improve.md](improve.md) | How a repeated fault becomes a check, and where your own rules go |
+| [templates](templates) | The settings, notes and prompts of a new project |

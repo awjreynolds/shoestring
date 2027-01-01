@@ -1,0 +1,21 @@
+{
+  "env": { "BASH_MAX_TIMEOUT_MS": "3300000" },
+  "disableClaudeAiConnectors": true,
+  "disableBundledSkills": true,
+  "syncClaudeAiSkills": false,
+  "syncClaudeAiPlugins": false,
+  "autoMemoryEnabled": false,
+  "disableWorkflows": true,
+  "enableArtifact": false,
+  "permissions": {
+    "deny": [
+      "Agent", "Skill", "Workflow", "ReportFindings", "ScheduleWakeup", "SendMessage",
+      "ListAgents", "RemoteTrigger", "CronCreate", "CronDelete", "CronList", "NotebookEdit",
+      "EnterPlanMode", "ExitPlanMode", "EnterWorktree", "ExitWorktree", "mcp__t3-code__device_*",
+      "mcp__t3-code__preview_*", "mcp__t3-code__html_*", "mcp__t3-code__t3_theme_*",
+      "mcp__t3-code__t3_environment_*", "mcp__t3-code__t3_project_*",
+      "mcp__t3-code__*scheduled_task*", "mcp__t3-code__delegate_task",
+      "mcp__t3-code__create_threads", "mcp__t3-code__t3_thread_launch"
+    ]
+  }
+}

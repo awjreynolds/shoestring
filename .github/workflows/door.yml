@@ -1,0 +1,32 @@
+name: Door
+on: push
+permissions:
+  contents: read
+jobs:
+  door:
+    name: Tests, ruff, private words
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      UV_PYTHON: "3.13"
+      UV_NO_PROJECT: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          enable-cache: false
+      - name: All checks, joined with main
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        run: uv run python -B door/joined.py "$GITHUB_REF" --fetched
+      - name: All checks of a tag, without a join
+        if: startsWith(github.ref, 'refs/tags/')
+        run: uv run python -B door/joined.py "$GITHUB_REF" --alone
+      - name: Release tag, VERSION and CHANGELOG.md agree
+        if: always() && startsWith(github.ref, 'refs/tags/v')
+        run: uv run python update.py release "$GITHUB_REF_NAME"
+      - name: Release tag carries a fresh delegation policy
+        if: always() && startsWith(github.ref, 'refs/tags/v')
+        run: uv run python delegation/delegation.py release "$GITHUB_REF_NAME"

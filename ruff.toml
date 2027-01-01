@@ -1,0 +1,10 @@
+line-length = 100
+
+# The two programs of the picture hold long lines of HTML.
+[format]
+exclude = ["map/*.py"]
+
+# These say to somebody with the old Python of Apple that it is too old. So they must run there.
+[per-file-target-version]
+"setup.py" = "py39"
+"setup_kit/{mac,clone,checks,job}.py" = "py39"

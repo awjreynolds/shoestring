@@ -1,0 +1,31 @@
+# The settings of one machine. Copy this file to ~/.config/shoestring-factory/machine.toml.
+# The shares together may not be more than the slots. A share can be 0.
+# A project stays in the list after its end.
+# A line `first = "NAME"` at the top lets one project go first. `capacity.py first NAME` writes it.
+
+[queue]
+folder = "/private/folder/heavy-slots" # the slots, the line and the gate files
+slots = 6 # at most 6
+job_gb = 14 # the memory that one job may hold
+
+# The program for GitHub's machines reads this table. The queue only passes it by.
+[github]
+machines = 20 # the jobs at the same time that the plan gives to the account, from 2
+
+[[projects]]
+name = "large"
+checkout = "/work/large"
+slots = 4
+settings = "/private/folder/large/project.toml" # the settings file of the project
+
+[[projects]]
+name = "small-one"
+checkout = "/work/small-one"
+slots = 1
+settings = "/private/folder/small-one/project.toml"
+
+[[projects]]
+name = "small-two"
+checkout = "/work/small-two"
+slots = 1
+settings = "/private/folder/small-two/project.toml"
