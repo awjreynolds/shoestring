@@ -63,6 +63,8 @@ HEALTH_SECONDS = 300
 PATIENCE = 600
 IDLE_SECONDS = 1800
 NO_THREAD = "no thread"
+WAIT = "wait for the checks"
+UNKNOWN = ("checks unknown", "check the head and checks on GitHub")
 EMPTY_LANE = "EMPTY"
 FAILURES = 10
 OLD_RUNS = 15
@@ -235,6 +237,11 @@ def report_of(task, line, thread):
 
 
 PULL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)|\bPR #(\d+)", re.IGNORECASE)
+# A hand-over in the words of a worker. What follows `ready` without a stop is a note of progress.
+SAYS_READY = re.compile(
+    r": (?:https://github\.com/\S+/pull/\d+|PR #\d+)(?: into \S+)?(?: is)? ready(?=[.,;]|$)",
+    re.IGNORECASE | re.MULTILINE,
+)
 HEAD = re.compile(r"\b(?:head|commit|pushed)\b[ :=\x60]*([0-9a-f]{7,40})\b", re.IGNORECASE)
 
 
@@ -263,10 +270,15 @@ def hosted_reasons(run, attempt):
         return ["GitHub did not return the failed jobs"]
 
 
+class NoAnswer(Exception):
+    """GitHub did not say how the checks are."""
+
+
 def checked(target, since, thread):
     """Return the check line and next step, or None while the checks run."""
     repo, number, head = target
-    unknown = ("checks unknown", "check the head and checks on GitHub")
+    if not head:
+        return UNKNOWN
     try:
         view = json.loads(
             watch.said(
@@ -277,18 +289,18 @@ def checked(target, since, thread):
                 "-R",
                 repo,
                 "--json",
-                "headRefOid,statusCheckRollup",
+                "headRefOid,state,statusCheckRollup",
                 seconds=10,
             )
         )
         current = view["headRefOid"]
         if not re.fullmatch("[0-9a-f]{40}", current):
-            return unknown
-        if head and not current.startswith(head):
+            raise ValueError(f"no commit: {current}")
+        if not current.startswith(head):
             return f"head is not the newest: {current}", "read the new head"
         checks, red = red_runs.results(view)
         if not checks or not all(isinstance(name, str) and name for name in checks):
-            return unknown
+            return UNKNOWN
         if red:
             jobs = []
             for row in red_runs.newest(view["statusCheckRollup"]):
@@ -299,11 +311,14 @@ def checked(target, since, thread):
             return "Checks red: " + ", ".join(red), f"send back to {thread}", reasons
         running = [name for name, states in checks.items() if set(states) - red_runs.FINISHED]
         if running:
+            if view.get("state") in ("CLOSED", "MERGED"):
+                ended = f"the pull request is {view['state'].lower()}, checks not ended: "
+                return ended + ", ".join(running), "do not wait for the checks"
             if 0 <= time.time() - since < 1800:
                 return None
-            return "checks still running: " + ", ".join(running), "wait for the checks"
+            return "checks still running: " + ", ".join(running), WAIT
         if not any("SUCCESS" in states for states in checks.values()):
-            return unknown
+            return UNKNOWN
         action = "" if repo.lower() == watch.GITHUB.lower() else f"review {repo}#{number}"
         return f"checks green at {current}", action
     except (
@@ -313,8 +328,8 @@ def checked(target, since, thread):
         TypeError,
         AttributeError,
         watch.subprocess.SubprocessError,
-    ):
-        return unknown
+    ) as error:
+        raise NoAnswer from error
 
 
 def worker(task, lines, thread, report, status="", action="", reasons=()):
@@ -360,6 +375,14 @@ def named(row):
 def hands_over(block):
     """Whether a line for the lead is a hand-over, and no note about the work."""
     return bool(watch.job_rows.HAND_OVER.match(block, watch.LINE.match(block).end()))
+
+
+def ready_without_commit(block):
+    """The repository and number that a line calls ready without a commit, or nothing."""
+    if SAYS_READY.match(block, watch.LINE.match(block).end()):
+        *pull, head = destination(block)
+        return None if head else pull
+    return None
 
 
 def keys(blocks):
@@ -582,8 +605,7 @@ class Watcher:
             thread = self.of(task)
             for key, block in list(lines.items()):
                 if ASKS.search(block):
-                    if hands_over(block):
-                        self.replace_older(task)
+                    self.replace_older(task, [block])
                     self.tell(worker(task, [block], thread, report_of(task, block, thread)))
                     old.add(key)
                     del lines[key]
@@ -649,8 +671,7 @@ class Watcher:
         last = lines[-1] if lines else ""
         report = report_of(task, last, thread)
         target = None if isinstance(report, Refusal) else destination("\n".join([last, *report]))
-        if any(map(hands_over, lines)):
-            self.replace_older(task)
+        self.replace_older(task, lines)
         waits = target and any(
             row["task"] == task and tuple(row["target"]) == target for row in self.place["pending"]
         )
@@ -670,13 +691,19 @@ class Watcher:
             }
         )
 
-    def replace_older(self, task):
-        """Hold the earlier hand-overs of a job for good."""
-        rows = self.place["pending"]
-        for row in rows:
-            if row["task"] == task:
+    def replace_older(self, task, lines):
+        """Hold the earlier hand-overs of a job for good when one of its new lines is a hand-over.
+
+        One that names no commit replaces only those of its own pull request.
+        """
+        every, pulls = any(map(hands_over, lines)), [*map(ready_without_commit, lines)]
+        waiting = []
+        for row in self.place["pending"]:
+            if row["task"] == task and (every or list(row["target"][:2]) in pulls):
                 self.hold(named(row), "a newer hand-over of the same job came")
-        self.place["pending"] = [row for row in rows if row["task"] != task]
+            else:
+                waiting.append(row)
+        self.place["pending"] = waiting
 
     def again(self, row):
         """Whether the thread of a hand-over runs again after it.
@@ -709,11 +736,17 @@ class Watcher:
                 continue
             task, thread = row["task"], row["thread"]
             name = thread["threadId"] if thread else f"{watch.WORD} {task}"
-            verdict = checked(row["target"], row["since"], name)
-            if verdict is None:
+            try:
+                verdict = checked(row["target"], row["since"], name)
+                mark, stays = "late", verdict is None or verdict[1] == WAIT
+            except NoAnswer:
+                verdict, mark, stays = UNKNOWN, "lost", row.get("late", False)
+            if stays:
                 waiting.append(row)
-            else:
-                self.tell(worker(task, row["lines"], thread, row["report"], *verdict))
+            if verdict is None or stays and row.get(mark):
+                continue
+            self.tell(worker(task, row["lines"], thread, row["report"], *verdict))
+            row[mark] = True
         self.place["pending"] = waiting
 
     def ends(self):
