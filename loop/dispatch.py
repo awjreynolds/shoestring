@@ -103,15 +103,12 @@ def saved(text):
 
 def news(before, plan):
     """Return whether the lead has to act on the new plan or to know of it."""
-    # A plan saved without `expired` names such a week only by this sentence under `waiting`.
-    held = before.get("waiting", {}).items()
-    told = [lead for lead, why in held if " reset over an hour ago" in why]
     return (
         (plan["build"] == "none") != (before["build"] == "none")
         or plan["review"] == "none" != before["review"]
         or plan["benchmarks"] != before["benchmarks"]
         or bool(real_reserve(plan) - real_reserve(before))
-        or bool(set(plan.get("expired", [])) - set(before.get("expired", told)))
+        or bool(set(plan.get("expired", [])) - set(before.get("expired", [])))
     )
 
 
