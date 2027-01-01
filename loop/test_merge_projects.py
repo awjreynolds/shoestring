@@ -669,7 +669,7 @@ class Projects(unittest.TestCase):
             f"read {top}/state/{name}"
             for name in ("hosted-queue.json", "train.json", "t3-project-id", "dispatched.json")
         ]
-        machine = f"{self.top}/.config/shoestring-factory"
+        machine = f"{self.top}/.config/shoestring"
         wanted += [f"read {machine}/machine.toml", f"write {machine}/github.lock"]
         wanted += [
             f"write {top}/{name}" for name in ("checkout", "goal.md", "goal.md.new", "lead/rounds")

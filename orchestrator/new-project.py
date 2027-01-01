@@ -24,7 +24,7 @@ from kit import FACTORY, HERE, Refused, Silent, factory_settings, safe_write, sa
 
 STATES = ".shoestring"
 # What setup.py writes for this Mac: the build queue with the list of projects, and the subscriptions.
-CONFIG = ".config/shoestring-factory"
+CONFIG = ".config/shoestring"
 SUBSCRIPTIONS = "delegation.toml"
 OTHERS, PLACE = factory_settings.OTHERS, factory_settings.PLACE
 MACHINE = {

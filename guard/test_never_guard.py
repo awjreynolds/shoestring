@@ -429,7 +429,7 @@ class Machine(unittest.TestCase):
         # A surrounding build queue points at its own machine. Every hook here uses this home.
         self.environment = os.environ | {"HOME": str(self.home)}
         self.environment.pop(projects.VARIABLE, None)
-        self.list = self.home / ".config/shoestring-factory/machine.toml"
+        self.list = self.home / ".config/shoestring/machine.toml"
         self.default_log = self.list.parent / "refusals.log"
         self.list.parent.mkdir(parents=True)
         self.code = self.top / "factory"

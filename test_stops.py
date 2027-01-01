@@ -121,7 +121,7 @@ class Update(World):
         """Return the run of update.py in a copy of the factory with a home of its own."""
         top = self.top / "runs" / name
         shutil.copytree(self.model, top / "factory", symlinks=True)
-        shutil.copytree(self.list.parent, top / ".config/shoestring-factory")
+        shutil.copytree(self.list.parent, top / ".config/shoestring")
         environment = self.environment(HOME=str(top))
         command = [str(top / "factory/update.py"), *words]
 
@@ -181,7 +181,7 @@ class Update(World):
         self.list.with_name("update-dismissed").write_text("v0.1.5\n")
 
         def check(top, call):
-            mark = top / ".config/shoestring-factory/update-dismissed"
+            mark = top / ".config/shoestring/update-dismissed"
             self.assertIn(mark.read_text(), ("v0.1.5\n", "v0.2.0\n"))
             self.assertEqual(call("update.py", "check")[::2], (0, ""))
             self.assertEqual(call("update.py", "dismiss", "v0.2.0")[::2], (0, ""))

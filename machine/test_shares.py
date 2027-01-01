@@ -358,7 +358,7 @@ class Settings(unittest.TestCase):
             (["p", "--settings", "/a", "run"], "/b", "/a", ["p", "run"]),
             (["p", "run", "--settings", "/a"], "/b", "/b", ["p", "run", "--settings", "/a"]),
             (["p", "--settings"], "/b", None, None),
-            (["p", "run"], "", "/own/.config/shoestring-factory/machine.toml", ["p", "run"]),
+            (["p", "run"], "", "/own/.config/shoestring/machine.toml", ["p", "run"]),
         ):
             named = {shares.VARIABLE: variable, "HOME": "/own"}
             with self.subTest(words), mock.patch.dict(os.environ, named):

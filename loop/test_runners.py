@@ -1149,8 +1149,8 @@ class Less(World):
             text=True,
             check=True,
         ).stdout
-        self.assertIn("read /made-up/.config/shoestring-factory/machine.toml\n", said)
-        self.assertIn("write /made-up/.config/shoestring-factory/github.lock\n", said)
+        self.assertIn("read /made-up/.config/shoestring/machine.toml\n", said)
+        self.assertIn("write /made-up/.config/shoestring/github.lock\n", said)
 
 
 class Workflow(unittest.TestCase):

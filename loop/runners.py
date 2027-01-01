@@ -31,7 +31,7 @@ import safe_write
 from factory_settings import NUMBER, OTHERS, PLACE
 
 VARIABLE = "FACTORY_MACHINE"
-LIST_PLACE = "~/.config/shoestring-factory/machine.toml"
+LIST_PLACE = "~/.config/shoestring/machine.toml"
 LIST = {
     "first?": str,
     "github?": {"machines": NUMBER},

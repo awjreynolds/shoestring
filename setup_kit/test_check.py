@@ -55,7 +55,7 @@ class AllThere(OnAMac):
         self.mac.clone("v0.1.0")
         self.assertEqual(self.mac.apply(BOTH).returncode, 0)
         self.mac.trusts("trusted")
-        self.mark = self.mac.path(".local/state/shoestring-factory/memory-round")
+        self.mark = self.mac.path(".local/state/shoestring/memory-round")
         self.mark.parent.mkdir(parents=True)
         self.mark.touch()
         self.lock = self.enterContext(self.mark.with_name("memory-alarm.lock").open("a"))

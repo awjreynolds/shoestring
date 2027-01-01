@@ -15,7 +15,7 @@ from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parent.parent
 VARIABLE = "FACTORY_MACHINE"
-PLACE = "~/.config/shoestring-factory/machine.toml"
+PLACE = "~/.config/shoestring/machine.toml"
 TREES = "~/.t3/worktrees"
 LINKED = re.compile(r"gitdir: (.+)/worktrees/[^/\n]+\n?")
 # The line that `git config factory.settings FILE` writes.

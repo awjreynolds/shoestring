@@ -18,7 +18,7 @@ import safe_write
 from factory_settings import Refused
 
 HERE = Path(__file__).resolve().parent
-PLACE = ".config/shoestring-factory/delegation.toml"
+PLACE = ".config/shoestring/delegation.toml"
 # Beside the local file: who had each kind of work when `remember` ran last.
 WORKED = "delegation-worked.json"
 CATALOG = "delegation-offers.json"

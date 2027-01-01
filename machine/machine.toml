@@ -1,4 +1,4 @@
-# The settings of one machine. Copy this file to ~/.config/shoestring-factory/machine.toml.
+# The settings of one machine. Copy this file to ~/.config/shoestring/machine.toml.
 # The shares together may not be more than the slots. A share can be 0.
 # A project stays in the list after its end.
 # A line `first = "NAME"` at the top lets one project go first. `capacity.py first NAME` writes it.

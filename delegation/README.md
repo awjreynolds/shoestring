@@ -7,7 +7,7 @@ This page holds the reasons. An orchestrator does not read it at the start: it r
 | Layer | Where | Who changes it |
 | --- | --- | --- |
 | The policy: each kind of work, its candidates, the evidence and the day it was read | [policy.toml](policy.toml), in each release | A release |
-| The machine: the subscriptions of one person and what they decided differently | `~/.config/shoestring-factory/delegation.toml` | The setup, and `change` after a yes. No update touches it |
+| The machine: the subscriptions of one person and what they decided differently | `~/.config/shoestring/delegation.toml` | The setup, and `change` after a yes. No update touches it |
 
 ```
 python3 delegation/delegation.py show      # the table that holds here, its limits, the plan; code 1: nothing may start
@@ -95,7 +95,7 @@ The two tests in front matter: when the file is gone or cannot be read, `python3
 
 ## A project that goes first
 
-`first = "NAME"` at the top of `~/.config/shoestring-factory/machine.toml` names one of its `[[projects]]`. The gauge and the guard read it for each decision. Without that line all projects decide alike.
+`first = "NAME"` at the top of `~/.config/shoestring/machine.toml` names one of its `[[projects]]`. The gauge and the guard read it for each decision. Without that line all projects decide alike.
 
 - **The others are held only while the first project works**, which means that a program of its loop lives. `loop/rounds.py` with the `settings` of the project in the list says so, as for `start.py`. When nobody can say it, or Git does not say in 5 seconds whose a folder is, nobody is held, and the gauge says why.
 - **They are held only on a subscription below three quarters of its even pace.** The number is `pace` under `[first]` in [policy.toml](policy.toml). For them that subscription is then at the reserve: they build and review where the week allows it. The first project goes on until the gauge stops everybody.

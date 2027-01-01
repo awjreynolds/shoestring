@@ -102,7 +102,7 @@ def delegation(name):
 
 
 def config():
-    return Path.home() / ".config/shoestring-factory"
+    return Path.home() / ".config/shoestring"
 
 
 def machine_file():

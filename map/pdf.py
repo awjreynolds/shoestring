@@ -19,7 +19,7 @@ def drop_media(t):
 
 
 for kind, hide in (("long", ""), ("short", "main>section:not(:has(.fleet)){display:none}\n")):
-    head = pathlib.Path(f"shoestring-factory-{kind}.png").read_bytes()[:24]
+    head = pathlib.Path(f"shoestring-{kind}.png").read_bytes()[:24]
     h = struct.unpack(">II", head[16:24])[1] // 2 + 40
     t = drop_media(s.replace('<html lang="en">', '<html lang="en" data-theme="dark">'))
     i = t.index("</style>")
@@ -36,7 +36,7 @@ for kind, hide in (("long", ""), ("short", "main>section:not(:has(.fleet)){displ
                 f"--user-data-dir={d}",
                 "--virtual-time-budget=5000",
                 "--window-size=1280,4000",
-                f"--print-to-pdf={pathlib.Path.cwd()}/shoestring-factory-{kind}.pdf",
+                f"--print-to-pdf={pathlib.Path.cwd()}/shoestring-{kind}.pdf",
                 page.resolve().as_uri(),
             ],
             check=True,

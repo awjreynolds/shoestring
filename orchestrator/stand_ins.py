@@ -148,7 +148,7 @@ class Mac(unittest.TestCase):
         self.addCleanup(top.cleanup)
         self.top = Path(top.name).resolve()
         self.home, self.factory = self.top / "home", self.top / "factory"
-        self.config = self.home / ".config/shoestring-factory"
+        self.config = self.home / ".config/shoestring"
         for name in ("bin", "says", "slots", "factory/delegation", "factory/machine"):
             (self.top / name).mkdir(parents=True)
         self.config.mkdir(parents=True)

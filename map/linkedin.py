@@ -228,7 +228,7 @@ page.write_text(
 )  # direct write: a page for this run only
 chrome(
     "--no-pdf-header-footer",
-    f"--print-to-pdf={here}/shoestring-factory-linkedin.pdf",
+    f"--print-to-pdf={here}/shoestring-linkedin.pdf",
     page.as_uri(),
 )
 page.unlink()

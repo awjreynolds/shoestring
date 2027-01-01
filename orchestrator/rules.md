@@ -9,7 +9,7 @@ One source for every project. What belongs to one project stands in its settings
 | CHECKOUT, BRANCH | `checkout`, and `work` under `[train]` |
 | WORK, LEAD | `folder` under `[paths]`, and `folder` under `[lead]` |
 | GOAL | `goal` under `[paths]`: direction, special rules, log |
-| OWN | `own-rules.md` beside the `machine.toml` of this Mac: in the folder of the file that the variable `FACTORY_MACHINE` names, else in `~/.config/shoestring-factory/` |
+| OWN | `own-rules.md` beside the `machine.toml` of this Mac: in the folder of the file that the variable `FACTORY_MACHINE` names, else in `~/.config/shoestring/` |
 
 ## Start
 
