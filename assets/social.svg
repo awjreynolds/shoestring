@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" font-family="system-ui, sans-serif">
-  <title>Shoestring for Claude and Codex, together or alone. You say what right means. AI writes it. Programs decide whether it holds.</title>
+  <title>Shoestring for Claude and Codex. Review and approval before a merge.</title>
   <defs>
     <path id="lace" d="M1064 126c83 0 128-81 77-81-30 0-53 31-77 81-24-50-47-81-77-81-49 0-8 81 77 81 35 0 55 33 65 57M1064 126c-36 0-60 32-73 57"/>
-    <path id="arrow" d="M-17-16 12 0-17 16Z"/>
+    <path id="arrow" d="M-13-12 9 0-13 12Z"/>
   </defs>
   <rect width="1280" height="640" fill="#0d1117"/>
   <text x="68" y="149" font-size="146" font-weight="850" letter-spacing="-4" fill="#f1f5fa">Shoestring</text>
@@ -12,24 +12,39 @@
     <path d="M992 182l-4 10m140-11 4 11" stroke="#f1f5fa" stroke-width="15"/>
     <circle cx="1064" cy="126" r="13" fill="#0d1117" stroke="#f1f5fa" stroke-width="7"/>
   </g>
-  <text x="76" y="222" font-size="49" font-weight="600" fill="#c2cddb">You say what right means. AI writes it.</text>
-  <text x="76" y="278" font-size="52" font-weight="750" fill="#f1f5fa">Programs decide whether it holds.</text>
-  <text x="77" y="342" font-size="37" font-weight="600" fill="#74acff">Claude and Codex, together or alone on one Mac</text>
-  <g stroke-width="5">
-    <rect x="80" y="368" width="296" height="104" rx="16" stroke="#ffc454" fill="#382a11"/>
-    <rect x="492" y="368" width="296" height="104" rx="16" stroke="#ffc454" fill="#382a11"/>
-    <rect x="904" y="368" width="296" height="104" rx="16" stroke="#50d9ac" fill="#10362e"/>
+  <text x="76" y="240" font-size="50" font-weight="700" fill="#f1f5fa">You set the requirements. AI writes the code.</text>
+  <text x="76" y="297" font-size="47" font-weight="650" fill="#f1f5fa">Programs run the tests for each change.</text>
+  <text x="76" y="351" font-size="34" font-weight="650" fill="#74acff">Keep token costs low. Run many workers. Claude and Codex on one Mac.</text>
+  <g stroke-width="4">
+    <g stroke="#ffc454" fill="#382a11">
+      <rect x="78" y="424" width="146" height="90" rx="14"/>
+      <rect x="275" y="424" width="192" height="90" rx="14"/>
+      <rect x="759" y="424" width="198" height="90" rx="14"/>
+      <circle cx="858" cy="424" r="14"/><circle cx="858" cy="424" r="3" fill="#ffc454"/>
+    </g>
+    <g stroke="#50d9ac" fill="#10362e">
+      <rect x="518" y="424" width="190" height="90" rx="14"/>
+      <rect x="1022" y="424" width="180" height="90" rx="14"/>
+    </g>
   </g>
   <g fill="#c2cddb">
-    <path d="M379 420H475M791 420H887" stroke="#c2cddb" stroke-width="8"/>
-    <use href="#arrow" x="476" y="420"/><use href="#arrow" x="888" y="420"/>
+    <path d="M227 469h36M470 469h36M711 469h36" stroke="#c2cddb" stroke-width="6"/>
+    <use href="#arrow" x="263" y="469"/><use href="#arrow" x="506" y="469"/><use href="#arrow" x="747" y="469"/>
   </g>
-  <g text-anchor="middle" font-size="60" font-weight="750">
-    <text x="228" y="440" fill="#ffc454">Lead</text>
-    <text x="640" y="440" fill="#ffc454">Worker</text>
-    <text x="1052" y="440" fill="#50d9ac">Checks</text>
+  <g text-anchor="middle" font-size="42" font-weight="750">
+    <text x="151" y="485" fill="#ffc454">Lead</text>
+    <text x="371" y="485" fill="#ffc454">Worker</text>
+    <text x="613" y="485" fill="#50d9ac">Checks</text>
+    <text x="858" y="485" fill="#ffc454">Review</text>
+    <text x="1112" y="485" fill="#50d9ac">Merge</text>
   </g>
-  <path d="M1052 475v53q0 24-24 24H962M318 552H252q-24 0-24-24v-36" fill="none" stroke="#50d9ac" stroke-width="8"/>
-  <use href="#arrow" transform="translate(228 490) rotate(-90)" fill="#50d9ac"/>
-  <text x="640" y="566" font-size="39" text-anchor="middle" font-weight="700" fill="#50d9ac">A new test for a repeated fault</text>
+  <g fill="#ffc454" font-size="31" font-weight="650">
+    <text x="990" y="401" text-anchor="middle">Approval by the lead</text>
+    <path d="M960 469h50M990 412v55M613 516v31q0 10-10 10H383q-12 0-12-12v-18M858 516v31q0 10-10 10H598" fill="none" stroke="#ffc454" stroke-width="5"/>
+    <use href="#arrow" x="1010" y="469"/><use href="#arrow" transform="translate(371 527) rotate(-90)"/>
+    <text x="494" y="547" text-anchor="middle">Repair</text>
+    <path d="M1112 516v62q0 18-18 18H920M343 596H169q-18 0-18-18v-51" fill="none" stroke="#ffc454" stroke-width="6"/>
+    <use href="#arrow" transform="translate(151 527) rotate(-90)"/>
+    <text x="632" y="606" text-anchor="middle">An earlier check for a repeated fault</text>
+  </g>
 </svg>

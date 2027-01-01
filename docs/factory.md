@@ -10,21 +10,19 @@ For each job, the [lead](../orchestrator/rules.md#work) records the outcome and 
 
 | Record | Contents | Reason |
 | --- | --- | --- |
-| Roadmap | Path and commit ID | A later edit needs your approval. |
+| Roadmap | Path and commit ID | You must give approval for a later edit. |
 | Job | Base commit or branch of a previous job | The dispatcher waits for the correct base. |
 | Job on hold | Reason and next step | The lead knows how to resume work. |
 | [Hand-over](../loop/handover.py) | Pull request and head commit | The watcher checks the result for this commit. |
-| [Approval](../loop/README.md#what-it-merges) | Repository, base branch and head commit | A new head commit needs a new approval. |
+| [Approval](../loop/README.md#what-it-merges) | Repository, base branch and head commit | For a new head commit, the lead must give approval again. |
 
 ## Verification
-
-The project supplies the [check command](../loop/project-check.py). You choose which requirements need a test or a proof.
 
 ### Checks in Shoestring
 
 | Method | Detects | Does not detect |
 | --- | --- | --- |
-| [Types](../factory_settings.py) | A number in place of a path | A path to the wrong project |
+| [Settings reader](../factory_settings.py) | A number in place of a path | A path to the wrong project |
 | [Lint](../ruff.toml) | An unused import | A wrong result |
 | [Example](../door/test_joined.py) | A file with only skipped tests | A weak assertion |
 | [Random inputs](../loop/test_stream_orders.py) | A result for the wrong commit | A fault outside the sample |
@@ -37,13 +35,13 @@ The project supplies the [check command](../loop/project-check.py). You choose w
 
 The watcher reported the result for the new commit under the previous hand-over. If the hand-over omits the commit ID, the [watcher](../loop/stream.py) now reports `checks unknown`.
 
-Repeat the [random test](../loop/test_stream_orders.py).
+Run the [random test](../loop/test_stream_orders.py).
 
 ```sh
 python3 -B loop/test_stream_orders.py
 ```
 
-A failure gives a seed and a sequence of events. The test also rejects a run with too few comparisons.
+A failure gives a seed and a sequence of events. The test also rejects a run with less than the minimum number of comparisons.
 
 ### A check to copy
 
@@ -56,25 +54,25 @@ In this example, the test process skips all tests and exits with code zero. The 
      -k runs_nothing
    ```
 
-2. If the test passes, apply this change to `door/joined.py` in a separate checkout.
-3. In the separate checkout, run the same test.
-4. Confirm the test ran and failed.
+2. If the test passes, apply this change to `door/joined.py` in a second checkout.
+3. In the second checkout, run the same test.
+4. Make sure that the test ran and failed.
 
 ```diff
 - return "RED, no test ran"
 + return GREEN
 ```
 
-The [fault test](../door/faults.py) counts assertion failures and other errors from tests which ran. The report identifies errors separately. The fault test excludes timeouts and import errors.
+The [fault test](../door/faults.py) counts assertion failures and other errors from tests that ran. The report identifies errors separately. The fault test does not count timeouts and import errors.
 
-To repeat the full test, run this command in the Shoestring checkout.
+For the full test, run this command in the Shoestring checkout.
 
 ```sh
 python3 -B door/faults.py \
   door/faults.toml .
 ```
 
-For your project, the lead puts a known fault in `check.patch`. The [project check](../orchestrator/check-project.py) requires a failure with the patch and a pass without the patch. A change to the command or the patch requires a new run.
+For your project, the lead puts a known fault in `check.patch`. The [project check](../orchestrator/check-project.py) must fail with the patch and pass without the patch. After a change to the command or the patch, run the check again.
 
 ### The merge check
 
@@ -88,21 +86,21 @@ python3 -B \
 
 The [test setup](../loop/merge_world.py) creates local Git repositories. Each branch adds a file with the value one. The check adds the values from all `part-*` files.
 
-The test requires both results below.
+The test must give these two results.
 
 - The merge program merges only the first branch.
 - The log for the second branch contains `FAIL total 2`.
 
-A successful test confirms the refusal. The test does not merge a pull request on GitHub.
+The test does not merge a pull request on GitHub.
 
 ### Formal verification
 
 | Method | Evidence | Limit |
 | --- | --- | --- |
 | TLA+ model | In a trial, the model exposed races between programs at a restart. | A wrong assumption hid another race. The model does not run the program. |
-| Lean proof | A compiler project used Lean to check proofs for all inputs in a theorem. | The theorem might omit a requirement. The proof applies only to the code in the theorem. |
+| Lean proof | A compiler project used Lean to check proofs for all inputs in a theorem. | The theorem can omit a requirement. The proof applies only to the code in the theorem. |
 
-The [merge program](../loop/merge-when-green.py) checks proof results for projects with Lean checks. The TLA+ trial was a separate experiment. A new project has neither check by default.
+The [merge program](../loop/merge-when-green.py) checks proof results for projects with Lean checks. The TLA+ trial was an experiment. A new project has neither check by default.
 
 ## Improvement loops
 
@@ -110,10 +108,10 @@ The [merge program](../loop/merge-when-green.py) checks proof results for projec
 
 The lead follows a [daily procedure](../orchestrator/improve.md#the-loop). The lead decides which check to add.
 
-1. Record the cause of the fault and the first check able to detect the fault.
-2. If the cause recurs or causes damage, add the earliest effective check.
-3. Confirm the check fails on the old commit.
-4. Confirm the check passes after the repair.
+1. Record the cause of the fault and the first check that can find the fault.
+2. If the cause occurs again or causes damage, add the earliest effective check.
+3. Make sure that the check fails on the old commit.
+4. Make sure that the check passes after the repair.
 5. After an equal amount of work, compare fault rates for the same cause.
 6. If the rate does not fall, remove the change.
 7. If you remove the change, select a different check.
@@ -126,15 +124,25 @@ The [cost report](../machine/README.md#what-a-merged-pull-request-costs) divides
 
 1. Compare the cost per merged pull request for equal amounts of work.
 2. Compare the share of reviews with faults.
-3. Check how often a failed check cancelled an approval.
-4. If a model has no price, exclude the incomplete estimate from the comparison.
+3. Check how often a failed check canceled an approval.
+4. If a model has no price, do not use the incomplete estimate.
 
-The report marks an incomplete price with `>`. API list prices do not measure your weekly allowance.
+The report does not include other Macs or additional home folders. The report marks an incomplete price with `>`. API list prices do not measure your weekly allowance.
+
+## Weekly allowance
+
+The [gauge](../delegation/fuel.py) calculates an even pace for each subscription. At an even pace, the percentage of the allowance left equals the percentage of the week left.
+
+- **Normal.** The first available vendor in the [model policy](../delegation/policy.toml) supplies the worker.
+- **Low allowance.** At less than half the even pace, the gauge selects a vendor at normal pace if possible. If all vendors have low allowance, the gauge keeps one available for critical work.
+- **Before the reset.** In the last 48 hours, the gauge gives priority to a vendor above the even pace with more than 3% left. If both qualify, the earlier reset has priority.
+- **Reserve.** At 10% or less, a subscription gets no new workers unless the rule for extra allowance applies. If you record an [early reset](../delegation/README.md#what-is-left-decides), the gauge uses 1% in place of both 10% and 3%.
+
+If the gauge cannot read any allowance for a vendor, the dispatcher waits.
 
 ## Operation
 
-- The [gauge](../delegation/README.md#what-is-left-decides) reports the allowance before each start. If no subscription for a vendor gives a usable value, the dispatcher waits.
-- The [build queue](../machine/README.md) limits builds. A slot stays in use until the last process in the group ends. A process outside the group does not count towards this limit.
+- The [build queue](../machine/README.md) limits builds. The queue holds a slot until the last process in the group ends. The queue does not count processes outside the group.
 - After a restart of the Mac, run `python3 machine/watch-memory.py start` in the Shoestring checkout. Without the memory alarm, the queue starts no builds.
 - The [guard](../guard/README.md) refuses specific shell commands. A worktree does not isolate a worker from your accounts.
 - For private projects, ordinary checks on GitHub use your account minutes. The author tested a single vendor and a private repository with local substitutes for external services.

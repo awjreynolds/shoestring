@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="360" height="246" viewBox="0 0 360 246" font-family="system-ui, sans-serif" font-size="16" fill="#edf3fa">
-  <title>The merge program checks the head commit and the base branch</title>
+  <title>The head commit and the base branch at the merge</title>
   <style>
     .paper { fill:#141c26; stroke:#334154 }
     .title { font-size:22px; font-weight:750 }
@@ -23,7 +23,7 @@
   <text class="title" x="19" y="36">The merge</text>
   <text class="status" x="338" y="34">With permission</text>
   <path class="line" d="M29 78v146"/>
-  <use href="#ai" x="29" y="78"/><text x="51" y="84">The lead approves a commit.</text>
+  <use href="#ai" x="29" y="78"/><text x="51" y="84">The lead gives approval.</text>
   <use href="#program" x="29" y="115"/><text x="51" y="121">The tests run on the joined tree.</text>
   <g class="back">
     <path class="wire" d="M29 125v14q0 13 13 13h48m169 0h60q12 0 12-12v-13q0-12-12-12h-10"/>

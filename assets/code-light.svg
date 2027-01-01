@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="360" height="464" viewBox="0 0 360 464" font-family="system-ui, sans-serif" font-size="16" fill="#152232">
-  <title>What types, tests, models and proofs detect and what they miss</title>
+  <title>The limits of types, tests, models and proofs</title>
   <style>
     .name { font-size:19px; font-weight:720 }
     .symbol { fill:none; stroke:#1d57b1; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round }
@@ -18,7 +18,7 @@
   </g>
   <g transform="translate(0 72)">
     <path class="symbol" d="m23-13-7 7 7 7m10-14 7 7-7 7m-3-17-4 20"/>
-    <text class="name" x="50">Types</text>
+    <text class="name" x="50">Types</text><text class="note" x="338">Your project</text>
     <use href="#key"/>
     <text x="71" y="24">A number in place of a path</text>
     <text x="71" y="45">A path to the wrong project</text>
@@ -45,13 +45,13 @@
     <text class="name" x="50">TLA+ model</text><text class="note" x="338">Trial</text>
     <use href="#key"/>
     <text x="71" y="24">A race in the model at restart</text>
-    <text x="71" y="45">A race the model omits</text>
+    <text x="71" y="45">A race that the model omits</text>
   </g>
   <g transform="translate(0 400)">
     <path class="symbol" d="M18-17V4m0-10h20M27 1l4 4 8-10"/>
     <text class="name" x="50">Lean proof</text><text class="note" x="338">Optional</text>
     <use href="#key"/>
     <text x="71" y="24">An invalid step in a proof</text>
-    <text x="71" y="45">A requirement the theorem omits</text>
+    <text x="71" y="45">A requirement that the theorem omits</text>
   </g>
 </svg>

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="360" height="246" viewBox="0 0 360 246" font-family="system-ui, sans-serif" font-size="16" fill="#edf3fa">
-  <title>The lead looks for repeated work and compares the cost per merged pull request</title>
+  <title>The lead examines the cost report and the fault list</title>
   <style>
     .paper { fill:#141c26; stroke:#334154 }
     .title { font-size:22px; font-weight:750 }
@@ -24,9 +24,9 @@
   <text class="status" x="338" y="34">Daily</text>
   <path class="line" d="M29 78v111"/>
   <use href="#program" x="29" y="78"/><text x="51" y="84">The program counts tokens.</text>
-  <use href="#program" x="29" y="115"/><text x="51" y="121">The report gives a cost per merge.</text>
-  <use href="#ai" x="29" y="152"/><text x="51" y="158">The lead finds repeated work.</text>
-  <use href="#ai" x="29" y="189"/><text x="51" y="195">The lead changes the procedure.</text>
+  <use href="#ai" x="29" y="115"/><text x="51" y="121">The lead shows you the report.</text>
+  <use href="#ai" x="29" y="152"/><text x="51" y="158">The lead reads the fault list.</text>
+  <use href="#ai" x="29" y="189"/><text x="51" y="195">The lead finds repeated work.</text>
   <g class="back">
     <path class="wire" d="M29 200v13q0 10 10 10h22m229 0h31q10 0 10-10V88q0-10-10-10h-25"/>
     <use href="#tip" transform="translate(296 78) rotate(-90)"/>

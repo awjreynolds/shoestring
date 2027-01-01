@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="360" height="246" viewBox="0 0 360 246" font-family="system-ui, sans-serif" font-size="16" fill="#152232">
-  <title>One agent proposes a design. The other vendor reviews the design before you decide.</title>
+  <title>A design review with both vendors. You give the final approval.</title>
   <style>
     .paper { fill:#f6f8fa; stroke:#ccd5df }
     .title { font-size:22px; font-weight:750 }
@@ -21,7 +21,7 @@
   <rect class="paper" x="3" y="3" width="354" height="240" rx="14"/>
   <path d="M4 51h352" stroke="#ccd5df"/>
   <text class="title" x="19" y="36">Design review</text>
-  <text class="status" x="338" y="34">On request</text>
+  <text class="status" x="338" y="34">Two vendors</text>
   <g text-anchor="middle">
     <use href="#ai" x="88" y="84"/>
     <text x="88" y="117" font-weight="700" fill="#904c00">First agent</text>
@@ -35,7 +35,8 @@
       <text x="180" y="146">Faults</text>
     </g>
   </g>
-  <path class="line" d="M70 89H46q-18 0-18 18v78q0 10 13 10h16"/>
-  <use href="#ai" x="66" y="195"/><text x="87" y="201">The first agent revises the plan.</text>
-  <use href="#you" x="66" y="222"/><text x="87" y="228">You accept or reject the plan.</text>
+  <path class="line" d="M76 84H44q-16 0-16 16v124"/>
+  <use href="#ai" x="28" y="177"/><text x="49" y="183">The first agent changes the design.</text>
+  <use href="#ai" x="28" y="201"/><text x="49" y="207">The lead shows you the design.</text>
+  <use href="#you" x="28" y="225"/><text x="49" y="231">You accept or reject the design.</text>
 </svg>

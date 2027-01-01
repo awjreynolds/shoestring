@@ -30,6 +30,6 @@
     <use href="#tip" transform="translate(300 78) rotate(-90)"/>
     <text x="155" y="158" text-anchor="middle">No action necessary</text>
   </g>
-  <use href="#program" x="29" y="189"/><text x="51" y="195">The watcher reports a failure.</text>
-  <use href="#ai" x="86" y="222"/><text x="107" y="228">The lead decides what to do.</text>
+  <use href="#program" x="29" y="189"/><text x="51" y="195">The watcher reports the event.</text>
+  <use href="#ai" x="86" y="222"/><text x="107" y="228">The lead selects the next step.</text>
 </svg>

@@ -31,5 +31,5 @@
     <text x="166" y="158" text-anchor="middle">Low memory or no slot</text>
   </g>
   <use href="#program" x="29" y="189"/><text x="51" y="195">The build starts in a free slot.</text>
-  <use href="#program" x="29" y="223"/><text x="51" y="229">The last process frees the slot.</text>
+  <use href="#program" x="29" y="223"/><text x="51" y="229">The last process releases the slot.</text>
 </svg>

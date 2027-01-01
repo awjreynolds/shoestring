@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="360" height="246" viewBox="0 0 360 246" font-family="system-ui, sans-serif" font-size="16" fill="#edf3fa">
-  <title>A deliberate fault checks whether a test detects the change</title>
+  <title>A test must fail with a deliberate fault</title>
   <style>
     .paper { fill:#141c26; stroke:#334154 }
     .title { font-size:22px; font-weight:750 }

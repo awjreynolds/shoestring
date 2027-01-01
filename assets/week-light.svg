@@ -1,42 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="360" height="246" viewBox="0 0 360 246" font-family="system-ui, sans-serif" font-size="16" fill="#152232">
-  <title>The gauge checks the weekly allowance for each subscription before a worker starts</title>
-  <style>
-    .paper { fill:#f6f8fa; stroke:#ccd5df }
-    .title { font-size:22px; font-weight:750 }
-    .status { font-size:15px; font-weight:600; fill:#48576e; text-anchor:end }
-    .line { stroke:#8998a9; stroke-width:2.5; fill:none }
-    .back { color:#1d57b1; fill:currentColor; font-weight:600 }
-    .wire { stroke:currentColor; stroke-width:2.5; fill:none; stroke-linejoin:round }
-  </style>
+  <title>Weekly allowance and the selection of a vendor for new jobs</title>
   <defs>
-    <g id="ai" fill="#f6f8fa" stroke="#904c00" stroke-width="3">
-      <circle r="8.5"/><circle r="1" fill="#904c00"/>
+    <g id="choice" stroke="#006c52" stroke-width="2.5" fill="none">
+      <rect x="-7" y="-7" width="14" height="14" rx="2"/>
+      <path d="M0 9v10q0 5 6 5h9m-5-5 5 5-5 5"/>
     </g>
-    <rect id="program" x="-8" y="-8" width="16" height="16" rx="2" fill="#f6f8fa" stroke="#006c52" stroke-width="3"/>
-    <g id="you" fill="#162439">
-      <circle cy="-5" r="5"/><path d="M-10 9a10 8 0 0 1 20 0Z"/>
-    </g>
-    <path id="tip" d="M-6 5 0-6 6 5Z" fill="currentColor"/>
   </defs>
-  <rect class="paper" x="3" y="3" width="354" height="240" rx="14"/>
-  <path d="M4 51h352" stroke="#ccd5df"/>
-  <text class="title" x="19" y="36">Weekly limits</text>
-  <text class="status" x="338" y="34">Automatic</text>
-  <g text-anchor="middle" font-size="17" font-weight="650">
-    <text x="89" y="83">Claude</text><text x="271" y="83">Codex</text>
-    <path class="line" d="M89 97v6q0 10 10 10h162q10 0 10-10v-6m-91 16v20"/>
+  <rect x="3" y="3" width="354" height="240" rx="14" fill="#f6f8fa" stroke="#ccd5df"/>
+  <path d="M4 51h352M19 115h322M19 179h322" stroke="#ccd5df"/>
+  <text x="19" y="36" font-size="22" font-weight="750">Weekly limits</text>
+  <text x="338" y="34" text-anchor="end" font-size="15" font-weight="600" fill="#48576e">Automatic</text>
+  <use href="#choice" x="27" y="71"/>
+  <text x="47" y="77">Extra allowance near the reset</text>
+  <use href="#choice" x="27" y="135"/>
+  <text x="47" y="141">Less than half the even pace</text>
+  <use href="#choice" x="27" y="199"/>
+  <text x="47" y="205">All vendors at the reserve</text>
+  <g fill="#006c52" font-weight="650">
+    <text x="53" y="101">Use this vendor first.</text>
+    <text x="53" y="165">If possible, use the other vendor.</text>
+    <text x="53" y="229">New jobs wait.</text>
   </g>
-  <use href="#program" x="180" y="113"/>
-  <rect x="106" y="132" width="148" height="40" rx="9" fill="#e5f8f1" stroke="#006c52"/>
-  <text x="180" y="158" font-weight="700" fill="#006c52" text-anchor="middle">The gauge</text>
-  <g class="back">
-    <path class="wire" d="M106 152H44q-16 0-16-16v-9q0-14 14-14h47"/>
-    <use href="#tip" transform="translate(89 113) rotate(90)"/>
-    <text x="19" y="188">At the reserve</text>
-    <text x="19" y="211">Wait</text>
-  </g>
-  <path class="line" d="M254 152h59q16 0 16 16v30"/>
-  <use href="#program" x="329" y="210"/>
-  <text x="306" y="188" text-anchor="end">Above the reserve</text>
-  <text x="306" y="216" text-anchor="end" font-weight="650">Start a worker</text>
 </svg>
