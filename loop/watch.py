@@ -142,7 +142,7 @@ def missing(program, live):
 
 
 def alarms():
-    """What is wrong with memory, battery or their alarm."""
+    """What is wrong with the gates, the memory or its alarm."""
     gates = {"closed": CLOSED, "closed for work": WORK}
     problems = [
         f"the build gate is {word}: {gate.read_text().strip()[:200]}"
@@ -158,7 +158,7 @@ def alarms():
     return (
         problems
         if -5 <= age <= ALARM["minutes"] * 60
-        else [*problems, "the memory and battery alarm is not running"]
+        else [*problems, "the memory alarm is not running"]
     )
 
 

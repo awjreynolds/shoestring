@@ -23,7 +23,7 @@ So the memory of the Mac is used, and sometimes it runs short. Then these brakes
 3. **Above `job_gb`** that one command ends.
 4. **Below 15% every running command ends**, and each must be run again. What they had done since their start is lost, also for a long build that was nearly done. What is committed stays. With more slots more is lost at once.
 
-`CLOSED-FOR-MEMORY` belongs to the alarm alone. Whoever wants the queue to stay closed writes `CLOSED` for danger or `CLOSED-FOR-WORK` for work, in the same folder. Only the user removes `CLOSED`, and the lead removes `CLOSED-FOR-WORK`. A battery below 40% closes `CLOSED`.
+`CLOSED-FOR-MEMORY` belongs to the alarm alone. Whoever wants the queue to stay closed writes `CLOSED` for danger or `CLOSED-FOR-WORK` for work, in the same folder. Only the user removes `CLOSED`, and the lead removes `CLOSED-FOR-WORK`.
 
 ## What the alarm tells about memory
 
@@ -41,7 +41,7 @@ At most 10. A job gets 3 threads of Lean or 4 jobs of Cargo, so about four comma
 
 1. Copy [machine.toml](machine.toml) to `~/.config/shoestring/machine.toml`. It lies outside every checkout, so no push carries it. Without a `[[projects]]` table it is valid too: no project yet.
 2. Set `folder`, `slots` (1 to 10) and `job_gb`, the memory that one job may hold in GB. Without `job_gb` it is 14. A new value holds for jobs that come after it.
-3. `python3 machine/watch-memory.py start`. The alarm closes the queue below 25% on the memory gauge, when all build processes together hold more than 24 GB or `job_gb` + 10, whichever is more, or below 40% battery. It reads `job_gb` when it starts: after a change of `job_gb`, end the alarm and start it again. After a restart of the Mac, start it again too.
+3. `python3 machine/watch-memory.py start`. The alarm closes the queue below 25% on the memory gauge, or when all build processes together hold more than 24 GB or `job_gb` + 10, whichever is more. It reads `job_gb` when it starts: after a change of `job_gb`, end the alarm and start it again. After a restart of the Mac, start it again too.
 
 ## A share
 

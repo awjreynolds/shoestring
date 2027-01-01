@@ -765,7 +765,7 @@ class Watcher:
                 self.finished(task, [], t)
 
     def memory(self):
-        """Tell the alarms of memory and battery."""
+        """Tell the closed gates and the alarm of memory."""
         self.problems(watch.alarms(), "memory")
 
     def tidy(self):

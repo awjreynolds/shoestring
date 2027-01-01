@@ -23,7 +23,7 @@ nothing new starts. The sentence says how to start it. Running commands go on. A
 after a look that the alarm took while the command already had its slot.
 Nothing starts while one of three files in the folder of the slots exists. A waiting command goes on
 waiting.
-CLOSED: closed because of danger. A person, the lead or the memory alarm on a low battery writes it.
+CLOSED: closed because of danger. A person or the lead writes it.
 Only the user removes it, after a look at the cause.
 CLOSED-FOR-WORK: closed for work. The lead sets it and removes it.
 CLOSED-FOR-MEMORY: the memory ran short. Only the memory alarm writes it and removes it.

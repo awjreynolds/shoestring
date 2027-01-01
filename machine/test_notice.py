@@ -91,7 +91,6 @@ class NoticeTest(Machine):
         )
         for place, name, answer in (
             (self.program, "builds", lambda: [(self.size, 12, "lean")]),
-            (self.program, "battery", lambda: None),
             (self.program, "time", clock),
             (self.program.heavy, "memory_left", lambda: self.percent),
             (notice, "Thread", mock.Mock()),
