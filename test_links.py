@@ -1,4 +1,4 @@
-"""Each link from a page of this repository to a file or a headline here leads somewhere."""
+"""Each link from a page of this repository to a file, picture or headline leads somewhere."""
 
 import re
 import subprocess
@@ -27,7 +27,10 @@ class Links(unittest.TestCase):
         seen = 0
         for name in done.stdout.splitlines():
             page = HERE / name
-            for link in re.findall(r"\]\(([^)\s]+)\)", prose(page)):
+            text = prose(page)
+            links = re.findall(r"\]\(([^)\s]+)\)", text)
+            links += re.findall(r'\b(?:src|srcset|href)="([^"\s]+)"', text)
+            for link in links:
                 if re.match(r"[a-z]+:", link):
                     continue
                 seen += 1

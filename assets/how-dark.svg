@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1110" role="img" aria-labelledby="t d">
+<title id="t">How Shoestring works</title>
+<desc id="d">A lace runs from you to the lead, the dispatcher, the workers, the hand-over, the review and the merge program, and back to you. AI stands on the left, programs on the right.</desc>
+<rect x="1" y="1" width="718" height="1108" rx="22" fill="#12151d" stroke="#2a3040" stroke-width="2"/>
+<rect x="14" y="176" width="318" height="666" rx="20" fill="#2a1c19"/>
+<rect x="388" y="176" width="318" height="666" rx="20" fill="#182437"/>
+<g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="28" fill="#aab1c0">
+<g text-anchor="middle">
+<text x="360" y="56" font-size="36" font-weight="700" fill="#f5f3ee">You</text>
+<text x="360" y="94" font-size="30">say what must be true when it is done</text>
+<text x="360" y="1003" font-size="33" font-weight="700" fill="#f5f3ee">You, in the morning</text>
+<text x="360" y="1042" font-size="30">tested changes that wait for your yes,</text>
+<text x="360" y="1078" font-size="30">or a clear question</text>
+</g>
+<text x="26" y="212" font-size="27" font-weight="700" fill="#ff9a6e">AI writes and judges</text>
+<text x="442" y="212" font-size="27" font-weight="700" fill="#8fbcff">Programs decide</text>
+<text x="26" y="264" font-size="31" font-weight="700" fill="#f5f3ee">1  The lead</text>
+<text x="26" y="298">splits your goal</text><text x="26" y="331">into jobs</text>
+<text x="442" y="354" font-size="31" font-weight="700" fill="#f5f3ee">2  Dispatcher</text>
+<text x="442" y="388">starts jobs while</text><text x="442" y="421">the week has room</text>
+<text x="26" y="444" font-size="31" font-weight="700" fill="#f5f3ee">3  Workers</text>
+<text x="26" y="478">write code, each in</text><text x="26" y="511">its own worktree</text>
+<text x="442" y="534" font-size="31" font-weight="700" fill="#f5f3ee">4  Hand-over</text>
+<text x="442" y="568">runs your check,</text><text x="442" y="601">opens the request</text>
+<text x="26" y="624" font-size="31" font-weight="700" fill="#f5f3ee">5  Review</text>
+<text x="26" y="658">by another vendor</text><text x="26" y="691">or a fresh thread</text>
+<text x="442" y="714" font-size="31" font-weight="700" fill="#f5f3ee">6  Merge program</text>
+<text x="442" y="748">once you allow it:</text><text x="442" y="781">tests the join,</text><text x="442" y="814">merges, compares</text>
+</g>
+<defs><path id="lace" d="M360 124C360 176 295 196 303 274L417 364L303 454L417 544L303 634L417 724C425 790 380 820 360 896M360 896C326 834 248 830 252 874C256 912 320 906 360 896C394 834 472 830 468 874C464 912 400 906 360 896M360 896C344 926 320 932 298 950M360 896C376 926 400 932 422 950"/></defs>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+<g stroke="#dfe4ee" stroke-width="6"><circle cx="303" cy="274" r="13"/><circle cx="417" cy="364" r="13"/><circle cx="303" cy="454" r="13"/><circle cx="417" cy="544" r="13"/><circle cx="303" cy="634" r="13"/><circle cx="417" cy="724" r="13"/></g>
+<use href="#lace" stroke="#ff7a45" stroke-width="12"/>
+<use href="#lace" stroke="#ffc2a3" stroke-width="2.4" stroke-dasharray="4 9" opacity=".75"/>
+<path d="M352 896L368 896" stroke="#e5602c" stroke-width="22"/>
+<path d="M360 110V126M298 950l-16 11M422 950l16 11" stroke="#f5f3ee" stroke-width="11" stroke-linecap="butt"/>
+</g>
+</svg>
