@@ -11,10 +11,7 @@ import policy
 
 from stand_in import ASTRA, CLAUDE, CLAUDE_2, CODEX, OPUS, SONNET, World, policy_text
 
-CODE = (
-    *("fuel.py", "fuel_guard.py", "delegation.py", "offers.py", "policy.py", "priority.py"),
-    "shell_words.py",
-)
+CODE = (*("fuel.py", "thread.py", "delegation.py", "offers.py", "policy.py", "priority.py"),)
 
 
 class Shipped(unittest.TestCase):

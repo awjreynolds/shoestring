@@ -1,6 +1,7 @@
 """apply writes only its own part, a second run changes nothing, and undo takes back that part."""
 
 import fcntl
+import hashlib
 import json
 import plistlib
 import shlex
@@ -10,6 +11,7 @@ import sys
 import tomllib
 import unittest
 
+from setup_kit import edits
 from setup_kit.stand_in import (
     BOTH,
     CLAUDE,
@@ -95,8 +97,7 @@ class Written(OnAMac):
         done = self.mac.show()
         self.assertEqual((done.returncode, done.stderr), (0, ""))
         self.assertEqual(self.mac.picture(), before)
-        for name in (CLAUDE, T3, CODEX):
-            self.assertIn(f"{self.mac.path(name)} (yours, a copy is kept)", done.stdout)
+        self.assertIn(f"{self.mac.path(T3)} (yours, a copy is kept)", done.stdout)
         self.assertIn('+   "driver": "claudeAgent"', done.stdout)
         self.assertIn("--yes", done.stdout)
         self.assertNotIn("secret", done.stdout)
@@ -132,25 +133,22 @@ class Written(OnAMac):
     def test_only_its_own_part_of_a_file_of_the_user_changes(self):
         self.own_files()
         self.apply()
-        for name, own in ((CLAUDE, OWN_CLAUDE), (T3, OWN_T3)):
-            new = self.mac.read(name)
-            place = next(at for at, (a, b) in enumerate(zip(own, new, strict=False)) if a != b)
-            rest = own[place:]
-            self.assertTrue(new.endswith(rest), name)
-            json.loads(new)
-        self.assertEqual(self.table(CLAUDE)["hooks"]["PreToolUse"][0]["matcher"], "Read")
+        new = self.mac.read(T3)
+        pairs = enumerate(zip(OWN_T3, new, strict=False))
+        place = next(at for at, (a, b) in pairs if a != b)
+        self.assertTrue(new.endswith(OWN_T3[place:]))
         worker = self.table(T3)["providerInstances"]["claudeWorker"]
         self.assertEqual(worker["config"]["binaryPath"], "claude2")
         self.assertNotIn("other", worker["config"])
         self.assertEqual(self.table(WORKER)["enabledPlugins"], {"docs@shop": False})
         copies = {path.read_text() for path in self.mac.path(f"{CONFIG}/copies").iterdir()}
-        self.assertEqual(copies, {OWN_CLAUDE, OWN_T3, OWN_CODEX})
+        self.assertEqual(copies, {OWN_T3})
 
     def test_the_rights_of_files(self):
         self.own_files()
-        self.mac.path(CLAUDE).chmod(0o640)
+        self.mac.path(T3).chmod(0o640)
         self.apply()
-        self.assertEqual(self.mac.path(CLAUDE).stat().st_mode & 0o777, 0o640)
+        self.assertEqual(self.mac.path(T3).stat().st_mode & 0o777, 0o640)
         for path in self.mac.path(CONFIG).rglob("*"):
             self.assertEqual(path.stat().st_mode & 0o077, 0, path)
 
@@ -167,15 +165,15 @@ class Written(OnAMac):
         self.assertTrue(self.mac.path(MACHINE).exists())
 
     def test_a_settings_file_that_is_a_link_stays_a_link(self):
-        real = self.mac.write("dotfiles/claude.json", OWN_CLAUDE)
-        self.mac.path(CLAUDE).parent.mkdir()
-        self.mac.path(CLAUDE).symlink_to(real)
+        real = self.mac.write("dotfiles/t3.json", OWN_T3)
+        self.mac.tool("claude2", {})
+        self.mac.path(T3).symlink_to(real)
         self.apply()
-        self.assertTrue(self.mac.path(CLAUDE).is_symlink())
-        self.assertIn("fuel_guard.py", real.read_text())
+        self.assertTrue(self.mac.path(T3).is_symlink())
+        self.assertIn("codexWorker", real.read_text())
         self.undo()
-        self.assertEqual(real.read_text(), OWN_CLAUDE)
-        self.assertTrue(self.mac.path(CLAUDE).is_symlink())
+        self.assertEqual(real.read_text(), OWN_T3)
+        self.assertTrue(self.mac.path(T3).is_symlink())
 
     def test_a_second_run_changes_nothing(self):
         self.own_files()
@@ -207,8 +205,8 @@ class Written(OnAMac):
 
     def test_the_hook_blocks_nothing_when_the_guard_cannot_run(self):
         self.apply()
-        command = self.table(CLAUDE)["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
-        guard = self.mac.root / "delegation/fuel_guard.py"
+        command = self.table(WORKER)["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        guard = self.mac.root / "guard/worker_guard.py"
         begin = f'[ ! -f "{guard}" ] || [ ! -r "{guard}" ] || python3 -B "{guard}"'
         self.assertEqual(command, begin)
         guard.write_text("raise SystemExit(2)\n")
@@ -224,7 +222,6 @@ class Written(OnAMac):
         said = self.apply(ONE)
         self.assertIn("no second company reviews", said)
         self.assertIn("nothing takes over when the week is used up", said)
-        self.assertFalse(self.mac.path(CODEX).exists())
         self.assertEqual(set(self.table(T3)["providerInstances"]), {"claudeWorker"})
         self.assertNotIn("no second company", self.mac.show(BOTH).stdout)
 
@@ -235,23 +232,18 @@ class Written(OnAMac):
             '\n[[subscriptions]]\nvendor = "anthropic"\nlead = "claudeTwo"\nworker = "workerTwo"\n'
         )
         self.assertIn("One vendor only", self.apply(ONE + row))
-        self.assertIn("fuel_guard.py", self.mac.read("second/settings.json"))
+        self.assertFalse(self.mac.path("second").exists())
         worker = self.table(T3)["providerInstances"]["workerTwo"]
         self.assertEqual(worker["config"]["homePath"], str(self.mac.path("second")))
 
     def test_what_the_user_has_already_stays_and_is_named(self):
         self.mac.write(MACHINE, '[queue]\nfolder = "/x"\nslots = 2\n')
-        own = {"hooks": {"PreToolUse": [{"hooks": [{"command": "python3 ~/fuel_guard.py"}]}]}}
-        self.mac.write(CLAUDE, json.dumps(own))
         found = {"providerInstances": {"claudeWorker": {"driver": "claudeAgent"}}}
         self.mac.write(T3, json.dumps(found))
         said = self.apply(ONE)
-        for text in ("[queue] already", "calls a fuel_guard.py already", "claudeWorker already"):
+        for text in ("[queue] already", "claudeWorker already"):
             self.assertIn(text, said)
         self.assertEqual(self.table(MACHINE)["queue"]["slots"], 2)
-        self.assertEqual(
-            self.table(CLAUDE)["hooks"]["PreToolUse"][0], own["hooks"]["PreToolUse"][0]
-        )
         self.assertEqual(self.table(T3), found)
 
     def test_changes_of_the_user_in_the_delegation_stay(self):
@@ -272,16 +264,7 @@ class Written(OnAMac):
         self.apply(ONE)
         self.assertEqual(self.table("other/machine.toml")["queue"]["slots"], 6)
         self.assertIn("claudeWorker", self.mac.read("other/userdata/settings.json"))
-        self.assertIn("fuel_guard.py", self.mac.read("other/claude/settings.json"))
-        self.assertFalse(self.mac.path(CLAUDE).exists() or self.mac.path(MACHINE).exists())
-
-    def test_without_a_guard_there_is_no_hook(self):
-        (self.mac.root / "delegation/fuel_guard.py").unlink()
-        (self.mac.root / "guard/never_guard.py").unlink()
-        said = self.apply()
-        for name in ("fuel_guard.py", "never_guard.py"):
-            self.assertIn(f"brings no {name}", said)
-        self.assertFalse(self.mac.path(CLAUDE).exists())
+        self.assertFalse(self.mac.path(MACHINE).exists())
 
 
 class RefusedBeforeAnyWrite(OnAMac):
@@ -313,7 +296,7 @@ class RefusedBeforeAnyWrite(OnAMac):
         self.refused("is a worktree")
 
     def test_a_broken_settings_file_stops_everything(self):
-        for name in (CLAUDE, T3, CODEX, MACHINE, DELEGATION):
+        for name in (CLAUDE, T3, MACHINE, DELEGATION):
             for text in ('{"key": "secret" // a remark\n}', "[1", ""):
                 if name.endswith(".toml") and not text:
                     continue
@@ -327,7 +310,6 @@ class RefusedBeforeAnyWrite(OnAMac):
     def test_settings_of_another_form(self):
         for name, text in (
             (CLAUDE, "[]"),
-            (CLAUDE, '{"hooks": 1}'),
             (T3, '{"providerInstances": 1}'),
         ):
             with self.subTest(text=text):
@@ -404,11 +386,11 @@ class Undo(OnAMac):
     def test_what_the_user_added_later_stays(self):
         self.own_files()
         self.apply()
-        text = self.mac.read(CLAUDE).replace('"model":"x"', '"model":"y"')
-        self.mac.write(CLAUDE, text)
+        text = self.mac.read(T3).replace('"theme": "é"', '"theme": "y"')
+        self.mac.write(T3, text)
         self.mac.write(MACHINE, self.mac.read(MACHINE) + '\n[[projects]]\nname = "a"\n')
         self.undo()
-        self.assertEqual(self.mac.read(CLAUDE), OWN_CLAUDE.replace('"model":"x"', '"model":"y"'))
+        self.assertEqual(self.mac.read(T3), OWN_T3.replace('"theme": "é"', '"theme": "y"'))
         self.assertEqual(self.table(MACHINE), {"projects": [{"name": "a"}]})
         self.assertFalse(self.mac.path(f"{CONFIG}/copies").exists())
 
@@ -442,25 +424,25 @@ class Undo(OnAMac):
     def test_a_file_that_is_broken_now_waits_and_the_others_go(self):
         self.own_files()
         self.apply()
-        good = self.mac.read(CLAUDE)
-        self.mac.write(CLAUDE, good + "oops")
+        good = self.mac.read(T3)
+        self.mac.write(T3, good + "oops")
         self.assertIn("settings.json is broken", self.undo(code=1))
-        self.assertEqual(self.mac.read(CLAUDE), good + "oops")
-        self.assertEqual(self.mac.read(T3), OWN_T3)
-        self.mac.write(CLAUDE, good)
+        self.assertEqual(self.mac.read(T3), good + "oops")
+        self.assertFalse(self.mac.path(DELEGATION).exists())
+        self.mac.write(T3, good)
         self.undo()
-        self.assertEqual(self.mac.read(CLAUDE), OWN_CLAUDE)
+        self.assertEqual(self.mac.read(T3), OWN_T3)
         self.assertFalse(self.mac.path(CONFIG).exists())
 
     def test_a_file_that_is_gone(self):
         self.apply()
-        self.mac.path(CODEX).unlink()
-        self.assertIn("hooks.json is gone already", self.undo())
+        self.mac.path(WORKER).unlink()
+        self.assertIn("claude-worker.json is gone already", self.undo())
         self.assertEqual(self.mac.picture(), {})
 
 
 SLOTS = "slots = 2\n"
-# A writer that changes the settings of Claude as soon as this step for them is done.
+# A writer that changes the settings of T3 Code as soon as this step for them is done.
 LATE = """
 from pathlib import Path
 from setup_kit import apply as work
@@ -468,7 +450,7 @@ real, file = work.{step}, Path({file!r})
 def late(*words):
     real(*words)
     if str(file) in str(getattr(words[0], "path", words[0])) and "late" not in file.read_text():
-        file.write_text(file.read_text().replace('"model":"x"', '"model":"late"'))
+        file.write_text(file.read_text().replace('"theme": "é"', '"theme": "late"'))
 work.{step} = late
 """
 # The program ends at once, as after kill -9, when so many files are in their place.
@@ -580,20 +562,20 @@ class Consent(OnAMac):
             with self.subTest(step=step):
                 self.own_files()
                 before = self.mac.picture()
-                plant = LATE.format(step=step, file=str(self.mac.path(CLAUDE)))
+                plant = LATE.format(step=step, file=str(self.mac.path(T3)))
                 done = self.mac.apply(BOTH, plant=plant)
                 self.assertEqual(done.returncode, 1, done.stdout)
-                self.assertIn(f"{self.mac.path(CLAUDE)} was changed just now", done.stderr)
+                self.assertIn(f"{self.mac.path(T3)} was changed just now", done.stderr)
                 self.assertNotIn("Traceback", done.stderr)
-                late = self.mac.read(CLAUDE)
-                self.assertIn('"model":"late"', late)
-                self.assertNotIn("fuel_guard", late)
+                late = self.mac.read(T3)
+                self.assertIn('"theme": "late"', late)
+                self.assertNotIn("claudeWorker", late)
                 self.assertFalse(list(self.mac.home.rglob(".setup-*")))
                 files = self.table(f"{CONFIG}/setup-receipt.json")["files"]
-                self.assertNotIn(str(self.mac.path(CLAUDE)), files)
+                self.assertNotIn(str(self.mac.path(T3)), files)
                 self.undo()
-                self.assertEqual(self.mac.read(CLAUDE), late)
-                self.mac.write(CLAUDE, OWN_CLAUDE)
+                self.assertEqual(self.mac.read(T3), late)
+                self.mac.write(T3, OWN_T3)
                 self.assertEqual(self.mac.picture(), before)
 
 
@@ -683,28 +665,28 @@ class MovedFiles(OnAMac):
     def test_a_file_that_became_a_link(self):
         self.own_files()
         self.apply()
-        path, real = self.mac.path(CLAUDE), self.mac.path("dotfiles.json")
+        path, real = self.mac.path(T3), self.mac.path("dotfiles.json")
         path.rename(real)
         path.symlink_to(real)
         text = real.read_text()
         said = self.undo(code=1)
         self.assertIn(f"{path} led to {path} when the setup wrote it, and leads to {real}", said)
-        self.assertIn("hooks.PreToolUse", said)
+        self.assertIn("providerInstances.claudeWorker", said)
         self.assertTrue(path.is_symlink())
         self.assertEqual(real.read_text(), text)
-        self.assertEqual(self.mac.read(T3), OWN_T3)
+        self.assertFalse(self.mac.path(DELEGATION).exists())
         done = self.mac.show()
         self.assertEqual(done.returncode, 1)
         self.assertIn("leads to", done.stderr)
         path.unlink()
         real.rename(path)
         self.undo()
-        self.assertEqual(self.mac.read(CLAUDE), OWN_CLAUDE)
+        self.assertEqual(self.mac.read(T3), OWN_T3)
         self.assertFalse(self.mac.path(CONFIG).exists())
 
     def test_a_link_that_became_a_file(self):
-        real, path = self.mac.write("dotfiles.json", OWN_CLAUDE), self.mac.path(CLAUDE)
-        path.parent.mkdir()
+        real, path = self.mac.write("dotfiles.json", OWN_T3), self.mac.path(T3)
+        self.mac.tool("claude2", {})
         path.symlink_to(real)
         self.apply()
         text = real.read_text()
@@ -712,18 +694,18 @@ class MovedFiles(OnAMac):
         path.write_text("{}")
         self.assertIn("leads to", self.undo(code=1))
         self.assertEqual((path.read_text(), real.read_text()), ("{}", text))
-        real.write_text(OWN_CLAUDE)
+        real.write_text(OWN_T3)
         self.assertIn("nothing of the setup is left", self.undo())
-        self.assertEqual((path.read_text(), real.read_text()), ("{}", OWN_CLAUDE))
+        self.assertEqual((path.read_text(), real.read_text()), ("{}", OWN_T3))
         self.assertFalse(self.mac.path(CONFIG).exists())
 
     def test_a_link_at_the_last_moment(self):
         self.own_files()
-        path, real = self.mac.path(CLAUDE), self.mac.path("dotfiles.json")
+        path, real = self.mac.path(T3), self.mac.path("dotfiles.json")
         plant = LINKED.format(path=str(path), real=str(real))
         self.assertEqual(self.mac.apply(BOTH, plant=plant).returncode, 1)
         self.assertTrue(path.is_symlink())
-        self.assertEqual(real.read_text(), OWN_CLAUDE)
+        self.assertEqual(real.read_text(), OWN_T3)
 
 
 class Copies(OnAMac):
@@ -735,73 +717,150 @@ class Copies(OnAMac):
         folder.mkdir(parents=True)
         folder.parent.chmod(0o755)
         folder.chmod(0o755)
-        self.mac.path(CLAUDE).chmod(0o644)
+        self.mac.path(T3).chmod(0o644)
         self.apply()
         self.assertEqual(folder.stat().st_mode & 0o777, 0o700)
-        self.assertEqual(len(list(folder.iterdir())), 3)
+        self.assertEqual(len(list(folder.iterdir())), 1)
         self.assertEqual({one.stat().st_mode & 0o777 for one in folder.iterdir()}, {0o600})
 
     def test_undo_deletes_them_also_when_a_part_stays(self):
         self.own_files()
         self.apply()
-        text = self.mac.read(CLAUDE).replace("Checking the fuel gauge", "mine")
-        self.mac.write(CLAUDE, text)
-        self.assertIn("so it stays: hooks.PreToolUse", self.undo())
-        left = self.table(CLAUDE)["hooks"]["PreToolUse"]
-        self.assertEqual([one["matcher"] for one in left], ["Read", "Bash"])
-        self.assertEqual(left[1]["hooks"][0]["statusMessage"], "mine")
-        self.assertNotIn("never_guard", self.mac.read(CLAUDE))
+        self.mac.write(T3, self.mac.read(T3).replace("Codex worker (slim)", "mine"))
+        self.assertIn("so it stays: providerInstances.codexWorker", self.undo())
+        left = self.table(T3)["providerInstances"]
+        self.assertEqual(list(left), ["claudeAgent", "extra", "codexWorker"])
+        self.assertEqual(left["codexWorker"]["displayName"], "mine")
         self.assertFalse(self.mac.path(CONFIG).exists())
 
 
-class BothGuards(OnAMac):
-    """Each guard has a group of its own, so each comes and goes without the other."""
+class WorkerHook(OnAMac):
+    """Each worker gets the hook in what only the worker reads. Nothing global gets one."""
 
-    def groups(self, name):
-        return self.table(name)["hooks"]["PreToolUse"]
+    def line(self):
+        guard = self.mac.root / "guard/worker_guard.py"
+        return f'[ ! -f "{guard}" ] || [ ! -r "{guard}" ] || python3 -B "{guard}"'
 
-    def test_two_groups_for_each_vendor(self):
+    def arguments(self, name="codexWorker"):
+        return shlex.split(self.table(T3)["providerInstances"][name]["config"]["launchArgs"])
+
+    def test_both_workers_get_it_and_no_global_file_does(self):
+        self.own_files()
         said = self.apply()
+        call = {"type": "command", "command": self.line(), "timeout": 10}
+        wanted = {"PreToolUse": [{"matcher": "Bash", "hooks": [call]}]}
+        self.assertEqual(self.table(WORKER)["hooks"], wanted)
+        *_, option, value = self.arguments()
+        self.assertEqual((option, tomllib.loads(value)), ("-c", {"hooks": wanted}))
+        self.assertEqual(self.mac.read(CLAUDE), OWN_CLAUDE)
+        self.assertEqual(self.mac.read(CODEX), OWN_CODEX)
+        self.assertNotIn("bypass", said)
+
+    def test_on_a_new_mac_no_global_file_comes(self):
+        self.apply()
         for name in (CLAUDE, CODEX):
-            fuel, never = self.groups(name)
-            self.assertIn("delegation/fuel_guard.py", fuel["hooks"][0]["command"])
-            guard = self.mac.root / "guard/never_guard.py"
-            call = {
-                "type": "command",
-                "command": f'[ ! -f "{guard}" ] || [ ! -r "{guard}" ] || python3 -B "{guard}"',
-                "timeout": 10,
-                "statusMessage": "Checking the never rules",
-            }
-            self.assertEqual(never, {"matcher": "Bash", "hooks": [call]})
-        self.assertEqual(said.count("trust each new one"), 1)
+            self.assertFalse(self.mac.path(name).exists(), name)
+
+    def test_it_names_the_command_that_opens_codex_with_the_hook(self):
+        home = str(self.mac.path("own codex"))
+        lead = {"driver": "codex", "config": {"homePath": home, "shadowHomePath": "/other"}}
+        self.mac.write(T3, json.dumps({"providerInstances": {"codex": lead}}))
+        said = self.apply()
+        row = next(line for line in said.splitlines() if line.startswith("Codex runs the hook"))
+        words = shlex.split(row.partition("trust it: ")[2])
+        self.assertEqual(words, [f"CODEX_HOME={home}", "codex", *self.arguments()[-2:]])
+        self.mac.tool("codex", {SERVERS: ("[]", 0)})
+        again = self.apply()
+        self.assertIn("mcp_servers.docs", again)
+        self.assertNotIn("Codex runs the hook", again)
 
     def test_the_line_is_the_one_in_the_text_about_the_guard(self):
-        self.apply()
-        line = self.groups(CLAUDE)[1]["hooks"][0]["command"]
         text = (ROOT / "guard/README.md").read_text(encoding="utf-8")
-        self.assertIn(line.replace(str(self.mac.root), "CHECKOUT"), text)
+        self.assertIn(self.line().replace(str(self.mac.root), "CHECKOUT"), text)
 
-    def test_the_second_comes_to_a_mac_that_has_the_first(self):
+
+class OldGlobalHooks(OnAMac):
+    """An earlier version wrote two hooks into the settings that every session reads."""
+
+    PATH = ("hooks", "PreToolUse", edits.ITEM)
+
+    def group(self, file):
+        path = self.mac.root / file
+        command = f'[ ! -f "{path}" ] || [ ! -r "{path}" ] || python3 -B "{path}"'
+        call = {"type": "command", "command": command, "timeout": 10, "statusMessage": "Checking"}
+        return {"matcher": "Bash", "hooks": [call]}
+
+    def old(self, name, own):
+        """Write the two hooks and the receipt of them as the earlier version did."""
+        text, parts = own or "{}\n", []
+        for file in ("delegation/fuel_guard.py", "guard/never_guard.py"):
+            text, before = edits.put(text, self.PATH, self.group(file))
+            part = {"kind": "json", "path": self.PATH, "value": self.group(file)}
+            parts.append(part | {"before": min(before, *(one["before"] for one in parts), 9)})
+        path = self.mac.write(name, text)
+        file = f"{CONFIG}/setup-receipt.json"
+        receipt = self.table(file) if self.mac.path(file).exists() else {"files": {}}
+        total = hashlib.sha256(text.encode()).hexdigest()
+        done = {"made": own is None, "parts": parts, "sum": total}
+        entry = {"real": str(path), "done": done, "open": None, "copies": []}
+        receipt["files"][str(path)] = entry
+        self.mac.write(file, json.dumps(receipt))
+
+    def test_they_go_byte_for_byte_after_a_yes_and_undo_does_not_bring_them_back(self):
         self.own_files()
         before = self.mac.picture()
-        guard = self.mac.root / "guard/never_guard.py"
-        guard.unlink()
+        self.old(CLAUDE, OWN_CLAUDE)
+        self.old(CODEX, OWN_CODEX)
+        shown = self.mac.show().stdout
+        for name in (CLAUDE, CODEX):
+            self.assertIn(f"{self.mac.path(name)} (yours, a copy is kept)", shown)
+            self.assertIn("never_guard", self.mac.read(name))
+        self.assertRegex(shown, r'  -  .*"command": .*fuel_guard.py')
+        self.assertNotIn("secret", shown)
         self.apply()
-        fuel = self.groups(CLAUDE)[-1]
-        guard.write_text("print('never')\n")
-        self.apply()
-        self.assertEqual(self.groups(CLAUDE)[-2], fuel)
-        self.assertIn("never_guard.py", self.groups(CLAUDE)[-1]["hooks"][0]["command"])
+        self.assertEqual(self.mac.read(CLAUDE), OWN_CLAUDE)
+        self.assertEqual(self.mac.read(CODEX), OWN_CODEX)
         self.assertIn("Nothing to change", self.apply())
         self.undo()
         self.assertEqual(self.mac.picture(), before)
 
-    def test_a_guard_of_the_user_keeps_only_that_one_away(self):
-        own = {"hooks": {"PreToolUse": [{"hooks": [{"command": "python3 ~/never_guard.py"}]}]}}
+    def test_a_hook_that_the_user_added_around_them_stays(self):
+        self.old(CLAUDE, OWN_CLAUDE)
+        found = self.table(CLAUDE)
+        own = {"matcher": "Bash", "hooks": [{"type": "command", "command": "mine"}]}
+        found["hooks"]["PreToolUse"].insert(2, own)
+        self.mac.write(CLAUDE, json.dumps(found))
+        self.apply()
+        left = self.table(CLAUDE)["hooks"]
+        self.assertEqual(left, {"PreToolUse": [{"matcher": "Read", "hooks": []}, own], "Stop": []})
+
+    def test_a_file_that_only_the_setup_made_goes(self):
+        self.old(CODEX, None)
+        self.assertIn("(made by the setup)", self.mac.show().stdout)
+        self.apply()
+        self.assertFalse(self.mac.path(CODEX).exists())
+        self.assertIn("Nothing to change", self.apply())
+        self.undo()
+        self.assertEqual(self.mac.picture(), {})
+
+    def test_one_that_the_user_changed_stays_and_is_named(self):
+        self.old(CLAUDE, OWN_CLAUDE)
+        self.mac.write(CLAUDE, self.mac.read(CLAUDE).replace("Checking", "mine", 1))
+        self.assertIn(f"You changed a hook of the setup in {self.mac.path(CLAUDE)}", self.apply())
+        groups = self.table(CLAUDE)["hooks"]["PreToolUse"]
+        self.assertEqual([one["matcher"] for one in groups], ["Read", "Bash"])
+        self.assertIn("fuel_guard.py", groups[1]["hooks"][0]["command"])
+
+    def test_one_of_another_hand_stays(self):
+        own = {"hooks": {"PreToolUse": [self.group("guard/never_guard.py")]}}
         self.mac.write(CLAUDE, json.dumps(own))
-        self.assertIn("calls a never_guard.py already", self.apply(ONE))
-        self.assertEqual(len(self.groups(CLAUDE)), 2)
-        self.assertIn("fuel_guard.py", self.groups(CLAUDE)[1]["hooks"][0]["command"])
+        self.apply()
+        self.assertEqual(self.mac.read(CLAUDE), json.dumps(own))
+
+    def test_a_folder_that_no_subscription_uses_now_is_cleaned_too(self):
+        self.old("second/settings.json", "{}")
+        self.apply(ONE)
+        self.assertEqual(self.mac.read("second/settings.json"), "{}")
 
 
 class ServersOfCodex(OnAMac):

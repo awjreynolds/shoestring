@@ -9,7 +9,7 @@
 - [Programs of the loop](loop/README.md): watcher, dispatcher, hand-over, merge, long checks, stop, outside patches
 - [Build queue and memory alarm](machine/README.md): a command starts at 30% or more on the memory gauge, and the memory gate opens by itself
 - [Cost of a merged pull request, one report each morning](machine/README.md#what-a-merged-pull-request-costs)
-- [Model policy, fuel gauge and guard](delegation/README.md), and a [guard for shell commands](guard/README.md)
+- [Model policy, fuel gauge and a start command that checks both](delegation/README.md), and a [guard for the shell commands of workers](guard/README.md)
 - [Check for lanes that stand still](pulse/README.md)
 - A public repository, with [what agents may do on the Mac](SECURITY.md), [private words and the joined check](door/README.md)
 - [Setup of a Mac](setup.md), [settings and an orchestrator for each project, and a start that lists them](orchestrator/README.md)
@@ -74,9 +74,9 @@ Output is only about 9% of all use. Long contexts and many steps cost more than 
    - **A map in place of reading.** The scripts, tests and workflows of the checks were 46% of the text of all opened files. 25 of 33 workers opened the same check program. One short page says which check to run and how. A full map of the repository waits for a number that asks for it.
 
      *In part: a standard brief tells the worker to run the hand-over, which runs the check from the project settings. There is no such page.*
-   - **No cold restart of a large thread.** The cache holds for one hour. After that, one message writes the full context again, at about 20 times the price of a normal step. This happened 20 times in the 24 hours, 8.5 million tokens. So a worker never waits. It writes a handover and ends. A later merge goes to a program first, then to the author within 50 minutes, then to a fresh worker with the handover. The guard refuses a message to a thread that ended more than 50 minutes ago.
+   - **No cold restart of a large thread.** The cache holds for one hour. After that, one message writes the full context again, at about 20 times the price of a normal step. This happened 20 times in the 24 hours, 8.5 million tokens. So a worker never waits. It writes a handover and ends. A later merge goes to a program first, then to the author within 50 minutes, then to a fresh worker with the handover. The start command refuses a message to a thread that ended more than 50 minutes ago.
 
-     *Built: the [rules](orchestrator/rules.md), the [merge program](loop/merge-when-green.py) and the [guard](delegation/fuel_guard.py), a hook of Claude Code.*
+     *Built: the [rules](orchestrator/rules.md), the [merge program](loop/merge-when-green.py) and the [start command](delegation/thread.py).*
 
    | Pause before the next message | Claude: cache gone | Codex: cache gone |
    | --- | --- | --- |

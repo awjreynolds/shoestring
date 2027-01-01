@@ -50,6 +50,7 @@ The same way in for a new project, after `/clear` and after a finish.
 - The brief of a review says: for each line that names a test, break the thing and see the test go red, and name the version that you read.
 - The author repairs its own work within 50 minutes after its last answer, while its cache is warm. After that a fresh thread does it, from the report and the branch. This holds also for a thread that stopped on a usage limit or an error. A new subject always gets a new thread.
 - The gauge says who builds and how hard, also when that is not the first in the table: the lines of `show` decide. Run it again before a thread that you start yourself.
+- Start a thread with `python3 -B FACTORY/delegation/thread.py start`, and write to one with `... thread.py send`. They take the words of `t3 thread start` and `t3 thread send`, check the gauge and the policy, and run `t3`. Use `--order 'WORDS'` only for an order of the user, in the user's words.
 - Effort is chosen at the start. A change of model or effort in a running session can break its cache.
 - No task is reworded to pass a filter. It goes to the other vendor unchanged.
 - At the reserve no new thread starts. A running worker commits its part and hands over, with what is still to do. It keeps its model and effort until then.

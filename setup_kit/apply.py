@@ -39,7 +39,12 @@ ONE_VENDOR = (
     "of the same vendor does and each report says so; and nothing takes over when the week is "
     "used up. The setup goes on."
 )
-TRUST = "Codex runs a new hook only after you trust it: run codex, type /hooks, trust each new one."
+TRUST = (
+    "Codex runs the hook of its worker only after you trust it once. Run this, type /hooks and "
+    "trust it: {}"
+)
+# Here an earlier version wrote its hooks, for every session of the user.
+GLOBAL_HOOK = ["hooks", "PreToolUse", edits.ITEM]
 
 
 def answers(path):
@@ -125,6 +130,11 @@ class File:
     @property
     def changed(self):
         return self.after != (self.before or b"")
+
+    @property
+    def empty(self):
+        """Say whether the setup made the file and nothing is left in it."""
+        return self.made and not self.parts and self.text.strip() in ("", "{}")
 
     def holding(self):
         """Return the state that the file on the disk is in: the finished one or the open one."""
@@ -344,6 +354,7 @@ def plan_worker_file(plan, folders):
     }
     if names:
         slim["enabledPlugins"] = dict.fromkeys(sorted(names), False)
+    slim["hooks"] = mac.claude_hooks()
     file, text = plan.file(mac.config() / "claude-worker.json"), json.dumps(slim, indent=2) + "\n"
     old = file.mine("whole")
     if file.text == text:
@@ -366,7 +377,7 @@ def codex_arguments(instances, lead):
         )
     on = [name for name, live in known.items() if live and re.fullmatch(r"[\w-]+", name)]
     words = [f"mcp_servers.{name}.enabled=false" for name in sorted(on)] + CODEX_OFF.split()
-    return " ".join(f"-c {word}" for word in words)
+    return " ".join([*(f"-c {word}" for word in words), mac.codex_hook()])
 
 
 def plan_instance(plan, row, arguments):
@@ -402,27 +413,24 @@ def plan_instance(plan, row, arguments):
         plan.notes.append(f"T3 Code has a {row['worker']} already. It stays as it is.")
         return
     file.put(path, wanted, old)
+    before = str(mac.table(now, "config").get("launchArgs"))
+    if row["vendor"] == "openai" and mac.codex_hook() not in before:
+        plan.notes.append(TRUST.format(mac.trust_command(held, row["lead"])))
 
 
-def plan_hook(plan, vendor, folder, guard):
-    """Write the hook of one guard into the settings of one vendor."""
-    file, known, group = plan.file(folder / VENDORS[vendor].hooks), VENDORS[vendor], mac.hook(guard)
-    calls, path = mac.guards(file.json(), guard), ["hooks", "PreToolUse", edits.ITEM]
-    old = file.mine("json", path, guard.file.name)
-    if group["hooks"][0]["command"] in calls:
-        return
-    if not guard.file.exists():
-        plan.notes.append(
-            f"No hook for {known.title}: this version of the factory brings no {guard.file.name}. "
-            "Update the factory, then apply again."
-        )
-        return
-    if calls and not (old and file.removable(old) is not None):
-        plan.notes.append(f"{file.path} calls a {guard.file.name} already. It stays as it is.")
-        return
-    file.put(path, group, old)
-    if vendor == "openai" and TRUST not in plan.notes:
-        plan.notes.append(TRUST)
+def plan_no_global_hooks(plan):
+    """Take out the hooks that an earlier version wrote for every session of the user."""
+    for name, entry in plan.receipt["files"].items():
+        file = File(Path(name), entry)
+        parts = [part for part in file.parts if part.get("path") == GLOBAL_HOOK]
+        if not parts or file.before is None:
+            continue
+        file = plan.file(Path(name))
+        for part in reversed(parts):
+            if file.removable(part) is not None:
+                file.show("hooks.PreToolUse", file.replaced(part), "")
+            elif part["value"]["hooks"][0]["command"] in mac.hook_commands(file.json()):
+                plan.notes.append(f"You changed a hook of the setup in {name}, so it stays there.")
 
 
 def plan_week(plan, rows, held, folder):
@@ -488,9 +496,7 @@ def make_plan(asked):
         else:
             arguments = codex_arguments(held, row["lead"])
         plan_instance(plan, row, arguments)
-    for vendor, folder in homes:
-        for guard in mac.GUARDS:
-            plan_hook(plan, vendor, folder, guard)
+    plan_no_global_hooks(plan)
     if claude:
         plan_week(plan, [row for row in rows if row["vendor"] == "anthropic"], held, claude[0])
     plan_clone(plan)
@@ -619,6 +625,8 @@ def carry_out(plan):
         if file.before is not None and not file.made:
             copy = f"{time.strftime('%Y%m%dT%H%M%S')}-{digest(file.before)[:8]}-{file.path.name}"
         state = {"made": file.made, "parts": file.parts, "sum": digest(file.after)}
+        if file.empty:
+            state = dict(NOTHING)
         try:
             change(file, plan.receipt, state, copy)
         except Refused as error:
@@ -657,12 +665,13 @@ def named(part):
 def take_back(file):
     """Take every part of the setup out of a file. Return the places that the user changed."""
     left = []
-    for part in reversed(file.parts):
+    for part in reversed(list(file.parts)):
         text = file.removable(part)
         if text is None:
             left.append(named(part))
         else:
             file.text = text
+            file.parts.remove(part)
     return left
 
 
@@ -741,13 +750,12 @@ def undo_file(file, receipt):
 def take_file_back(file, receipt):
     """Write one file without the parts of the setup, and say what happened."""
     left = take_back(file)
-    empty = file.made and not left and file.text.strip() in ("", "{}")
     said = "stays as it is"
-    if empty or file.changed:
-        total = None if empty else digest(file.after)
+    if file.empty or file.changed:
+        total = None if file.empty else digest(file.after)
         change(file, receipt, {"made": False, "parts": [], "sum": total})
         said = "is without the parts of the setup"
-    if empty:
+    if file.empty:
         said = "is deleted, because the setup made it and nothing else is in it"
     if left:
         said += f". You changed this part, so it stays: {'; '.join(left)}"

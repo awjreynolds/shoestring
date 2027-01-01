@@ -24,21 +24,9 @@ NO_PLUGINS = "features.plugins=false"
 GIGABYTE = 2**30
 # The most that the queue takes, as in machine/shares.py.
 MOST_SLOTS = 10
-
-
-class Guard(NamedTuple):
-    """A program that looks at each shell command before it runs, and its hook."""
-
-    title: str
-    file: Path
-    timeout: int
-    status: str
-
-
-GUARDS = (
-    Guard("guard", ROOT / "delegation/fuel_guard.py", 20, "Checking the fuel gauge"),
-    Guard("never guard", ROOT / "guard/never_guard.py", 10, "Checking the never rules"),
-)
+# It looks at each shell command of a worker before it runs.
+GUARD = ROOT / "guard/worker_guard.py"
+GUARD_SECONDS = 10
 
 
 class Vendor(NamedTuple):
@@ -221,25 +209,38 @@ def folder(vendor, instances, lead):
     return Path(named).expanduser() if named else Path.home() / known.folder
 
 
-def hook(guard):
-    """Return the group of hooks that calls a guard, and nothing else.
+def guard_command():
+    """Return the command of the hook, which calls the guard of the workers.
 
     Python ends with 2 when it cannot open a file, and 2 refuses the command. So the shell looks
     first: without a guard that can be read the hook lets each command pass.
     """
-    path = str(guard.file)
+    path = str(GUARD)
     file = f'"{path}"' if not re.search(r'[\\"$`]', path) else shlex.quote(path)
-    call = {
-        "type": "command",
-        "command": f"[ ! -f {file} ] || [ ! -r {file} ] || python3 -B {file}",
-        "timeout": guard.timeout,
-        "statusMessage": guard.status,
-    }
-    return {"matcher": "Bash", "hooks": [call]}
+    return f"[ ! -f {file} ] || [ ! -r {file} ] || python3 -B {file}"
 
 
-def guards(found, guard):
-    """Return each command before a shell command that calls this guard, from any clone."""
+def claude_hooks():
+    """Return the hooks for the settings file of a worker of Claude."""
+    call = {"type": "command", "command": guard_command(), "timeout": GUARD_SECONDS}
+    return {"PreToolUse": [{"matcher": "Bash", "hooks": [call]}]}
+
+
+def codex_hook():
+    """Return the same hook as words for the command line of Codex."""
+    call = f'type="command",command={json.dumps(guard_command())},timeout={GUARD_SECONDS}'
+    return "-c " + shlex.quote(f'hooks.PreToolUse=[{{matcher="Bash",hooks=[{{{call}}}]}}]')
+
+
+def trust_command(instances, name):
+    """Return the command that opens Codex with the hook, in the home of this instance."""
+    home = table(instances.get(name), "config").get("homePath")
+    own = os.path.abspath(os.path.expanduser(home)) if home else ""
+    return seat("openai", instances, name)._replace(home=own).command(codex_hook())
+
+
+def hook_commands(found):
+    """Return each command that settings in JSON run before a shell command."""
     groups = table(found, "hooks").get("PreToolUse")
     calls = [
         call
@@ -248,17 +249,29 @@ def guards(found, guard):
         for call in group["hooks"]
     ]
     commands = [call.get("command") for call in calls if isinstance(call, dict)]
-    return [text for text in commands if isinstance(text, str) and guard.file.name in text]
+    return [text for text in commands if isinstance(text, str)]
 
 
-def guard_file(command, guard):
+def worker_hook(vendor, arguments):
+    """Return the command that calls the guard in a worker with these launch arguments, or "".
+
+    Raises:
+        ValueError: The arguments or the settings file that they name are broken.
+    """
+    words = shlex.split(arguments)
+    if vendor == "anthropic":
+        files = words[words.index("--settings") + 1 :] if "--settings" in words else []
+        commands = hook_commands(settings(Path(files[0]))) if files else []
+    else:
+        named = [word for word in words if word.startswith("hooks.PreToolUse=")]
+        found = re.findall(r'command=("(?:[^"\\]|\\.)*")', named[-1]) if named else []
+        commands = [json.loads(text) for text in found]
+    return next((text for text in commands if GUARD.name in text), "")
+
+
+def guard_file(command):
     """Return the file of the guard in such a command."""
-    try:
-        words = shlex.split(command)
-    except ValueError:
-        words = command.split()
-    named = [word for word in words if word.endswith(guard.file.name)]
-    return Path(named[-1]).expanduser() if named else guard.file
+    return Path(shlex.split(command)[-1])
 
 
 def codex_servers(instances, name):

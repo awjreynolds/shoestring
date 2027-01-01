@@ -4,6 +4,7 @@ import argparse
 import datetime
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -11,9 +12,9 @@ import unittest
 from unittest import mock
 
 import fuel
-import fuel_guard
 import policy
 import shares
+import thread
 from fuel import Reading, Tank
 from offers import Offer, Silent
 
@@ -72,12 +73,12 @@ class Checked(World):
         return fuel.plan(machine, read, NOW)
 
     def starts(self, model, effort):
-        """Return whether the guard lets a worker of Claude start with this model now."""
+        """Return whether the rules let a worker of Claude start with this model now."""
         command = (
-            f"t3 thread start . - --title 'Build: x' --provider claudeWorker --model {model} "
-            f"--option effort={effort} < a.md"
+            f". - --title 'Build: x' --provider claudeWorker --model {model} "
+            f"--option effort={effort}"
         )
-        return fuel_guard.check(command, lambda _: self.plan(), self.machine()) == ([], [])
+        return not thread.refusal(shlex.split(command), self.plan(), self.machine())
 
     def state(self):
         """Return who builds with what, and which of two models may start for coding."""

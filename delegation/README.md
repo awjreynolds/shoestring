@@ -83,26 +83,29 @@ An even pace is the share of the week that is still to come. With half of the we
 
 For an early reset, run `python3 -B delegation/delegation.py reset codex 2027-01-02T00:00:00Z`. This writes `announced = "2027-01-02T00:00:00Z"` under the subscription with lead `codex`. Until then, the gauge uses the earlier time for pacing and keeps a 1% reserve in every mode. Only the vendor refills the week. Remove the line with `python3 -B delegation/delegation.py reset codex --none`.
 
-[fuel.py](fuel.py) is the gauge. [fuel_guard.py](fuel_guard.py) is a hook before each shell command, of Claude Code and, once the user trusts it, of Codex. It refuses a `t3 thread start` against the gauge or the policy, a start or a `t3 thread configure` with a model that names no effort, also with `FUEL_REASON=`, and a message to a thread that ended more than 50 minutes ago. `FUEL_REASON='the order of the user' t3 thread ...` passes it and is logged. A thread started in the app of T3 Code must follow what `show` prints and [the rules](../orchestrator/rules.md#work) without the hook.
-
-The line of the hook in the settings of Claude Code, with `F` for the checkout of the factory:
+[fuel.py](fuel.py) is the gauge. [thread.py](thread.py) is the command that a lead uses to start a worker or to write to one. It takes the words of `t3 thread start` and `t3 thread send`, checks them, then runs `t3`:
 
 ```
-[ ! -f "F/delegation/fuel_guard.py" ] || [ ! -r "F/delegation/fuel_guard.py" ] || python3 -B "F/delegation/fuel_guard.py"
+python3 -B delegation/thread.py start FOLDER - --title 'Task 7: a title' --provider codexWorker --model MODEL --option reasoningEffort=low
+python3 -B delegation/thread.py send THREAD 'MESSAGE'
 ```
 
-The two tests in front matter: when the file is gone or cannot be read, `python3` ends with code 2, and Claude Code would refuse every shell command. With them nothing is refused, so then no start is judged either. A test runs this line as it stands here. `--logs FOLDER` names another folder for the two logs.
+- It refuses a start against the gauge or the policy, and a start with a model that names no effort.
+- It refuses a message to a thread that ended more than 50 minutes ago, because its cache is gone.
+- `--order 'WORDS'` holds the order of the user. With it both pass, except a start that names no effort. The words go into `fuel-overrides.log` beside the local file, and refusals into `refusals.log`.
+
+The dispatcher asks the same rules for its own starts. Nothing checks a thread that starts in another way, in the app of T3 Code or with `t3` itself. It must follow what `show` prints and [the rules](../orchestrator/rules.md#work).
 
 ## A project that goes first
 
-`first = "NAME"` at the top of `~/.config/shoestring/machine.toml` names one of its `[[projects]]`. The gauge and the guard read it for each decision. Without that line all projects decide alike.
+`first = "NAME"` at the top of `~/.config/shoestring/machine.toml` names one of its `[[projects]]`. The gauge and `thread.py` read it for each decision. Without that line all projects decide alike.
 
 - **The others are held only while the first project works**, which means that a program of its loop lives. `loop/rounds.py` with the `settings` of the project in the list says so, as for `start.py`. When nobody can say it, or Git does not say in 5 seconds whose a folder is, nobody is held, and the gauge says why.
 - **They are held only on a subscription below three quarters of its even pace.** The number is `pace` under `[first]` in [policy.toml](policy.toml). For them that subscription is then at the reserve: they build and review where the week allows it. The first project goes on until the gauge stops everybody.
 - The refusal names the project and the time from which the others may start again: when that part of the even pace is reached, at the latest at the reset. A running thread is never stopped.
-- The project is that of the folder in `t3 thread start FOLDER`. A worktree belongs to its checkout. A folder that belongs to no listed project counts as another project.
+- The project is that of the folder in `thread.py start FOLDER`. A worktree belongs to its checkout. A folder that belongs to no listed project counts as another project.
 - A program that asks the gauge for a project names it: `fuel.py --json --folder CHECKOUT`. Without `--folder` it is the present folder.
-- When `first` names no project of the list, or two with the same name, or one without a `checkout` that is a repository, there is no plan, and the guard says why. The same holds for a damaged file.
+- When `first` names no project of the list, or two with the same name, or one without a `checkout` that is a repository, there is no plan, and `thread.py` says why. The same holds for a damaged file.
 
 ## Subscriptions
 
@@ -119,7 +122,7 @@ worker = "claudeWorker"  # and for its workers
 - **Where the use is read:** the week of Claude Code in `~/.claude/week-left.txt` and `week-reset.txt`, which its status line or [week.py](week.py) writes, and the session logs of Codex. These do not say whose they are. So when a vendor stands there twice, `t3 usage limits` is asked instead, once for each decision. T3 keeps the last value that it read, which can be hours old. The gauge says so after one hour.
 - **Without an open terminal** no status line runs. [week.py](week.py) asks Claude Code itself, with the `get_usage` request of its Agent SDK, which reaches no model. The setup lets launchd start it every 10 minutes when no status line writes the files. Without a sound answer both files stay as they are. Without a network Claude Code gives its last answer again, and the files get the time of that one.
 - **On a new machine** the program of a vendor may have written nothing yet: no week files, or no session log. Then T3 is asked for a single subscription too, and its answer counts only when it is at most an hour old. T3 reads the use when it starts and while somebody looks at its window. Else the use is unknown, and the gauge says what to do. A file that is there and cannot be read stays unknown, and T3 is not asked.
-- **A use that cannot be read** is said with its reason. That subscription takes no new thread. When a vendor has no subscription that can be read, there is no plan, and the guard refuses each start.
+- **A use that cannot be read** is said with its reason. That subscription takes no new thread. When a vendor has no subscription that can be read, there is no plan, and `thread.py` refuses each start.
 
 ## Changes of this machine
 
@@ -131,7 +134,7 @@ python3 delegation/delegation.py change none MODEL --reason "why"               
 python3 delegation/delegation.py change none MODEL --policy                         # this no is taken back
 ```
 
-**A no stands before every release.** The gauge and the guard never use that model, from the first moment after an update. `check` says once when a release gives it work. A later `change` that gives the same model work takes away this no and no other. A no means that nothing changes there: the model that this vendor had for the work before the update goes on, in its former place, also when the other vendor has the work too. `check` and `show` say so. Which model that was is what the last `check` or `change` saw, kept in `delegation-worked.json` beside the local file. Without that memory only the other vendor has the work, and both say that too.
+**A no stands before every release.** The gauge and `thread.py` never use that model, from the first moment after an update. `check` says once when a release gives it work. A later `change` that gives the same model work takes away this no and no other. A no means that nothing changes there: the model that this vendor had for the work before the update goes on, in its former place, also when the other vendor has the work too. `check` and `show` say so. Which model that was is what the last `check` or `change` saw, kept in `delegation-worked.json` beside the local file. Without that memory only the other vendor has the work, and both say that too.
 
 `change` takes a model and an effort only when a program on this machine offers them. It writes `[[changes]]` with `work`, `model`, `effort`, `reason`, `date` and `vendor`. The vendor stands there because the policy cannot know it for a new model. By hand it may be left out for a model that the policy knows.
 

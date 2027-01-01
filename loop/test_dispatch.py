@@ -4,7 +4,6 @@ import datetime
 import fcntl
 import json
 import os
-import shlex
 import subprocess
 import sys
 import tempfile
@@ -187,7 +186,7 @@ class Gauge(Case):
         self.assertEqual(len(job.starts()), 1, job.goal.read_text())
         self.assertIn("--provider myCodex ", job.starts()[0])
 
-    def test_hard_proof_fallback_passes_the_hook(self):
+    def test_hard_proof_fallback_passes_the_command_of_the_lead(self):
         job, dispatcher = self.ready(
             [CLAUDE, CODEX],
             {"claudeAgent": 75, "codex": 0},
@@ -202,8 +201,8 @@ class Gauge(Case):
         self.assertIn("--provider claudeWorker ", command)
         words = launch.call_args.args[1]
         result = subprocess.run(
-            [sys.executable, "-B", ROOT / "delegation/fuel_guard.py"],
-            input=json.dumps({"tool_input": {"command": shlex.join(words)}}),
+            [sys.executable, "-B", ROOT / "delegation/thread.py", *words[2:]],
+            input="the brief",
             cwd=job.top / "checkout",
             capture_output=True,
             text=True,

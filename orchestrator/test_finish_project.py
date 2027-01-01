@@ -690,7 +690,7 @@ sys.addaudithook(check)
         program = self.factory / "loop/dispatch.py"
         shutil.copy(FACTORY / "loop/dispatch.py", program)
         # It begins only when it can load what a job needs. No job starts here.
-        for name in ("fuel_guard.py", "policy.py"):
+        for name in ("thread.py", "policy.py"):
             (self.factory / "delegation" / name).write_text("")
         plan = {"build": "a", "review": "b"}
         self.gauge.write_text(f"print({json.dumps(plan)!r})")

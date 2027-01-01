@@ -797,6 +797,29 @@ class Clean(Train):
         place = self.merge(lambda place: self.threads[0].update(status="running", settled=True))
         self.stays(place, "T3 gave no location for thread 1")
 
+    def test_a_silent_t3_keeps_the_folder_and_branch(self):
+        for question in ("list", "show"):
+            for silence in (
+                RuntimeError("t3 did not answer"),
+                subprocess.TimeoutExpired("t3", 20),
+                OSError("no t3"),
+                ValueError("no JSON"),
+            ):
+                with self.subTest(question=question, silence=silence):
+                    self.setUp()
+
+                    def silent(*args, question=question, silence=silence):
+                        if args[0] == question:
+                            raise silence
+                        return self.t3(*args)
+
+                    m.t3 = silent
+                    place = self.merge()
+                    self.assertTrue(place.exists())
+                    self.assertTrue(self.local() and self.remote())
+                    self.assertEqual(self.settled, [])
+                    self.assertIn("NOT CLEANED UP", self.told())
+
     def test_a_settled_thread_without_work_needs_no_second_settlement(self):
         place = self.merge(lambda place: self.threads[0].update(settled=True))
         self.assertFalse(place.exists())

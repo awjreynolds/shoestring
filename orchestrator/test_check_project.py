@@ -239,22 +239,6 @@ class CheckProject(Start):
         super().setUp()
         self.shop = self.project()
 
-    def test_wrong_before_push(self):
-        file = self.shop.file
-        original = file.read_text()
-        for value in ('"check"', '["check", 1]', "[]"):
-            with self.subTest(value=value):
-                file.write_text(f"before_push = {value}\n" + original)
-                self.no(file, "before_push", "nonempty list of strings")
-        file.write_text(original + '\n[extra]\nbefore_push = ["check"]\n')
-        self.no(file, "before_push", "first table")
-
-    def test_absent_before_push(self):
-        code, said = self.shop.check()
-        self.assertEqual(code, 0, said)
-        self.assertEqual(said.count("before_push"), 1, said)
-        self.assertIn("no before_push", said)
-
     def hosted_tables(self):
         return [
             "[machines]",

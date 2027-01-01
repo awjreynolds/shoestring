@@ -9,7 +9,7 @@ import fuel
 import policy
 import priority
 from fuel import Reading, Tank
-from test_fuel_guard import check, codex
+from test_thread import check, codex
 
 from stand_in import CLAUDE, CODEX, HOUR, OPUS, World
 
@@ -75,8 +75,8 @@ class Reset(World):
             if offset < 0:
                 self.assertEqual(plan["build"], "codex")
                 self.assertIn("announced by the user", line)
-                self.assertIn("burns down", check(codex("Build"), plan, table)[0][0])
-                self.assertFalse(check(codex("Build", "high"), plan, table)[0])
+                self.assertIn("burns down", check(codex("Build"), plan, table))
+                self.assertFalse(check(codex("Build", "high"), plan, table))
             else:
                 self.assertEqual(plan["states"]["codex"], "reserve")
                 self.assertIn("06 Jan 00:00 UTC", line)
@@ -97,11 +97,11 @@ class Reset(World):
                     expected = mode if left > 1 else "reserve"
                     self.assertEqual(plan["states"]["codex"], expected)
                     self.assertIn(expected, list(fuel.week_lines(table, read, now))[1])
-                    refused = check(codex("Build", effort), plan, table)[0]
+                    refused = check(codex("Build", effort), plan, table)
                     if left > 1:
                         self.assertFalse(refused)
                     else:
-                        self.assertIn("reserve", refused[0])
+                        self.assertIn("reserve", refused)
 
     def test_later_than_vendor(self):
         table = self.announced()
@@ -119,9 +119,9 @@ class Reset(World):
         now = END - 48 * HOUR
         first = fuel.plan(table, read, now)
         self.assertEqual(first["states"]["codex"], "normal")
-        self.assertFalse(check(codex("Build"), first, table)[0])
+        self.assertFalse(check(codex("Build"), first, table))
         other = fuel.plan(table, read, now, priority.Turn("first"))
-        refusal = check(codex("Build"), other, table)[0][0]
+        refusal = check(codex("Build"), other, table)
         for part in (
             "first goes first",
             "31 Dec 14:24 UTC",

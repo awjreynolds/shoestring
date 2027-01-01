@@ -2,6 +2,7 @@
 
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -12,10 +13,10 @@ from pathlib import Path
 from unittest import mock
 
 import fuel
-import fuel_guard
 import policy
 import priority
 import shares
+import thread
 from fuel import Reading, Tank
 from priority import NOBODY, Turn
 
@@ -283,39 +284,26 @@ class Pace(unittest.TestCase):
 
 def start(folder, title="Build: x"):
     return (
-        f't3 thread start {folder} - --title "{title}" --provider claudeWorker '
-        f"--model {OPUS} --option effort=low < a.md"
+        f'start {folder} - --title "{title}" --provider claudeWorker '
+        f"--model {OPUS} --option effort=low"
     )
 
 
 class Where(unittest.TestCase):
-    """The folder of a start, as the shell would see it."""
+    """The project of a start is its first word that is no option and no value of one."""
 
-    def test_folders(self):
-        plan = {"build": "claudeAgent", "states": {"claudeAgent": "normal"}}
-        table = machine()
+    def test_words(self):
         for command, wanted in (
-            (start("."), ["/a/."]),
-            (start("/b"), ["/b"]),
-            (start("'/b c'"), ["/b c"]),
-            (f"cd /b && {start('.')}", ["/b/."]),
-            (f"cd b; cd c; {start('d')}", ["/a/b/c/d"]),
-            (f"(cd /b && ls); {start('.')}", ["/a/."]),
-            (f"(cd /b && {start('.')}); {start('.')}", ["/b/.", "/a/."]),
-            (f"FUEL_REASON='the user' {start('/b')}; {start('/c')}", ["/c"]),
-            (f"A=1 {start('/b')}", ["/b"]),
-            ("t3 thread start --wait --title x --model=y /b - < a", ["/b"]),
-            ("t3 thread start --help; t3 thread start", ["/a/"]),
+            (start("."), "."),
+            (start("'/b c'"), "/b c"),
+            ("start --wait --title x --model=y /b -", "/b"),
+            ("start", ""),
         ):
-            asked = []
-            fuel_guard.check(
-                command, lambda place, seen=asked: seen.append(place) or plan, table, "/a"
-            )
-            self.assertEqual(asked, wanted, command)
+            self.assertEqual(thread.first(shlex.split(command)[1:]), wanted, command)
 
 
 class Programs(Projects):
-    """The gauge and the guard as programs, in a copy with a stand-in for the loop."""
+    """The gauge and the start as programs, in a copy with stand-ins for the loop and t3."""
 
     def setUp(self):
         super().setUp()
@@ -329,6 +317,7 @@ class Programs(Projects):
             shutil.copy(policy.HERE.parent / name, self.factory)
         (self.factory / "machine").mkdir()
         shutil.copy(shares.__file__, self.factory / "machine")
+        self.stand_in("t3", "exit 0")
 
     def weeks(self, claude, codex):
         end = time.time() + 84 * HOUR
@@ -340,15 +329,15 @@ class Programs(Projects):
         (self.home / ".codex/sessions").mkdir(parents=True, exist_ok=True)
         (self.home / ".codex/sessions/a.jsonl").write_text(json.dumps(event) + "\n")
 
-    def run_program(self, module, *words, text="", cwd=None):
+    def run_program(self, module, *words, cwd=None):
         return subprocess.run(
             [sys.executable, "-B", self.factory / "delegation" / f"{module.__name__}.py", *words],
-            input=text, capture_output=True, text=True, check=False, cwd=cwd or self.home,
+            env=os.environ | {"PATH": f"{self.bin}:{os.environ['PATH']}"},
+            capture_output=True, text=True, check=False, cwd=cwd or self.home,
         )  # fmt: skip
 
     def ask(self, command, cwd):
-        asked = {"tool_input": {"command": command}, "cwd": str(cwd)}
-        return self.run_program(fuel_guard, "--logs", self.home, text=json.dumps(asked))
+        return self.run_program(thread, *shlex.split(command), cwd=cwd)
 
     def test_the_gauge_answers_for_the_folder(self):
         for words, cwd, wanted in (
@@ -371,7 +360,7 @@ class Programs(Projects):
         self.lives(STOPPED)
         self.assertEqual(self.ask(start("."), self.large).returncode, 0)
 
-    def test_the_guard_refuses_the_others_in_one_sentence(self):
+    def test_the_others_are_refused_in_one_sentence(self):
         self.assertEqual(self.ask(start("."), self.app).returncode, 0)
         self.assertEqual(self.ask(start(f"'{self.worktree}'"), "/").returncode, 0)
         done = self.ask(start("."), self.large)
@@ -389,14 +378,14 @@ class Programs(Projects):
 
     def test_the_others_build_where_the_week_is_at_pace(self):
         command = (
-            f"t3 thread start . - --title 'Build: x' --provider codexWorker --model {ASTRA} "
-            "--option reasoningEffort=medium < a.md"
+            f"start . - --title 'Build: x' --provider codexWorker --model {ASTRA} "
+            "--option reasoningEffort=medium"
         )
         self.assertEqual(self.ask(command, self.large).returncode, 0)
         self.assertEqual(self.ask(command, self.app).returncode, 2)
 
     def test_an_order_of_the_user_and_the_end_of_the_priority_let_them_start(self):
-        order = f"FUEL_REASON='the user: now' {start('.')}"
+        order = f"{start('.')} --order 'the user: now'"
         self.assertEqual(self.ask(order, self.large).returncode, 0)
         self.first("")
         self.assertEqual(self.ask(start("."), self.large).returncode, 0)
