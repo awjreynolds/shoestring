@@ -102,6 +102,7 @@ def long_checks(settings, file):
         False,
         (
             f"[hosted] is there, but no program runs the long checks. {first}"
+            "Where `lead` or `children` stands in braces or brackets, add the program inside. "
             f"Add these lines to {file}:\n"
             f'    [[lead.children]]\n    name = "long checks"\n    command = {command}'
         ),
