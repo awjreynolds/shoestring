@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="464" viewBox="0 0 360 464" font-family="system-ui, sans-serif" font-size="16" fill="#152232">
+  <title>The limits of types, tests, models and proofs</title>
+  <style>
+    .name { font-size:19px; font-weight:720 }
+    .symbol { fill:none; stroke:#1d57b1; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round }
+    .note { font-size:15px; font-weight:600; fill:#48576e; text-anchor:end }
+  </style>
+  <defs>
+    <circle id="hit" r="5.5" fill="#006c52"/>
+    <circle id="miss" r="5" stroke="#904c00" stroke-width="2.5" fill="none"/>
+    <g id="key"><use href="#hit" x="56" y="19"/><use href="#miss" x="56" y="40"/></g>
+  </defs>
+  <rect x="3" y="3" width="354" height="458" rx="14" fill="#f6f8fa" stroke="#ccd5df"/>
+  <path d="M4 47h352M19 129h322M19 211h322M19 293h322M19 375h322" stroke="#ccd5df"/>
+  <g font-weight="650">
+    <use href="#hit" x="26" y="25"/><text x="41" y="31" fill="#006c52">Detects</text>
+    <use href="#miss" x="166" y="25"/><text x="181" y="31" fill="#904c00">Does not detect</text>
+  </g>
+  <g transform="translate(0 72)">
+    <path class="symbol" d="m23-13-7 7 7 7m10-14 7 7-7 7m-3-17-4 20"/>
+    <text class="name" x="50">Types</text><text class="note" x="338">Your project</text>
+    <use href="#key"/>
+    <text x="71" y="24">A number in place of a path</text>
+    <text x="71" y="45">A path to the wrong project</text>
+  </g>
+  <g transform="translate(0 154)">
+    <path class="symbol" d="M18-16h20V4H18zM23-6l4 4 6-8"/>
+    <text class="name" x="50">Example tests</text>
+    <use href="#key"/>
+    <text x="71" y="24">A wrong result for a test case</text>
+    <text x="71" y="45">A fault on a different input</text>
+  </g>
+  <g transform="translate(0 236)">
+    <path class="symbol" d="M17-13c12 0 10 14 21 14m-3-3 3 3-3 3M17 1c12 0 10-14 21-14m-3-3 3 3-3 3"/>
+    <text class="name" x="50">Random inputs</text>
+    <use href="#key"/>
+    <text x="71" y="24">A result for the wrong commit</text>
+    <text x="71" y="45">A fault outside the sample</text>
+  </g>
+  <g transform="translate(0 318)">
+    <g class="symbol">
+      <path d="m21-3 5-8m4 0 5 8M24 0h8"/>
+      <circle cx="28" cy="-14" r="3.5"/><circle cx="20" r="3.5"/><circle cx="36" r="3.5"/>
+    </g>
+    <text class="name" x="50">TLA+ model</text><text class="note" x="338">Trial</text>
+    <use href="#key"/>
+    <text x="71" y="24">A race in the model at restart</text>
+    <text x="71" y="45">A race that the model omits</text>
+  </g>
+  <g transform="translate(0 400)">
+    <path class="symbol" d="M18-17V4m0-10h20M27 1l4 4 8-10"/>
+    <text class="name" x="50">Lean proof</text><text class="note" x="338">Optional</text>
+    <use href="#key"/>
+    <text x="71" y="24">An invalid step in a proof</text>
+    <text x="71" y="45">A requirement that the theorem omits</text>
+  </g>
+</svg>

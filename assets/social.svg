@@ -1,16 +1,58 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" role="img" aria-labelledby="t">
-<title id="t">Shoestring. You say what right means. AI writes it. Programs decide whether it holds.</title>
-<rect width="1280" height="640" fill="#12151d"/>
-<defs><path id="lace" d="M-8 332C32 332 46 292 80 292C102.6 292 130.4 238.1 145.5 198C144.2 227.6 164.6 241.5 157 267.6C149.3 293.7 117.2 299 100.3 285C114.2 295.5 140.3 295.5 160 292C191.4 292 241.1 187.6 250.3 130.2C255.3 98.9 229.2 98.9 219.9 135.4C209.5 178.9 198 239.8 187.9 292C197.1 245 217.7 203.3 240.4 203.3C261.2 203.3 246.7 239.8 241.3 262.4C235.7 286.8 246.8 293.7 266.2 292C280.1 292 288.7 271.1 297.5 248.5C309.7 215.4 334.6 201.5 349.4 206.7C325 196.3 296.8 231.1 294.4 257.2C291.7 285 309.4 293.7 323.6 292C346.8 288.5 362.2 257.2 359.4 231.1C358.2 217.2 350.6 210.2 348.7 222.4C346.7 239.8 356.7 258.9 375.6 260.7C411.6 264.2 451.2 245 451.9 218.9C452 196.3 409.7 199.8 398.7 246.8C391.4 281.6 408.6 293.7 428 292C440.2 292 448.9 292 457.6 292C480.2 292 508 238.1 523.1 198C521.8 227.6 542.2 241.5 534.6 267.6C526.9 293.7 494.7 299 477.8 285C491.8 295.5 517.9 295.5 537.6 292C560.2 292 585.3 222.4 603.9 149.3C593 196.3 582.2 231.1 577.4 260.7C573.3 286.8 586.1 293.7 610.7 292C628.1 292 646 234.6 655.9 194.6C658.3 212 677.7 210.2 689.6 212C677.9 231.1 667.3 253.7 666.2 271.1C665.2 288.5 678.3 293.7 694.2 292C709.9 292 726.4 243.3 737.4 206.7C730.3 229.4 724.1 246.8 721.3 264.2C717.7 286.8 730.5 293.7 755.1 292C769 292 782.1 243.3 793.1 206.7C789.6 239.8 785.4 265.9 779.5 292C792.2 245 816.3 203.3 837.2 203.3C858.1 203.3 841.8 239.8 836.4 262.4C830.8 286.8 841.8 293.7 861.3 292C873.4 292 883.7 271.1 892.6 248.5C904.8 215.4 933.7 198 954.1 212C925.6 194.6 893.6 231.1 889.2 258.9C885.3 293.7 923.9 292 953.8 213.7C945.1 257.2 935 309.4 920.5 345.9C906.5 379 870.5 375.5 882.5 344.2C893.6 318.1 932.4 304.2 957 292C1002.9 296.8 1024.6 238.8 1089.9 207.4M1099.5 202.6C1126.1 243.7 1131 277.5 1174.5 313.8M1099.5 202.6C1058.5 127.7 973.9 108.3 976.3 161.5C978.7 209.8 1051.2 214.7 1099.5 202.6C1140.6 122.8 1220.4 98.7 1225.2 151.8C1227.6 205 1150.3 217.1 1099.5 202.6M572.4 194.6L625.4 189.3"/></defs>
-<g fill="none" stroke-linecap="round" stroke-linejoin="round">
-<use href="#lace" stroke="#ff7a45" stroke-width="17"/>
-<use href="#lace" stroke="#ffc2a3" stroke-width="3.4" stroke-dasharray="5.1 12.8" opacity=".75"/>
-<path d="M1088.7 192.9L1110.4 212.2" stroke="#e5602c" stroke-width="29.8"/>
-<path d="M1174.5 313.8L1196.2 331.9" stroke="#f5f3ee" stroke-width="16.1" stroke-linecap="butt"/>
-<circle cx="743.6" cy="168.5" r="12.2" stroke="#dfe4ee" stroke-width="7.1"/>
-</g>
-<g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="56" text-anchor="middle">
-<text x="640" y="472" fill="#aab1c0">You say what right means. AI writes it.</text>
-<text x="640" y="544" fill="#f5f3ee" font-weight="700">Programs decide whether it holds.</text>
-</g>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" font-family="system-ui, sans-serif">
+  <title>Shoestring for Claude and Codex. Review and approval before a merge.</title>
+  <defs>
+    <path id="lace" d="M1064 126c83 0 128-81 77-81-30 0-53 31-77 81-24-50-47-81-77-81-49 0-8 81 77 81 35 0 55 33 65 57M1064 126c-36 0-60 32-73 57"/>
+    <path id="arrow" d="M-13-12 9 0-13 12Z"/>
+    <g id="ai">
+      <circle r="12"/><circle r="2" fill="#ffc454"/>
+    </g>
+    <rect id="tool" x="-11" y="-11" width="22" height="22" rx="3"/>
+  </defs>
+  <rect width="1280" height="640" fill="#0d1117"/>
+  <text x="68" y="149" font-size="146" font-weight="850" letter-spacing="-4" fill="#f1f5fa">Shoestring</text>
+  <g fill="none" stroke-linecap="round">
+    <use href="#lace" stroke="#ffc454" stroke-width="15"/>
+    <use href="#lace" stroke="#fff5d9" stroke-width="3.5" stroke-dasharray="6 9"/>
+    <path d="M992 182l-4 10m140-11 4 11" stroke="#f1f5fa" stroke-width="15"/>
+    <circle cx="1064" cy="126" r="13" fill="#0d1117" stroke="#f1f5fa" stroke-width="7"/>
+  </g>
+  <text x="76" y="240" font-size="50" font-weight="700" fill="#f1f5fa">You set the requirements. AI writes the code.</text>
+  <text x="76" y="297" font-size="47" font-weight="650" fill="#f1f5fa">Programs run the tests for each change.</text>
+  <text x="76" y="351" font-size="40" font-weight="650" fill="#74acff">Few tokens. Many workers. Claude and Codex on one Mac.</text>
+  <g stroke-width="4">
+    <g stroke="#ffc454" fill="#382a11">
+      <rect x="78" y="424" width="146" height="90" rx="14"/>
+      <rect x="275" y="424" width="192" height="90" rx="14"/>
+      <rect x="759" y="424" width="198" height="90" rx="14"/>
+      <use href="#ai" x="151" y="446"/>
+      <use href="#ai" x="371" y="446"/>
+      <use href="#ai" x="858" y="446"/>
+    </g>
+    <g stroke="#50d9ac" fill="#10362e">
+      <rect x="518" y="424" width="190" height="90" rx="14"/>
+      <rect x="1022" y="424" width="180" height="90" rx="14"/>
+      <use href="#tool" x="613" y="446"/>
+      <use href="#tool" x="1112" y="446"/>
+    </g>
+  </g>
+  <g fill="#c2cddb">
+    <path d="M227 469h36M470 469h36M711 469h36" stroke="#c2cddb" stroke-width="6"/>
+    <use href="#arrow" x="263" y="469"/><use href="#arrow" x="506" y="469"/><use href="#arrow" x="747" y="469"/>
+  </g>
+  <g text-anchor="middle" font-size="41" font-weight="750">
+    <text x="151" y="497" fill="#ffc454">Lead</text>
+    <text x="371" y="497" fill="#ffc454">Worker</text>
+    <text x="613" y="497" fill="#50d9ac">Checks</text>
+    <text x="858" y="497" fill="#ffc454">Review</text>
+    <text x="1112" y="497" fill="#50d9ac">Merge</text>
+  </g>
+  <g fill="#ffc454" font-size="31" font-weight="650">
+    <text x="990" y="401" text-anchor="middle">Approval by the lead</text>
+    <path d="M960 469h50M990 412v55M613 516v31q0 10-10 10H383q-12 0-12-12v-18M858 516v31q0 10-10 10H598" fill="none" stroke="#ffc454" stroke-width="5"/>
+    <use href="#arrow" x="1010" y="469"/><use href="#arrow" transform="translate(371 527) rotate(-90)"/>
+    <text x="494" y="547" text-anchor="middle">Repair</text>
+    <path d="M1112 516v62q0 18-18 18H920M343 596H169q-18 0-18-18v-51" fill="none" stroke="#ffc454" stroke-width="6"/>
+    <use href="#arrow" transform="translate(151 527) rotate(-90)"/>
+    <text x="632" y="606" text-anchor="middle">An earlier check for a repeated fault</text>
+  </g>
 </svg>

@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="490" viewBox="0 0 720 490" font-family="system-ui, sans-serif" font-size="30" font-weight="600">
+  <title>The lead gives you evidence. A merge must have a review and approval from the lead.</title>
+  <style>
+    .person { color:#162439; fill:#ffffff }
+    .agent { color:#904c00; fill:#fff6df }
+    .program { color:#006c52; fill:#e5f8f1 }
+    .ink { color:#37475b }
+    .line { stroke:currentColor; stroke-width:5; fill:none }
+    .box { stroke:currentColor; stroke-width:4 }
+    .label { fill:currentColor }
+    .stage { fill:currentColor; font-weight:750; text-anchor:middle }
+  </style>
+  <defs>
+    <path id="tip" d="M-10-9 6 0-10 9Z" fill="currentColor"/>
+    <g id="user">
+      <circle cy="-9" r="8"/><path d="M-16 13a16 13 0 0 1 32 0Z"/>
+    </g>
+    <g id="ai" stroke="currentColor" stroke-width="4">
+      <circle r="12"/><circle r="2" fill="currentColor"/>
+    </g>
+    <rect id="tool" x="-11" y="-11" width="22" height="22" rx="3" stroke="currentColor" stroke-width="5"/>
+  </defs>
+  <g class="person">
+    <rect x="4" y="4" width="712" height="74" rx="14" fill="currentColor"/>
+    <use href="#user" transform="translate(128 43) scale(1.35)"/>
+    <text x="171" y="53" font-size="35" font-weight="750">You control the roadmap.</text>
+  </g>
+  <g class="ink">
+    <path class="line" d="M21 78v108M83 193v-6q0-12 12-12h47q12 0 12-12V86"/>
+    <use href="#tip" transform="translate(21 185) rotate(90)"/>
+    <use href="#tip" transform="translate(154 86) rotate(-90)"/>
+    <text class="label" x="174" y="118">Questions and evidence</text>
+    <path class="line" d="M22 132h14"/>
+    <text class="label" x="44" y="142">Scope</text>
+    <path class="line" d="M97 236h27m131 0h27m132 0h27"/>
+    <use href="#tip" x="124" y="236"/><use href="#tip" x="282" y="236"/><use href="#tip" x="441" y="236"/>
+  </g>
+  <g class="agent">
+    <rect class="box" x="4" y="193" width="93" height="86" rx="12"/>
+    <rect class="box" x="132" y="193" width="123" height="86" rx="12"/>
+    <rect class="box" x="449" y="193" width="123" height="86" rx="12"/>
+    <use href="#ai" x="51" y="217"/><use href="#ai" x="194" y="217"/><use href="#ai" x="510" y="217"/>
+    <text class="stage" x="51" y="264">Lead</text>
+    <text class="stage" x="194" y="264">Worker</text>
+    <text class="stage" x="510" y="264">Review</text>
+    <path class="line" d="M510 191v-10q0-13 13-13h125q13 0 13 13v4"/>
+    <use href="#tip" transform="translate(661 185) rotate(90)"/>
+    <text class="label" x="562" y="154" text-anchor="middle">Approval by the lead</text>
+    <path class="line" d="M510 281v44q0 14-14 14H208q-14 0-14-14v-36M352 281v43q0 15-15 15"/>
+    <use href="#tip" transform="translate(194 288) rotate(-90)"/>
+    <text class="label" x="273" y="324" text-anchor="middle">Repair</text>
+    <path class="line" d="M661 281v94q0 18-18 18H69q-18 0-18-18v-86"/>
+    <use href="#tip" transform="translate(51 288) rotate(-90)"/>
+    <text class="label" x="356" y="378" text-anchor="middle">An earlier check for a repeated fault</text>
+  </g>
+  <g class="program">
+    <rect class="box" x="290" y="193" width="124" height="86" rx="12"/>
+    <rect class="box" x="607" y="193" width="109" height="86" rx="12"/>
+    <use href="#tool" x="352" y="217"/><use href="#tool" x="661" y="217"/>
+    <text class="stage" x="352" y="264">Checks</text>
+    <text class="stage" x="661" y="264">Merge</text>
+  </g>
+  <rect x="4" y="417" width="712" height="69" rx="14" fill="#f6f8fa" stroke="#ccd5df" stroke-width="2"/>
+  <g fill="#162439">
+    <use href="#user" x="57" y="454"/><text x="86" y="462">Person</text>
+  </g>
+  <g class="agent">
+    <use href="#ai" x="275" y="452"/><text class="label" x="304" y="462">AI agent</text>
+  </g>
+  <g class="program">
+    <use href="#tool" x="509" y="452"/><text class="label" x="538" y="462">Program</text>
+  </g>
+</svg>
