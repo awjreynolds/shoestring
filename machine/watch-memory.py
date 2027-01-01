@@ -11,6 +11,7 @@ covers builds started beside heavy.py, which the queue cannot see.
 It opens only the gate that it closed for memory: when each look of OPEN_SECONDS found the level
 of a start or more, and nothing that closes the gate. A look without an answer, or a new start of
 the alarm, begins the time anew. A gate with any other words stays until a person removes it.
+After the mark it measures the traffic of the memory and tells who waits for it: notice.py.
 Paths: MARK, LOCK and LOG in heavy.py, beside the folder of the slots.
 """
 
@@ -27,6 +28,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import heavy
+import notice
+import shares
 from capacity import ALARM_LEVEL, START_LEVEL
 
 PROGRAM = Path(__file__).resolve()
@@ -160,6 +163,34 @@ def open_gate(level):
             taken.rename(heavy.DANGER)
 
 
+def held_for_memory(level, own):
+    """Return the names of the commands that wait for memory: a free slot is not enough for them."""
+    settings = heavy.settings_now()
+    if settings is None:
+        return []
+    share = shares.shares(settings)
+    line = shares.line(heavy.DIRECTORY, share)
+    gates = shares.closed_gates(heavy.DIRECTORY)
+    if own:
+        return [ticket.name for ticket in line] if gates == [heavy.DANGER.name] else []
+    held = shares.holders(heavy.DIRECTORY, share)
+    full = len(held) >= settings["queue"]["slots"]
+    if gates or full or level >= START_LEVEL or os.path.lexists(heavy.QUIET):
+        return []
+    # All folders of no project have one slot together. Behind it they wait for that slot.
+    others = shares.held_by(held.values())[shares.OTHERS]
+    return [ticket.name for ticket in line if not (others and ticket.project == shares.OTHERS)]
+
+
+def why_held(level, total, low):
+    """Say what keeps the commands from a start."""
+    if total > TOTAL_LIMIT:
+        return f"the builds hold {total:.0f} GB, {TOTAL_LIMIT} GB allowed"
+    if level >= START_LEVEL and low:
+        return f"{level}% free, but the battery is low, so the gate stays closed"
+    return f"{level}% free, {START_LEVEL}% needed"
+
+
 class Alarm:
     """What one alarm remembers from look to look.
 
@@ -171,6 +202,7 @@ class Alarm:
     def __init__(self):
         self.reported = self.checked = float("-inf")
         self.calm = None
+        self.traffic, self.notice = notice.Traffic(), notice.Notice(heavy.DIRECTORY, say)
 
     def battery_low(self, now, at_once):
         """Close the gate on a low battery. Ask at once, or when the last good answer is old."""
@@ -205,8 +237,13 @@ class Alarm:
             if now - self.calm >= OPEN_SECONDS:
                 open_gate(level)
         heavy.MARK.touch()
+        self.traffic.look(now)
+        try:
+            self.notice.look(now, held_for_memory(level, own), why_held(level, total, low))
+        except (OSError, ValueError) as error:
+            say(f"{time.strftime('%d %b %H:%M:%S')} no notice: {error!r}")
         if time.monotonic() - self.reported > REPORT_SECONDS:
-            say(line + (" GATE CLOSED" if heavy.closed() else ""))
+            say(f"{line}; {self.traffic.words()}" + (" GATE CLOSED" if heavy.closed() else ""))
             self.reported = time.monotonic()
 
 

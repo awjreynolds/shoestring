@@ -13,6 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import notice
 import stand_ins
 from shares import alive
 from stand_ins import PATIENCE, Alarm, Machine, wait_until
@@ -33,6 +34,9 @@ class AlarmTest(Machine):
         self.processes.write_text("1 /sbin/launchd\n")
         self.fake("pmset", f"exec cat '{self.power}'")
         self.fake("ps", PS.format(self.processes))
+        for name in ("vm_stat", "top", "osascript"):
+            self.fake(name, "exit 1")
+        self.enterContext(mock.patch.dict(os.environ, PATH=self.environment["PATH"]))
         self.watcher = self.folder / "watch-memory.py"
         self.write_launcher(self.watcher, "load_alarm(__file__)")
 
@@ -209,6 +213,20 @@ class AlarmTest(Machine):
                 self.fake(name, good)
                 self.assertTrue(self.marks_again())
 
+    def test_no_answer_about_memory_leaves_the_mark_on_time(self):
+        for answer in ("exit 1", "exec sleep 60 2>/dev/null"):
+            with self.subTest(answer):
+                for name in ("vm_stat", "top"):
+                    self.fake(name, answer)
+                job = self.alarm()
+                self.assertTrue(self.marks_again())
+                started = time.monotonic()
+                for _ in range(5):
+                    self.assertTrue(self.marks_again())
+                self.assertLess(time.monotonic() - started, 15)
+                job.kill()
+                self.assertIn("; traffic unknown", job.communicate()[0])
+
     def test_a_build_process_that_the_system_does_not_measure(self):
         self.processes.write_text("1 /usr/bin/lean\n")
         self.alarm()
@@ -373,6 +391,7 @@ class GateTest(Machine):
         }
         for name, answer in answers.items():
             self.enterContext(mock.patch.object(self.program, name, answer))
+        self.enterContext(mock.patch.object(notice.subprocess, "check_output", side_effect=OSError))
         self.enterContext(mock.patch.object(self.program.heavy, "memory_left", self.tell_level))
         self.alarm = self.program.Alarm()
 

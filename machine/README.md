@@ -25,6 +25,14 @@ So the memory of the Mac is used, and sometimes it runs short. Then these brakes
 
 The alarm opens only the gate `CLOSED` with exactly the words that it wrote for memory. A gate for the battery, `CLOSED-FOR-WORK` and a gate with any other text stay until a person or the lead removes them. To keep a gate of the alarm closed, add a line to it.
 
+## What the alarm tells about memory
+
+None of this holds a command back, and nothing leaves the Mac. Programs appear by name only, never a file or a window.
+
+- **Traffic.** The line of each minute in `memory-alarm.log` gives the pages a second that went out (compressed or swapped), came back, and did both at once. Each is the highest 30 seconds that ended in that minute. `traffic unknown`: `vm_stat` gave too few answers for 30 seconds.
+- **Notice.** When memory has held a command for ten minutes, with a free slot or behind the alarm's own gate, macOS shows one notice. It names the three largest programs that run in no slot, with their helpers. `status` shows it and the watcher wakes the lead once. It ends after 30 seconds in which memory held nobody, with a line in the log.
+- **Growth.** A program that was at least 0.1 GB larger at each of six hourly looks in a row gets one line in the log, and the lead is woken once. A new start of the alarm begins the six anew.
+
 ## How many slots
 
 At most 10. A job gets 3 threads of Lean or 4 jobs of Cargo, so about four commands fill the fast cores. From the fifth on they share the cores, and each one takes longer. More slots let short commands pass beside long ones.

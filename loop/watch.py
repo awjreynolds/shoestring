@@ -52,6 +52,8 @@ GOAL = Path(SETTINGS["paths"]["goal"])
 TRAIN = FOLDER / "train.json"
 CLOSED = Path(SETTINGS["lead"]["closed"])
 WORK = Path(SETTINGS["lead"].get("closed_for_work", CLOSED.with_name("CLOSED-FOR-WORK")))
+# The memory alarm writes them: a queue that memory holds, and programs that grow. A line, an alarm.
+NOTICES = [CLOSED.with_name(name) for name in ("MEMORY-NOTICE", "MEMORY-GROWTH")]
 ALARM = next(
     (
         row
@@ -61,7 +63,7 @@ ALARM = next(
     None,
 )
 GITHUB = SETTINGS["repository"]
-READS = [REPO, GOAL, TRAIN, CLOSED, WORK, HERE / "usage.py", HERE / "archive.py"]
+READS = [REPO, GOAL, TRAIN, CLOSED, WORK, *NOTICES, HERE / "usage.py", HERE / "archive.py"]
 PIN = FOLDER / job_rows.PROJECT_ID
 STARTED = FOLDER / "dispatched.json"
 READS.extend([PIN, STARTED])
@@ -140,13 +142,20 @@ def missing(program, live):
 
 
 def alarms():
-    """What is wrong with memory, battery or their alarm."""
+    """What is wrong with memory, battery or their alarm.
+
+    The alarm opens the gate that it closed for memory. A command that waits long there is in its
+    notice, so that gate alone is no problem. With a line that a person added it is one.
+    """
     gates = {"closed": CLOSED, "closed for work": WORK}
+    texts = {word: gate.read_text() for word, gate in gates.items() if gate.exists()}
     problems = [
-        f"the build gate is {word}: {gate.read_text().strip()[:200]}"
-        for word, gate in gates.items()
-        if gate.exists()
+        f"the build gate is {word}: {text.strip()[:200]}"
+        for word, text in texts.items()
+        if word != "closed" or not re.fullmatch(r"Closed by the memory alarm at .*\n", text)
     ]
+    for file in NOTICES:
+        problems += file.read_text().splitlines() if file.exists() else []
     if not ALARM:
         return problems
     mark = Path(ALARM["mark"])
