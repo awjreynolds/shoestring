@@ -65,12 +65,17 @@ class OnAMac(unittest.TestCase):
 
     def refused(self, text, answers=BOTH):
         """Say that apply refuses with this text and leaves every file as it was."""
-        before = self.mac.picture()
+
+        def both():
+            clone = self.mac.root.rglob("*")
+            return self.mac.picture(), {path: path.read_bytes() for path in clone if path.is_file()}
+
+        before = both()
         done = self.mac.apply(answers)
         self.assertEqual(done.returncode, 1, done.stdout)
         self.assertRegex(done.stderr, text)
         self.assertNotIn("Traceback", done.stderr)
-        self.assertEqual(self.mac.picture(), before)
+        self.assertEqual(both(), before)
         return done.stderr
 
     def undo(self, code=0):
@@ -293,6 +298,16 @@ class RefusedBeforeAnyWrite(OnAMac):
         (self.mac.bin / "codex").unlink()
         self.refused("Codex is missing. Install it: curl")
 
+    def test_a_factory_folder_with_a_space(self):
+        self.mac.root = self.mac.root.rename(self.mac.top / "my clone")
+        self.refused("its path may hold no space")
+        done = self.mac.run("check", "--json")
+        said = json.loads(done.stdout)
+        (need,) = said["needs"]
+        self.assertEqual((done.returncode, done.stderr, said["ready"]), (1, "", False))
+        self.assertIn("its path may hold no space", need["text"])
+        self.assertEqual(self.mac.calls("gh"), [])
+
     def test_a_worktree(self):
         (self.mac.root / ".git").write_text("gitdir: elsewhere\n")
         self.refused("is a worktree")
@@ -345,7 +360,7 @@ class RefusedBeforeAnyWrite(OnAMac):
             "no name for T3": ONE + 'worker = "a b"',
             "full path": 'state = "here"\n' + ONE,
             "outside of": f'state = "{self.mac.root}/state"\n' + ONE,
-            "from 1 to 6": "slots = 7\n" + ONE,
+            "from 1 to 10": "slots = 11\n" + ONE,
             "whole number": "slots = 1.5\n" + ONE,
             "unknown key: slot": "slot = 1\n" + ONE,
         }

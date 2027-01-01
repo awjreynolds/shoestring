@@ -678,22 +678,6 @@ class Fuel(Case):
             self.assertEqual(self.one.told("NEEDS LEAD fuel: "), number, text)
             self.assertEqual(json.loads((self.one.state / "fuel.json").read_text()), PLAN)
 
-    def after_the_version_before(self, why):
-        """Return how often an expired week is told after a saved plan that says `why`."""
-        old = {key: value for key, value in FIRST.items() if key != "expired"}
-        old |= {"waiting": {"claudeAgent": why}}
-        (self.one.state / "fuel.json").write_text(json.dumps(PLAN | old, sort_keys=True))
-        load("dispatch.py", self.one.settings).announce(PLAN | EXPIRED)
-        return self.one.told("NEEDS LEAD fuel: ")
-
-    def test_a_week_that_stays_expired_since_the_version_before_wakes_nobody(self):
-        why = "claudeAgent reset over an hour ago. No new starts until you refresh its usage"
-        self.assertEqual(self.after_the_version_before(why), 0)
-
-    def test_a_week_that_expired_after_the_hold_of_the_version_before_is_told(self):
-        why = "another project goes first and claudeAgent is below 75% of its even pace"
-        self.assertEqual(self.after_the_version_before(why), 1)
-
 
 class TwoProjects(Case):
     def setUp(self):

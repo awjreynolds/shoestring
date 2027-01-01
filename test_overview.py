@@ -240,7 +240,8 @@ class Overview(World):
                 (top / name).write_text(json.dumps(change(json.loads((top / name).read_text()))))
                 lines = self.block("alpha")
                 self.assertTrue(any(line.startswith(named) for line in lines), lines)
-                self.assertEqual([line for line in lines if line.startswith("   n")], rows)
+                jobs = ("   now ", "   next ", "   no job ")
+                self.assertEqual([line for line in lines if line.startswith(jobs)], rows)
                 self.assertFalse([line for line in lines if "nothing" in line], lines)
                 self.assertIn(" beta : Cups", self.block("beta"))
 
