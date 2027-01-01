@@ -199,7 +199,6 @@ The usual [reserve](docs/factory.md#weekly-allowance) is 10%. At the reserve, no
 - Below 25% free memory, the alarm closes the gate to new builds.
 - Below 15% free memory, the [build queue](machine/heavy.py) stops all builds that it controls.
 - When the memory checks pass for two minutes at 30% free memory or more, the alarm opens the memory gate.
-- If the Mac runs on battery power, the alarm closes a second gate below 40% charge. Only you can remove the file `CLOSED` to open this gate.
 
 **GitHub.** For public repositories, the optional [scheduler](loop/hosted.py) runs long checks on GitHub. For a private repository, long checks run on the Mac.
 

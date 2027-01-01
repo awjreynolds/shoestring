@@ -1,4 +1,4 @@
-"""Tests of the memory alarm. ps, sysctl and pmset are stand-ins, and each round signals its end."""
+"""Tests of the memory alarm. ps and sysctl are stand-ins, and each round signals its end."""
 
 import contextlib
 import fcntl
@@ -20,18 +20,14 @@ from stand_ins import PATIENCE, Alarm, Machine, wait_until
 PS = """case "$*" in *stat=*) exec /bin/ps "$@";; esac
 echo "$PPID /python"
 exec cat '{}'"""
-ON_MAINS = "Now drawing from 'AC Power'\n -InternalBattery-0 99%; charged\n"
-ON_BATTERY = "Now drawing from 'Battery Power'\n -InternalBattery-0 {}%; discharging\n"
 
 
 class AlarmTest(Machine):
     def setUp(self):
         super().setUp()
         self.keeper.die()
-        self.power, self.processes = self.folder / "power", self.folder / "processes"
-        self.power.write_text(ON_MAINS)
+        self.processes = self.folder / "processes"
         self.processes.write_text("1 /sbin/launchd\n")
-        self.fake("pmset", f"exec cat '{self.power}'")
         self.fake("ps", PS.format(self.processes))
         for name in ("vm_stat", "top", "osascript"):
             self.fake(name, "exit 1")
@@ -131,7 +127,6 @@ class AlarmTest(Machine):
                 self.subTest(sizes),
                 mock.patch.object(alarm, "builds", return_value=found),
                 mock.patch.object(alarm.heavy, "memory_left", return_value=70),
-                mock.patch.object(alarm, "battery", return_value=None),
                 contextlib.redirect_stdout(io.StringIO()),
             ):
                 alarm.Alarm().look()
@@ -170,29 +165,13 @@ class AlarmTest(Machine):
                 alarm = stand_ins.load_file("watch-memory.py")
                 self.assertEqual(alarm.TOTAL_LIMIT, limit)
 
-    def test_battery(self):
-        self.power.write_text(ON_BATTERY.format(40))
-        first = self.alarm()
-        self.assertTrue(self.marks_again())
-        self.assertFalse(self.danger.exists())
-        first.kill()
-        first.wait()
-        self.power.write_text(ON_BATTERY.format(39))
-        self.mark.unlink()
+    def test_a_low_battery_closes_no_gate(self):
+        text = "Now drawing from 'Battery Power'\n -InternalBattery-0 5%; discharging\n"
+        self.fake("pmset", f'echo "{text}"')
         self.alarm()
-        self.assertIn("39%", self.text_of(self.danger))
         self.assertTrue(self.marks_again())
-        self.danger.unlink()
-        self.assertTrue(self.marks_again())
-        self.assertTrue(self.marks_again())
-        self.assertTrue(self.danger.exists())
-        self.power.write_text(ON_MAINS)
-        self.assertTrue(self.marks_again())
-        self.assertTrue(self.marks_again())
-        self.danger.unlink()
-        self.assertTrue(self.marks_again())
-        self.assertTrue(self.marks_again())
-        self.assertFalse(self.danger.exists())
+        for gate in (self.danger, self.work, self.memory):
+            self.assertFalse(gate.exists(), gate.name)
 
     def test_a_failed_measurement_leaves_no_mark(self):
         job = self.alarm()
@@ -238,16 +217,6 @@ class AlarmTest(Machine):
         os.waitid(os.P_PID, child.pid, os.WEXITED | os.WNOWAIT)
         self.processes.write_text(f"{child.pid} /usr/bin/lean\n")
         self.assertTrue(self.marks_again())
-        self.assertTrue(self.marks_again())
-
-    def test_a_battery_without_an_answer_leaves_no_mark(self):
-        self.power.write_text("Now drawing from 'Battery Power'\n")
-        self.alarm()
-        for text in ("Now drawing from 'Battery Power'\n", ""):
-            with self.subTest(text):
-                self.power.write_text(text)
-                self.no_mark()
-        self.power.write_text(ON_MAINS)
         self.assertTrue(self.marks_again())
 
     def test_builds_that_ask_do_not_stop_a_start(self):
@@ -319,7 +288,7 @@ class AlarmTest(Machine):
     def test_a_late_mark_of_the_alarm_before_is_no_success(self):
         """The old alarm ends after the new one was started, and its last mark is new."""
         self.write_launcher(self.watcher, "load_alarm(__file__, bad_start=True)")
-        self.power.write_text("no answer\n")
+        self.level.write_text("no answer\n")
         self.keeper = Alarm(self.lock, self.mark)
         job = self.start("start", program=self.watcher)
         self.addCleanup(job.kill)
@@ -334,7 +303,7 @@ class AlarmTest(Machine):
         self.module()
         self.addCleanup(sys.modules.pop, "heavy", None)
         alarm = stand_ins.load_alarm(self.watcher)
-        self.assertEqual((alarm.TOTAL_LIMIT, alarm.LEVEL_LIMIT, alarm.BATTERY_LIMIT), (24, 25, 40))
+        self.assertEqual((alarm.TOTAL_LIMIT, alarm.LEVEL_LIMIT), (24, 25))
         self.assertEqual((alarm.START_LEVEL, alarm.OPEN_SECONDS), (30, 120))
         self.assertIs(alarm.START_LEVEL, alarm.heavy.START_LEVEL)
 
@@ -373,7 +342,6 @@ class GateTest(Machine):
         )
         for where, name, answer in (
             (self.program, "builds", self.tell_builds),
-            (self.program, "battery", lambda: None),
             (self.program, "time", clock),
             (self.program.heavy, "memory_left", self.tell_level),
         ):
@@ -434,20 +402,14 @@ class GateTest(Machine):
                 self.opens_after_two_minutes()
 
     def test_a_look_that_fails_after_the_level_begins_the_time_anew(self):
-        fails = mock.Mock(side_effect=OSError)
-        for where, name, value in (
-            (self.program, "battery", fails),
-            (self.program.heavy, "MARK", mock.Mock(touch=fails)),
-        ):
-            with self.subTest(name):
-                self.close()
-                self.look_for(100)
-                self.alarm.checked = float("-inf")
-                self.now += 2
-                with mock.patch.object(where, name, value), self.assertRaises(OSError):
-                    self.alarm.look()
-                self.now += 2
-                self.opens_after_two_minutes()
+        mark = mock.Mock(touch=mock.Mock(side_effect=OSError))
+        self.close()
+        self.look_for(100)
+        self.now += 2
+        with mock.patch.object(self.program.heavy, "MARK", mark), self.assertRaises(OSError):
+            self.alarm.look()
+        self.now += 2
+        self.opens_after_two_minutes()
 
     def test_a_pause_between_two_looks_begins_the_time_anew(self):
         self.close()
@@ -475,18 +437,6 @@ class GateTest(Machine):
         self.alarm.look()
         self.assertFalse(self.memory.exists())
 
-    def test_it_opens_before_the_slow_question_for_the_battery(self):
-        self.close()
-        self.look_for(118)
-        self.alarm.checked = float("-inf")
-        self.now += 2
-        there = []
-        with mock.patch.object(
-            self.program, "battery", lambda: there.append(self.memory.exists()) or None
-        ):
-            self.alarm.look()
-        self.assertEqual(there, [False])
-
     def test_a_line_of_the_log_is_one_write(self):
         log = mock.Mock()
         with contextlib.redirect_stdout(log):
@@ -498,11 +448,11 @@ class GateTest(Machine):
         self.close()
         words = self.memory.read_text()
         self.work.write_text(words)
-        with mock.patch.object(self.program, "battery", lambda: 39):
-            self.now += 31
-            self.opens_after_two_minutes()
+        self.danger.write_text("The disk makes errors.\n")
+        self.now += 31
+        self.opens_after_two_minutes()
         self.assertEqual(self.work.read_text(), words)
-        self.assertIn("On battery with 39% left", self.danger.read_text())
+        self.assertEqual(self.danger.read_text(), "The disk makes errors.\n")
 
 
 if __name__ == "__main__":
