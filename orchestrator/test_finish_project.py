@@ -15,6 +15,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import kit
 from stand_ins import ACTIVE, CRASH, FACTORY, PATIENCE, PROGRAMS, THREAD, Mac
 
 LINE = "- 31 Dec 08:37: NEEDS LEAD 1: PR 5 at abc"
@@ -1162,6 +1163,64 @@ os.kill(os.getpid(), signal.SIGKILL)
         third = self.prompt(self.finished())
         self.assertIn(told, third)
         self.assertTrue(third.endswith("- Red or blue?\nThe user has decided: \n"), third)
+
+    def test_an_agreed_roadmap_goes_on_until_its_last_item_is_done(self):
+        shop, empty = self.shop, "The roadmap is empty"
+        grants, page = shop.lead / "grants.md", shop.page.read_text()
+        agreed = f"Go on with the agreed roadmap. The agreement: {grants}\n"
+        line = 'roadmap = ROADMAP.md 3f2a91c, 2 Jan, "all", items: One page; Move the folder\n'
+        for note in ("merge = false\n", f"# {line}", "roadmap = none yet\n"):
+            with self.subTest("no agreement, nothing open", note=note):
+                grants.write_text(note)
+                text = self.prompt(self.finished())
+                self.assertIn(empty, text)
+                self.assertNotIn("agreed roadmap", text)
+        grants.write_text(f"merge = false\n{line}")
+        with self.subTest("agreement, nothing open"):
+            text = self.prompt(self.finished())
+            self.assertTrue(text.endswith(f"{agreed}Go on with: Build the shelf.\n"), text)
+            self.assertEqual(self.resume(), text)
+        with self.subTest("agreement, every item done"):
+            shop.page.write_text(page.replace("shelves.", "shelves.\n- Every agreed item is done."))
+            self.assertIn(empty, self.prompt(self.finished()))
+            shop.state_page(waits="- Red or blue?")
+            text = shop.page.read_text()
+            shop.page.write_text(text.replace("shelves.", "shelves.\nEvery agreed item is done."))
+            text = self.prompt(self.finished())
+            self.assertNotIn("agreed roadmap", text)
+            self.assertTrue(text.endswith("- Red or blue?\nThe user has decided: \n"), text)
+        with self.subTest("agreement, work open"):
+            shop.page.write_text(page.replace("why\nNothing.", "why\nReview job 7"))
+            text = self.prompt(self.finished())
+            self.assertIn(f"{agreed}Go on with: Build the shelf.\nStill open: Review job 7\n", text)
+        with self.subTest("agreement, a question"):
+            shop.state_page(waits="- Red or blue?")
+            text = self.prompt(self.finished())
+            self.assertIn(agreed, text)
+            self.assertTrue(text.endswith("- Red or blue?\nThe user has decided: \n"), text)
+
+    def test_one_clear_line_is_an_agreement_in_any_list_form(self):
+        line, note = 'roadmap = ROADMAP.md 3f2a91c, 2 Jan, "all", items: Page', self.top / "note"
+        done = "Every agreed item is done."
+        for text, page, goes in (
+            (line, "", True), (f"- {line}", "", True), (f"  *  {line}", "", True),
+            (line.replace(" = ", "  =  ").replace(" 3f", "   3f"), "", True),
+            (line.replace("ROADMAP", "My ROADMAP"), "", True),
+            (line.replace("91c,", "91c-draft,"), "", False), (line.replace("91c,", "91c"), "", False),
+            (f"{line}\n{line.replace('3f2', 'abc')}", "", False),
+            (f"{line}\n- roadmap = none yet", "", False),
+            ("roadmap = none yet, they saw 3f2a91c, no answer", "", False),
+            (line, f"- {done}", False), (line, f"One.\n  * {done}  \nTwo.", False),
+            (line, f"Not yet: {done}", True),
+            (f"```text\n{line}\n```", "", False), (f"<!--\n{line}\n-->", "", False),
+            (f"Form:\n\n    {line}", "", False), (f"~~~\n{line}", "", False),
+            (f"```\n{line}\n```\n<!-- {line} -->\n{line}", "", True),
+            (line, f"One.\n```\n{done}\n```", True), (line, f"One.\n<!--\n{done}\n-->", True),
+            (line, f"One.\n\n    {done}", True),
+        ):  # fmt: skip
+            with self.subTest(text=text, page=page):
+                note.write_text(f"merge = false\n{text}\n")
+                self.assertEqual(bool(kit.agreement(note, {kit.DONE: page})), goes)
 
     def test_a_prompt_never_names_another_project(self):
         other = self.project("bakery")

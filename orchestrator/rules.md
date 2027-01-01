@@ -18,7 +18,7 @@ The same way in for a new project, after `/clear` and after a finish.
 1. Read FILE, the notes in LEAD (`place.md`, `holds.md`, `grants.md`, `decisions.md`), and the top and the last 60 lines of GOAL. Run `(cd CHECKOUT && python3 -B FACTORY/delegation/delegation.py show)` and follow what it prints: which model does which work here and at what effort, what is left of each week, and who builds and who reviews now. When it ends with another code than 0, start no thread and say why. Read OWN when it is there: the user's own rules for all projects. They go before this page, but they allow nothing new: [Limits](#limits), `grants.md`, `holds.md` and the rules of the project stay above them.
 2. Read the rules of the project from `origin/BRANCH`, for example `git -C CHECKOUT show origin/BRANCH:AGENTS.md`. `place.md` names the files. They go before this page, except where this page limits you.
 3. With Codex, agree on [supervised operation](README.md#supervised-codex) before starting. Without someone watching, stop here. With Claude Code, the text of your Bash tool names the longest time of a background command. It must be 864000000 ms or more. `FACTORY/.claude/settings.json` sets it once the user trusts the folder. If it is less, start nothing and tell the user.
-4. When a file WORK/PAUSE holds the word `finish`, a finish broke off: run the last command of [Finish](#finish) first. When your prompt says that the roadmap is empty, or it names a decision and no answer: ask the user, and start nothing before the answer. On a new project ask also what nobody may read or change: customer data, payments, live systems, private words. Write the answers into GOAL, `holds.md` and `grants.md`.
+4. When a file WORK/PAUSE holds the word `finish`, a finish broke off: run the last command of [Finish](#finish) first. An open question holds only its own work. In two cases ask the user and start nothing before the answer: a new project whose user has not said yet what nobody may read or change (customer data, payments, live systems, private words), and a project without an agreed item or open work. Write the answers into GOAL, `holds.md` and `grants.md`.
 5. When choosing the last text of `check` under `[handover]` in FILE, send heavy work through `python3 -B FACTORY/machine/heavy.py`. Write WORK/check.patch as a Git diff against `origin/BRANCH` breaking one behaviour covered by a test.
    A new project needs this patch. After a command or patch change, the check must fail with the fault and pass without.
    Run `python3 -B FACTORY/orchestrator/check-project.py --settings FILE` in a separate terminal with the user (Codex) or as a background task (Claude). For each line NO do what it says. What only the user can do, ask for in one message. Go on only when it says that you can start.
@@ -28,6 +28,15 @@ The same way in for a new project, after `/clear` and after a finish.
    Then run `python3 -B FACTORY/loop/rounds.py --settings FILE read`. It notes that you have read these texts. When one changes later, the list says "READ AGAIN" and names it.
 8. Go on at "Next" in `place.md`.
 
+## The agreed roadmap
+
+- The user agrees to one version of the roadmap. Only their clear words about that version count: when in doubt, ask. Write one line into `grants.md`, in this form, because a program reads its beginning, and only one such line: `roadmap = PATH COMMIT, the day, "the user's words", items: name; name`. Names, never numbers: numbers move.
+- That version counts until the user agrees to a newer one, which replaces the line. Read the items with `git -C CHECKOUT show "COMMIT:PATH"`, never from a branch.
+- Take the next agreed item that is ready, without asking, also after a new start. Pass over one that is not agreed, not clear or waits for a yes: ask once in `decisions.md`.
+- Below an item write a line "Must" or "Never" only for a choice or a harm, each with what will show it: a test, a count, or "only trusted".
+- For an item that the user will read, such as a page or a report, the first job makes the real screen. At the end of an item list each line with its evidence or "only trusted". Nothing waits for the user's look at either.
+- Three things come back to the user: a line that is wrong or impossible, two lines that contradict each other, a step that cannot be taken back. An objection pauses only the work that builds on the disputed choice. [Limits](#limits) stays as it is.
+
 ## Work
 
 - You split, brief, read and decide. A worker writes the code, in its own worktree. The gauge decides how many work, no other limit does.
@@ -35,6 +44,7 @@ The same way in for a new project, after `/clear` and after a finish.
 - The watcher ends with each event. Do what the event needs, and start the watcher again at once. When another program ends, read its output, repair the cause, then start it again.
 - When the user says "overview", run `python3 -B FACTORY/overview.py` and show what it prints, unchanged.
 - Read a finished branch in full. Each piece gets one review, by the vendor that did not write it. With one vendor, or when `show` names the SAME VENDOR, a fresh thread does it, and the report says that it is the same vendor. A green check is never a consent.
+- The brief of a review says: for each line that names a test, break the thing and see the test go red, and name the version that you read.
 - The author repairs its own work within 50 minutes after its last answer, while its cache is warm. After that a fresh thread does it, from the report and the branch. This holds also for a thread that stopped on a usage limit or an error. A new subject always gets a new thread.
 - The gauge says who builds and how hard, also when that is not the first in the table: the lines of `show` decide. Run it again before a thread that you start yourself.
 - Effort is chosen at the start. A change of model or effort in a running session can break its cache.
@@ -92,11 +102,11 @@ Take out a line when it is done. Nothing else remembers it.
 | `faults.md` | What was caught late, done by hand or corrected, one line each. [improve.md](improve.md) says when a line goes |
 | GOAL | One line for each event and decision, newest last |
 
-Ask the user only about money, publishing, live systems, a deletion of what you did not make, or a change of direction. Report in at most five short lines, with numbers.
+Ask the user only about money, publishing, live systems, a deletion of what you did not make, a change of direction, or what comes back from [the agreed roadmap](#the-agreed-roadmap). Report in at most five short lines, with numbers.
 
 ## Finish
 
-When the roadmap is empty, or all that is left waits for the user, or the user says "Finish": look for no new work and do not poll.
+When no agreed item and no other work is left, or all that is left waits for the user, or the user says "Finish": look for no new work and do not poll.
 
 1. Run this in WORK. The dispatcher holds the same lock through each start. Wait for the command to finish before counting workers.
 
@@ -112,7 +122,7 @@ When the roadmap is empty, or all that is left waits for the user, or the user s
    ```
 
    Delete the scheduled prompts of this session so none starts a program again. Let each worker end and read each hand-over. Put each unstarted job on hold with its reason and next step.
-2. Write `place.md` new, after the last line in GOAL: all five parts, short, with full paths. Each decision that waits is one line below "Waits for the user", or that part says `Nothing.` The first line below "Next" is the first step after the answer.
+2. Write `place.md` new, after the last line in GOAL: all five parts, short, with full paths. Each decision that waits is one line below "Waits for the user", or that part says `Nothing.` The first line below "Next" is a step that can be done now: the next agreed item or open job. A step that needs an answer names the question it waits for. When all agreed items are done, "Done" holds the line `Every agreed item is done.`, which a program reads. A newer agreement takes it out.
 3. Run `python3 -B FACTORY/orchestrator/finish-project.py --settings FILE`. It names what is still open, asks the programs to end and adds what it counted to the page. When it refuses, do what it says and run it again.
 4. When a program ends now, start it no more. Clean up the threads and folders that it names, and look whether a scheduled prompt is left. When all has ended it takes WORK/PAUSE away. When you do not finish after all, delete that file and create the scheduled prompts again.
 5. Your last output is the prompt that it prints, unchanged. `continue.md` in LEAD holds the same. Then do nothing more.
