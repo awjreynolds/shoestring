@@ -175,22 +175,33 @@ def signed_in(seat, name):
     """Look at the sign-in of one instance: with its own program and its own home."""
     known = VENDORS[seat.vendor]
     status = {"anthropic": "auth status --json", "openai": "login status"}[seat.vendor]
+    plan = {"anthropic": "Claude", "openai": "ChatGPT"}[seat.vendor]
     answer = seat.ask(*status.split())
     if answer.absent:
         if seat.program == known.tool:
             return Need(name, MISSING, "not installed", known.install)
         return Need(name, MISSING, f"there is no program {seat.program}", T3_PROVIDERS)
     if seat.variables:
-        text = f"unknown: {', '.join(seat.variables)} in T3 Code can change the sign-in"
-        return Need(name, UNKNOWN, text, seat.command(status))
+        names = ", ".join(seat.variables)
+        text = f"unknown: {names} in T3 Code can change the sign-in"
+        repair = (
+            f"to try again alone does not help. Take {names} out of this instance in "
+            f"{T3_PROVIDERS}, then check: {seat.command(status)}"
+        )
+        return Need(name, UNKNOWN, text, repair)
     said = {"anthropic": claude, "openai": codex}[seat.vendor](answer)
     if said is None:
-        return Need(name, UNKNOWN, "unknown: it does not answer", seat.command(status))
+        repair = f"{seat.command(status)}, and try again when it answers"
+        return Need(name, UNKNOWN, "unknown: it does not answer", repair)
     if said == "":
         return Need(name, MISSING, "nobody is signed in", seat.command(known.sign_in))
     if said != "subscription":
         text = "signed in, and it names no subscription"
-        return Need(name, UNKNOWN, text, seat.command(known.sign_in))
+        repair = (
+            f"{seat.command(known.sign_in)}, choose the sign-in with {plan}, then check: "
+            f"{seat.command(status)}"
+        )
+        return Need(name, UNKNOWN, text, repair)
     return Need(name, OK, "signed in with a subscription")
 
 
@@ -213,8 +224,8 @@ def codex(answer):
     return "subscription" if "ChatGPT" in answer.text else "other"
 
 
-def seats(rows, held):
-    """Return each different way in which T3 Code starts a program, with the name of its need.
+def ways(rows, held):
+    """Return each different way in which T3 Code starts a program, with its instances.
 
     An instance that T3 Code does not have yet is left out, apart from the usual lead.
     """
@@ -223,6 +234,12 @@ def seats(rows, held):
         for name in (row["lead"], row["worker"]):
             if name in held or name == VENDORS[row["vendor"]].lead:
                 found.setdefault(mac.seat(row["vendor"], held, name), []).append(name)
+    return found
+
+
+def seats(rows, held):
+    """Return each of these ways with the name of its need."""
+    found = ways(rows, held)
     vendors = [seat.vendor for seat in found]
     for seat, names in found.items():
         title = VENDORS[seat.vendor].title
@@ -263,7 +280,7 @@ def chosen(rows, fault, vendor):
         if vendor in VENDORS:
             other = next(v.title for key, v in VENDORS.items() if key != vendor)
             extra = " and weekly job" if vendor == "openai" else ""
-            text = f"{other} install, sign-in, worker, hooks, gauge{extra} optional"
+            text = f"{other} install, sign-in, worker, hook, gauge{extra} optional"
         else:
             text = "both vendors selected, save the subscriptions"
         return Need(name, MISSING, text, ANSWERS)
@@ -353,7 +370,7 @@ def week(folder):
     name = "week of Claude Code"
     try:
         held = job.read()
-        writer = job.status_line(mac.settings(folder / VENDORS["anthropic"].hooks), ours=False)
+        writer = job.status_line(mac.settings(folder / "settings.json"), ours=False)
     except ValueError as error:
         return Need(name, UNKNOWN, f"a file is broken: {error}", "repair that file")
     if not held:
@@ -382,8 +399,19 @@ def end(server):
         os.killpg(server.pid, signal.SIGKILL)
 
 
-def trust(folder, command, program):
-    """Return what Codex says about a hook: trusted, untrusted, modified, managed, or nothing."""
+def state(row):
+    """Return the trust of a hook in the list of Codex, or "off" when it does not run."""
+    live = row["enabled"] and row["eventName"] == "preToolUse" and mac.covers_bash(row["matcher"])
+    return row["trustStatus"] if live else "off"
+
+
+def trust(folder, command, program, arguments):
+    """Return what Codex says about a hook of a worker, such as trusted or untrusted, or nothing.
+
+    It is "off" when the user switched the hook off, or when it does not look at shell commands.
+
+    Codex gets the launch arguments of the worker, because the hook is one of them.
+    """
     path = mac.tool(program)
     if not path:
         return ""
@@ -395,7 +423,7 @@ def trust(folder, command, program):
     ]
     quiet = {"stderr": subprocess.DEVNULL, "text": True, "errors": "replace"}
     server = subprocess.Popen(
-        [path, "app-server"],
+        [path, "app-server", *shlex.split(arguments)],
         env={**os.environ, "CODEX_HOME": str(folder)},
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
@@ -411,7 +439,7 @@ def trust(folder, command, program):
             said = json.loads(line)
             if said.get("id") == 2:
                 rows = [row for entry in said["result"]["data"] for row in entry["hooks"]]
-                return next((r["trustStatus"] for r in rows if r.get("command") == command), "")
+                return next((state(row) for row in rows if row.get("command") == command), "")
     except (OSError, ValueError, KeyError, TypeError):
         return ""
     finally:
@@ -421,38 +449,35 @@ def trust(folder, command, program):
     return ""
 
 
-def guarded(vendor, folder, program, guard):
-    """Look at the hook of one guard in the settings of one vendor."""
-    known = VENDORS[vendor]
-    name, file = f"{guard.title} in {known.title}", folder / known.hooks
+def guarded(row, name, held):
+    """Look at the hook that calls the guard in the worker of one subscription."""
+    vendor, worker = row["vendor"], row["worker"]
+    arguments = str(mac.table(held.get(worker), "config").get("launchArgs") or "")
     try:
-        calls = mac.guards(mac.settings(file), guard)
+        command = mac.worker_hook(vendor, arguments)
+        called = mac.guard_file(command) if command else None
     except ValueError as error:
-        return Need(name, UNKNOWN, f"{file} is broken: {error}", "repair that line")
-    if not calls:
-        if not guard.file.exists():
-            text = "this version of the factory does not bring it"
-            return Need(name, MISSING, text, "update the factory, then apply again")
-        return Need(name, MISSING, "no hook calls it", ANSWERS)
-    for called in (mac.guard_file(call, guard) for call in calls):
-        if not called.exists():
-            text = f"the hook calls {called}, which is gone"
-            return Need(name, MISSING, text, f"take it out of {file}, then apply again")
-        if not os.access(called, os.R_OK):
-            text = f"{called} cannot be read, so it guards nothing"
-            return Need(name, MISSING, text, f"chmod u+r {shlex.quote(str(called))}")
-    if vendor == "openai":
-        return trusted(name, trust(folder, calls[0], program))
-    return Need(name, OK, "the hook calls it")
-
-
-def trusted(name, said):
-    """Return the need for a hook of Codex, from what Codex says about it."""
+        return Need(name, UNKNOWN, f"the settings of {worker} are broken: {error}", ANSWERS)
+    if not called:
+        text = f"no hook of {worker} calls it before each shell command"
+        return Need(name, MISSING, text, ANSWERS)
+    if not called.exists():
+        return Need(name, MISSING, f"the hook calls {called}, which is gone", ANSWERS)
+    if not os.access(called, os.R_OK):
+        text = f"{called} cannot be read, so it guards nothing"
+        return Need(name, MISSING, text, f"chmod u+r {shlex.quote(str(called))}")
+    if vendor == "anthropic":
+        return Need(name, OK, "the hook calls it")
+    program = mac.seat(vendor, held, worker).program
+    said = trust(mac.folder(vendor, held, worker), command, program, arguments)
+    repair = f"{mac.trust_command(held, worker)}, then type /hooks and trust it"
     if said in ("untrusted", "modified"):
-        text = "Codex skips it until you trust it"
-        return Need(name, MISSING, text, "run codex, type /hooks and trust it")
-    if not said:
-        return Need(name, UNKNOWN, "Codex does not say whether it trusts it", "codex, /hooks")
+        return Need(name, MISSING, "Codex skips it until you trust it", repair)
+    if said == "off":
+        repair = f"{mac.trust_command(held, worker)}, then type /hooks and switch it on"
+        return Need(name, MISSING, "the hook is switched off in Codex", repair)
+    if said != "trusted":
+        return Need(name, UNKNOWN, "Codex does not say whether it trusts it", repair)
     return Need(name, OK, "the hook calls it")
 
 
@@ -489,11 +514,6 @@ def all_needs(vendor=None):
     except ValueError as error:
         found = str(error)
     held = mac.table(found, "providerInstances")
-    folders = {}
-    for one in looked:
-        provider, lead = one["vendor"], one["lead"]
-        program = mac.seat(provider, held, lead).program
-        folders.setdefault((provider, mac.folder(provider, held, lead)), program)
     with ThreadPoolExecutor() as pool:
         usage = pool.submit(ask, "t3", "usage", "limits")
         read = pool.submit(readings, looked, usage)
@@ -506,12 +526,9 @@ def all_needs(vendor=None):
             alone = vendor_of.count(row["vendor"]) == 1
             title = VENDORS[row["vendor"]].title if alone else row["lead"]
             looks.append(functools.partial(gauge, row, f"gauge of {title}", read))
-        looks += [
-            functools.partial(guarded, *one, program, guard)
-            for one, program in folders.items()
-            for guard in mac.GUARDS
-        ]
+            looks.append(functools.partial(guarded, row, f"worker guard of {title}", held))
         if vendor_of.count("anthropic") == 1:
-            looks += [functools.partial(week, one) for vendor, one in folders if vendor != "openai"]
+            lead = looked[vendor_of.index("anthropic")]["lead"]
+            looks.append(functools.partial(week, mac.folder("anthropic", held, lead)))
         looks.append(alarm)
         return [look.result() for look in [pool.submit(look) for look in looks]]

@@ -129,31 +129,6 @@ def read(path, form):
     return settings
 
 
-def push_fault(settings):
-    """A command belongs above all tables, including arrays of tables."""
-    pending = list(settings.values())
-    while pending:
-        item = pending.pop()
-        if isinstance(item, dict):
-            if "before_push" in item:
-                break
-            pending.extend(item.values())
-        elif isinstance(item, list):
-            pending.extend(item)
-    else:
-        if "before_push" not in settings:
-            return ""
-        command = settings["before_push"]
-        if (
-            isinstance(command, list)
-            and command
-            and all(isinstance(arg, str) and "\0" not in arg for arg in command)
-            and command[0]
-        ):
-            return ""
-    return "put before_push before the first table as a nonempty list of strings starting with a program"
-
-
 def chosen():
     """Return the settings file of this call and take its two words out of sys.argv.
 

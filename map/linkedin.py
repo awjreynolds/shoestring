@@ -192,7 +192,7 @@ S = [
     + card("Burn down", "48 h to the reset, above the pace", "This vendor builds, at high effort.")
     + card("Dial down", "Below half of the pace", "Only lead, hard and security work, or reviews.")
     + card("Reserve", "10%, or 3% in a burn down", "No new threads.")
-    + '</div><p class="n">Enforced by a PreToolUse hook. A human override is logged.</p>',
+    + '</div><p class="n">Checked at each start. A human override is logged.</p>',
     "<h2>Dot without write access</h2>"
     + card("1. Ticket", "GitHub", "Claude writes it.", "blue")
     + card("2. Work", "Dot's own workspace", "Reads the public repository.", "amber")

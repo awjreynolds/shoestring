@@ -233,7 +233,7 @@ class World(unittest.TestCase):
 
 
 def dispatch_home(home):
-    """Give the private dispatcher's fuel guard the builder named in PLAN."""
+    """Give the start rules of the private dispatcher the builder named in PLAN."""
     file = home / ".config/shoestring/delegation.toml"
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text(
@@ -257,10 +257,7 @@ class TwoProjects(World):
         "loop/job_rows.py",
         "machine/shares.py",
         "delegation/policy.toml",
-        *(
-            f"delegation/{name}.py"
-            for name in ("policy", "fuel", "fuel_guard", "priority", "shell_words")
-        ),
+        *(f"delegation/{name}.py" for name in ("policy", "fuel", "thread", "priority")),
     )
 
     def setUp(self):

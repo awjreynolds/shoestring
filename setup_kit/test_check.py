@@ -5,9 +5,11 @@ import fcntl
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
+import tomllib
 import unittest
 from unittest import mock
 
@@ -17,7 +19,6 @@ from setup_kit import checks, clone, job, mac
 from setup_kit.stand_in import (
     BOTH,
     CLAUDE,
-    CODEX,
     CONFIG,
     GIGABYTE,
     JOB,
@@ -31,6 +32,7 @@ from setup_kit.stand_in import (
     usage,
 )
 
+WORKER = f"{CONFIG}/claude-worker.json"
 # These need a new Python, so the check loads them late.
 MODERN = {"tomllib", "apply", "edits", "checkout", "update", "project_list", "factory_settings"}
 MODERN |= {"fuel", "policy", "week"}
@@ -108,18 +110,57 @@ class AllThere(OnAMac):
                 self.assert_need("memory alarm", state, ".")
 
     def test_codex_skips_a_hook_that_nobody_trusts(self):
+        worker = json.loads(self.mac.read(T3))["providerInstances"]["codexWorker"]
+        hook = shlex.quote(shlex.split(worker["config"]["launchArgs"])[-1])
+        repair = f"codex -c {hook}, then type /hooks"
         for said in ("untrusted", "modified"):
             self.mac.trusts(said)
-            self.assert_need("guard in Codex", "missing", "skips it", "/hooks")
+            self.assert_need("worker guard of Codex", "missing", "skips it", repair)
+        self.mac.trusts("something new")
+        self.assert_need("worker guard of Codex", "cannot tell", "does not say")
         self.mac.tool("codex", READS["codex"])
-        self.assert_need("guard in Codex", "cannot tell", "does not say")
+        self.assert_need("worker guard of Codex", "cannot tell", "does not say")
+
+    def test_a_trusted_hook_that_does_not_run_is_not_ok(self):
+        for more in ({"enabled": False}, {"matcher": "Read"}):
+            self.mac.trusts("trusted", **more)
+            self.assert_need("worker guard of Codex", "missing", "switched off", "switch it on")
+
+    def claude_hook(self, change):
+        """Change the group of the hook in the settings of the Claude worker."""
+        name = f"{CONFIG}/claude-worker.json"
+        found = json.loads(self.mac.read(name))
+        change(found, found["hooks"]["PreToolUse"][0])
+        self.mac.write(name, json.dumps(found))
+
+    def test_a_hook_of_claude_must_look_at_every_shell_command(self):
+        name = "worker guard of Claude Code"
+        for good in ("Read|Bash", "*", "", "^Ba", None):
+            self.claude_hook(lambda _, group, to=good: group.update(matcher=to))
+            self.assert_need(name, "ok", "calls it")
+        for bad in ("Read", "BashOutput", "Bas", "^Read$", "("):
+            self.claude_hook(lambda _, group, to=bad: group.update(matcher=to))
+            self.assert_need(name, "missing", "before each shell command", "apply")
+        self.claude_hook(lambda _, group: group.update(matcher="Bash"))
+        self.claude_hook(lambda found, _: found.update(disableAllHooks=True))
+        self.assert_need(name, "missing", "before each shell command")
+        self.claude_hook(lambda found, _: found.pop("disableAllHooks"))
+        self.claude_hook(lambda _, group: group["hooks"][0].update({"if": "Bash(git *)"}))
+        self.assert_need(name, "missing", "before each shell command")
+
+    def test_a_broken_quote_in_the_hook_of_one_worker_stops_no_other_line(self):
+        command = 'python3 "broken/worker_guard.py'
+        self.claude_hook(lambda _, group: group["hooks"][0].update(command=command))
+        self.assert_need("worker guard of Claude Code", "cannot tell", "claudeWorker are broken")
+        self.assert_need("worker guard of Codex", "ok", "calls it")
 
     def test_a_hook_calls_a_guard_that_is_gone(self):
-        guard = self.mac.root / "delegation/fuel_guard.py"
+        guard = self.mac.root / "guard/worker_guard.py"
         guard.chmod(0)
-        self.assert_need("guard in Claude Code", "missing", "cannot be read")
+        self.assert_need("worker guard of Claude Code", "missing", "cannot be read")
         guard.unlink()
-        self.assert_need("guard in Claude Code", "missing", "is gone")
+        for name in ("Claude Code", "Codex"):
+            self.assert_need(f"worker guard of {name}", "missing", "is gone", "apply")
 
     def test_codex_cannot_start_with_a_server_that_is_gone(self):
         self.mac.tool("codex", {SERVERS: ("[]", 0)})
@@ -141,15 +182,21 @@ class AllThere(OnAMac):
         self.mac.tool("codex", {SERVERS: (rows.replace("cua_repl", "x") % "true", 0)})
         self.assert_need(name, "missing", "cannot start.*cua_repl", "take it out")
 
-    def test_the_second_guard_has_a_line_of_its_own(self):
-        found = json.loads(self.mac.read(CLAUDE))
-        del found["hooks"]["PreToolUse"][1]
-        self.mac.write(CLAUDE, json.dumps(found))
-        self.assert_need("never guard in Claude Code", "missing", "no hook calls it", "apply")
-        self.assert_need("guard in Claude Code", "ok", "calls it")
-        self.assert_need("never guard in Codex", "ok", "calls it")
-        (self.mac.root / "guard/never_guard.py").unlink()
-        self.assert_need("never guard in Codex", "missing", "is gone")
+    def test_a_worker_without_the_hook(self):
+        found = json.loads(self.mac.read(T3))
+        for name, title in (("claudeWorker", "Claude Code"), ("codexWorker", "Codex")):
+            found["providerInstances"][name]["config"]["launchArgs"] = "-c features.apps=false"
+            self.mac.write(T3, json.dumps(found))
+            self.assert_need(f"worker guard of {title}", "missing", f"no hook of {name}", "apply")
+        found["providerInstances"]["codexWorker"]["config"]["launchArgs"] = "-c 'open"
+        self.mac.write(T3, json.dumps(found))
+        self.assert_need("worker guard of Codex", "cannot tell", "are broken")
+
+    def test_a_hook_in_the_global_settings_is_no_hook_of_the_worker(self):
+        worker = json.loads(self.mac.read(WORKER))
+        self.mac.write(CLAUDE, json.dumps({"hooks": worker.pop("hooks")}))
+        self.mac.write(WORKER, json.dumps(worker))
+        self.assert_need("worker guard of Claude Code", "missing", "no hook of claudeWorker")
 
     def test_the_gauge_of_the_check_is_the_one_of_the_factory(self):
         """T3 Code read 60% long ago, and the gauge reads the files."""
@@ -184,8 +231,7 @@ class AllThere(OnAMac):
 
     def test_a_status_line_for_the_week(self):
         self.mac.path(JOB).unlink()
-        found = json.loads(self.mac.read(CLAUDE))
-        found["statusLine"] = {"command": "write week-left.txt week-reset.txt"}
+        found = {"statusLine": {"command": "write week-left.txt week-reset.txt"}}
         self.mac.write(CLAUDE, json.dumps(found))
         self.assert_need("week of Claude Code", "ok", "the status line writes it")
 
@@ -239,7 +285,7 @@ class SomethingMissing(OnAMac):
         self.assertIn("subscriptions: both vendors selected", done.stdout)
         self.assertNotIn("optional", done.stdout)
         lines = done.stdout.splitlines()
-        self.assertEqual(len(lines), 21)
+        self.assertEqual(len(lines), 19)
         for line in lines:
             self.assertRegex(line, r"^(ok|missing|cannot tell) +[^:]+: ")
             self.assertLessEqual(len(line.replace(str(self.mac.top), "")), 200, line)
@@ -281,8 +327,12 @@ class SomethingMissing(OnAMac):
     def test_a_key_is_no_subscription(self):
         self.mac.tool("claude", {"auth status --json": ('{"loggedIn": true}', 0)})
         self.mac.tool("codex", {"login status": ("Logged in using an API key", 0)})
-        self.assert_need("Claude Code", "cannot tell", "names no subscription")
-        self.assert_need("Codex", "cannot tell", "names no subscription")
+        for name, program, plan, status in (
+            ("Claude Code", "claude auth login", "Claude", "claude auth status"),
+            ("Codex", "codex login", "ChatGPT", "codex login status"),
+        ):
+            repair = f"{program}, choose the sign-in with {plan}, then check: {status}"
+            self.assert_need(name, "cannot tell", "names no subscription", repair)
 
     def test_a_tool_that_does_not_answer(self):
         self.mac.tool("t3", {"--version": ("t3 v0.1.18", 0), "usage limits": ("", None)})
@@ -358,12 +408,16 @@ subprocess.run = timed
         )
 
     def test_broken_settings_are_named_without_their_content(self):
-        for name in (T3, CLAUDE, CODEX):
-            self.mac.write(name, '{\n  "token": "secret" oops\n}')
+        self.mac.apply(BOTH)
+        broken = '{\n  "token": "secret" oops\n}'
+        self.mac.write(WORKER, broken)
+        self.assert_need("worker guard of Claude Code", "cannot tell", "line 2")
+        self.mac.write(CLAUDE, broken)
+        self.mac.write(T3, broken)
         done = self.mac.run("check", "--vendor", "both")
         self.assertNotIn("secret", done.stdout + done.stderr)
         needs = self.mac.needs()
-        for name in ("guard in Claude Code", "guard in Codex", "T3 instances codex, codexWorker"):
+        for name in ("week of Claude Code", "T3 instances codex, codexWorker"):
             self.assertEqual(needs[name]["state"], "cannot tell")
             self.assertIn("line 2", needs[name]["text"])
 
@@ -421,6 +475,7 @@ class SignIns(OnAMac):
         self.instance("claudeWorker", "claudeAgent", environment=rows)
         name = "Claude Code of claudeWorker"
         self.assert_need(name, "cannot tell", "^unknown: ANTHROPIC_API_KEY in", "claude auth")
+        self.assert_need(name, "cannot tell", "^unknown", "to try again alone does not help. Take")
         self.assertNotIn("secret", self.mac.run("check").stdout)
         self.instance("claudeWorker", "claudeAgent", environment=rows[1:])
         self.assert_need("Claude Code", "ok", "signed in")
@@ -532,11 +587,14 @@ class Rules(unittest.TestCase):
 
     def test_the_hook_names_its_file_also_with_odd_signs_in_the_path(self):
         for name in ("a b", "it's", "$HOME", '"x"', "back\\slash"):
-            guard = mac.Path("/top") / name / "fuel_guard.py"
+            guard = mac.Path("/top") / name / "worker_guard.py"
             with self.subTest(name=name):
-                one = mac.GUARDS[0]._replace(file=guard)
-                command = mac.hook(one)["hooks"][0]["command"]
-                self.assertEqual(mac.guard_file(command, one), guard)
+                with mock.patch.object(mac, "GUARD", guard):
+                    command, words = mac.guard_command(), mac.codex_hook()
+                self.assertEqual(mac.worker_hook("openai", words), command)
+                value = tomllib.loads(shlex.split(words)[1])["hooks"]["PreToolUse"][0]
+                self.assertEqual(value["hooks"][0]["command"], command)
+                self.assertEqual(mac.guard_file(command), guard)
                 echo = command.replace("[ ! -f", "[").replace("[ ! -r", "[")
                 echo = echo.replace(" ]", " = x ]").replace("python3 -B", "printf %s")
                 said = subprocess.run(

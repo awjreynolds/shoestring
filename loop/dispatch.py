@@ -246,8 +246,8 @@ def choice(item, provider, plan):
 
 def start(item, provider, plan):
     """Start one job in its own worktree. A job without a base starts from the work branch."""
-    import fuel_guard
     import policy
+    import thread
 
     worker = plan["workers"].get(provider)
     if not worker:
@@ -275,7 +275,7 @@ def start(item, provider, plan):
         *("--worktree", base, "--branch", item["branch"], "--json"),
     ]
     try:
-        refused = fuel_guard.refusal(command[3:], plan, policy.machine())
+        refused = thread.refusal(command[3:], plan, policy.machine())
     except factory_settings.Refused as error:
         refused = str(error).removeprefix("REFUSED: ")
     if refused:
@@ -357,8 +357,8 @@ def show_paths():
 
 def may_start():
     """Load what `start` needs. Without it every job would fail, one after the other."""
-    import fuel_guard  # noqa: F401 - only whether it loads
     import policy  # noqa: F401 - only whether it loads
+    import thread  # noqa: F401 - only whether it loads
 
 
 def main():

@@ -144,6 +144,6 @@ If the gauge cannot read any allowance for a vendor, the dispatcher waits.
 
 - The [build queue](../machine/README.md) limits builds. The queue holds a slot until the last process in the group ends. The queue does not count processes outside the group.
 - After a restart of the Mac, run `python3 machine/watch-memory.py start` in the Shoestring checkout. Without the memory alarm, the queue starts no builds.
-- The [guard](../guard/README.md) refuses specific shell commands. A worktree does not isolate a worker from your accounts.
+- The [guard](../guard/README.md) refuses specific shell commands of workers. A worktree does not isolate a worker from your accounts.
 - For private projects, ordinary checks on GitHub use your account minutes. The author tested a single vendor and a private repository with local substitutes for external services.
 - To see open questions, enter `overview`. To stop new work, enter `Finish`. The lead saves [a prompt for the next session](../orchestrator/README.md#stop-and-go-on-later).

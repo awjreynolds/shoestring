@@ -490,7 +490,7 @@ class Files(unittest.TestCase):
 
     def test_what_the_dispatcher_loads_late_counts_and_other_programs_do_not(self):
         names = {path.name for path in own_code.files(HERE / "dispatch.py", HERE.parent)}
-        self.assertLessEqual({"dispatch.py", "rounds.py", "fuel_guard.py", "policy.py"}, names)
+        self.assertLessEqual({"dispatch.py", "rounds.py", "thread.py", "policy.py"}, names)
         self.assertFalse(names & {"stream.py", "merge-when-green.py", "hosted.py", "land.py"})
 
 
@@ -526,8 +526,8 @@ class MayStart(unittest.TestCase):
         for name in ("factory_settings.py", "safe_write.py"):
             shutil.copy(HERE.parent / name, code)
         self.assertEqual(self.trial(code / "loop/dispatch.py"), "")
-        (code / "delegation/fuel_guard.py").unlink()
-        self.assertIn("No module named 'fuel_guard'", self.trial(code / "loop/dispatch.py"))
+        (code / "delegation/thread.py").unlink()
+        self.assertIn("No module named 'thread'", self.trial(code / "loop/dispatch.py"))
 
     def test_the_watcher_refuses_a_call_that_it_does_not_know(self):
         self.assertNotEqual(self.trial(HERE / "stream.py", "--other"), "")

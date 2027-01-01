@@ -39,7 +39,10 @@ ONE_VENDOR = (
     "of the same vendor does and each report says so; and nothing takes over when the week is "
     "used up. The setup goes on."
 )
-TRUST = "Codex runs a new hook only after you trust it: run codex, type /hooks, trust each new one."
+TRUST = (
+    "Codex runs the hook of its worker only after you trust it once. Run this, type /hooks and "
+    "trust it: {}"
+)
 
 
 def answers(path):
@@ -344,6 +347,7 @@ def plan_worker_file(plan, folders):
     }
     if names:
         slim["enabledPlugins"] = dict.fromkeys(sorted(names), False)
+    slim["hooks"] = mac.claude_hooks()
     file, text = plan.file(mac.config() / "claude-worker.json"), json.dumps(slim, indent=2) + "\n"
     old = file.mine("whole")
     if file.text == text:
@@ -356,11 +360,22 @@ def plan_worker_file(plan, folders):
     return file.path
 
 
+def codex_signed_in(rows, held):
+    """Refuse unless each selected instance of Codex is surely signed in with a subscription."""
+    rows = [row for row in rows if row["vendor"] == "openai"]
+    for seat, names in checks.ways(rows, held).items():
+        need = checks.signed_in(seat, ", ".join(names))
+        if need.state == checks.MISSING:
+            raise Refused(f"REFUSED: {need.name}: {need.text}. Repair: {need.repair}")
+        if need.state != checks.OK:
+            raise Refused(
+                f"REFUSED: {need.name}: {need.text}. Codex needs a sign-in with a ChatGPT "
+                f"subscription. To do: {need.repair}"
+            )
+
+
 def codex_arguments(instances, lead):
     """Return the launch arguments of a slim Codex worker, with the servers of the user off."""
-    need = checks.signed_in(mac.seat("openai", instances, lead), lead)
-    if need.state == checks.MISSING:
-        raise Refused(f"REFUSED: {lead}: {need.text}. Repair: {need.repair}")
     known = mac.codex_servers(instances, lead)
     if known is None:
         raise Refused(
@@ -369,7 +384,7 @@ def codex_arguments(instances, lead):
         )
     on = [name for name, live in known.items() if live and re.fullmatch(r"[\w-]+", name)]
     words = [f"mcp_servers.{name}.enabled=false" for name in sorted(on)] + CODEX_OFF.split()
-    return " ".join(f"-c {word}" for word in words)
+    return " ".join([*(f"-c {word}" for word in words), mac.codex_hook()])
 
 
 def plan_instance(plan, row, arguments):
@@ -405,27 +420,9 @@ def plan_instance(plan, row, arguments):
         plan.notes.append(f"T3 Code has a {row['worker']} already. It stays as it is.")
         return
     file.put(path, wanted, old)
-
-
-def plan_hook(plan, vendor, folder, guard):
-    """Write the hook of one guard into the settings of one vendor."""
-    file, known, group = plan.file(folder / VENDORS[vendor].hooks), VENDORS[vendor], mac.hook(guard)
-    calls, path = mac.guards(file.json(), guard), ["hooks", "PreToolUse", edits.ITEM]
-    old = file.mine("json", path, guard.file.name)
-    if group["hooks"][0]["command"] in calls:
-        return
-    if not guard.file.exists():
-        plan.notes.append(
-            f"No hook for {known.title}: this version of the factory brings no {guard.file.name}. "
-            "Update the factory, then apply again."
-        )
-        return
-    if calls and not (old and file.removable(old) is not None):
-        plan.notes.append(f"{file.path} calls a {guard.file.name} already. It stays as it is.")
-        return
-    file.put(path, group, old)
-    if vendor == "openai" and TRUST not in plan.notes:
-        plan.notes.append(TRUST)
+    before = str(mac.table(now, "config").get("launchArgs"))
+    if row["vendor"] == "openai" and mac.codex_hook() not in before:
+        plan.notes.append(TRUST.format(mac.trust_command(held, row["lead"])))
 
 
 def plan_week(plan, rows, held, folder):
@@ -437,7 +434,7 @@ def plan_week(plan, rows, held, folder):
     file, seat = plan.file(path), mac.seat("anthropic", held, rows[0]["lead"])
     old = file.mine("whole")
     if file.before is None:
-        if job.status_line(plan.file(folder / VENDORS["anthropic"].hooks).json(), ours=bool(old)):
+        if job.status_line(plan.file(folder / "settings.json").json(), ours=bool(old)):
             plan.notes.append("The status line of Claude Code writes its week, so no job does.")
             return
     elif not old or file.removable(old) is None:
@@ -482,6 +479,7 @@ def make_plan(asked):
             if program != known.tool:
                 repair = f"T3 Code names {program} for {row['lead']}: {checks.T3_PROVIDERS}"
             raise Refused(f"REFUSED: {known.title} is missing. {repair}")
+    codex_signed_in(rows, held)
     homes = {(r["vendor"], mac.folder(r["vendor"], held, r["lead"])): None for r in rows}
     claude = [folder for vendor, folder in homes if vendor == "anthropic"]
     file = plan_worker_file(plan, claude) if claude else None
@@ -491,9 +489,6 @@ def make_plan(asked):
         else:
             arguments = codex_arguments(held, row["lead"])
         plan_instance(plan, row, arguments)
-    for vendor, folder in homes:
-        for guard in mac.GUARDS:
-            plan_hook(plan, vendor, folder, guard)
     if claude:
         plan_week(plan, [row for row in rows if row["vendor"] == "anthropic"], held, claude[0])
     plan_clone(plan)

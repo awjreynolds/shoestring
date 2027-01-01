@@ -1,14 +1,14 @@
-"""The guard, a hook of Claude Code before each shell command.
+"""Start a thread of T3 Code, or write to one, when the gauge and the policy allow it.
 
-usage: python3 fuel_guard.py [--logs FOLDER]
-It refuses a `t3 thread start` against the gauge and the policy, and a `t3 thread send` to a thread
-whose cache is gone. A start, or a `t3 thread configure` that names a model, must name its effort.
-The project of a start is that of its folder, for the project that goes first.
-FUEL_REASON='the order of the user' in front of the command passes it, except for a missing effort.
-FOLDER keeps refusals.log and fuel-overrides.log. Without it they lie beside the local file.
+usage: thread.py start [--order 'WORDS'] ...    with the words of `t3 thread start`
+       thread.py send [--order 'WORDS'] ...     with the words of `t3 thread send`
+It refuses a start against the gauge and the policy, and a message to a thread whose cache is gone.
+Else it runs t3 with the same words and the same input. The project of a start is that of its
+folder, for the project that goes first.
+WORDS are what the user ordered: they pass each rule, except that a start names its effort.
+refusals.log and fuel-overrides.log lie beside the local file of the policy.
 """
 
-import argparse
 import json
 import os
 import re
@@ -24,12 +24,10 @@ import fuel
 import policy
 import priority
 from policy import VENDORS
-from shell_words import flat, steps
 
 import safe_write
 
-REASON = "FUEL_REASON="
-ASSIGNMENT = re.compile(r"[A-Za-z_]\w*\+?=")
+ORDER = "--order"
 UNNAMED = "name the effort: "
 COLD_MINUTES = 50
 ENDED = {"completed", "failed", "interrupted", "idle"}
@@ -61,25 +59,18 @@ class Start(NamedTuple):
         return f"{VENDORS[self.who.vendor].option}={candidate.effort}"
 
 
-# The options of `t3 thread start` that take no value.
-FLAGS = {"--generate-title", "--wait", "--json"}
+# The options of `t3 thread start` and `t3 thread send` that take no value.
+FLAGS = {"--generate-title", "--wait", "--json", "--fresh"}
 
 
-def commands(command, folder):
-    """Return each simple command without its assignments, with its reason and its folder."""
-    outside = []
-    for step in steps(command):
-        if step == "open":
-            outside.append(folder)
-        elif step == "close" and outside:
-            folder = outside.pop()
-        words, reason = [flat(word) for word in step] if isinstance(step, list) else [], ""
-        while words and ASSIGNMENT.match(words[0]):
-            word = words.pop(0)
-            reason = word.removeprefix(REASON) if word.startswith(REASON) else reason
-        if words[:1] == ["cd"] and len(words) > 1:
-            folder = os.path.join(folder, os.path.expanduser(words[-1]))
-        yield words, reason, folder
+def ordered(words):
+    """Return the words for t3, and the order of the user among them or None."""
+    for at, word in enumerate(words):
+        flag, joined, value = word.partition("=")
+        if flag == ORDER:
+            rest = words[at + 1 :] if joined else words[at + 2 :]
+            return words[:at] + rest, value if joined else "".join(words[at + 1 : at + 2])
+    return words, None
 
 
 def unvalued(words):
@@ -89,15 +80,6 @@ def unvalued(words):
         if not value:
             yield word
         value = not value and word.startswith("--") and "=" not in word and word not in FLAGS
-
-
-def orders(command, verb, folder="."):
-    """Return each `t3 thread VERB` that the shell would run: its words, reason and folder."""
-    return [
-        (words[3:], reason, place)
-        for words, reason, place in commands(command, folder)
-        if words[:3] == ["t3", "thread", verb] and not {"--help", "-h"} & set(unvalued(words[3:]))
-    ]
 
 
 def values(words, name):
@@ -268,28 +250,9 @@ def refusal(words, now_plan, machine):
     return open_refusal(start, now_plan, machine)
 
 
-def check(command, plan_for, machine, folder="."):
-    """Return the refusals of all starts in one command, and the reasons given to pass.
-
-    Args:
-        command: The shell command.
-        plan_for: Returns the plan of the gauge for a start in a folder.
-        machine: The table that holds here.
-        folder: Where the command runs.
-    """
-    refusals, reasons = [], []
-    for words, reason, place in orders(command, "start", folder):
-        project = next((word for word in unvalued(words) if not word.startswith("--")), "")
-        if reason:
-            reasons.append(reason)
-            found = effort_refusal(words, machine)
-        else:
-            found = refusal(
-                words, plan_for(os.path.join(place, os.path.expanduser(project))), machine
-            )
-        if found:
-            refusals.append(found)
-    return refusals, reasons
+def first(words):
+    """Return the first word that is no option: the project of a start, the thread of a message."""
+    return next((word for word in unvalued(words) if not word.startswith("--")), "")
 
 
 def show(thread):
@@ -301,71 +264,45 @@ def show(thread):
     return json.loads(run.stdout)["thread"] if run.returncode == 0 else None
 
 
-def cold(command, now, look=show):
-    """Return why messages would wake a thread whose cache is gone, and the reasons to pass."""
-    refusals, reasons = [], []
-    for words, reason, _ in orders(command, "send"):
-        if reason:
-            reasons.append(reason)
-            continue
-        name = words[0] if words else ""
-        thread = look(name)
-        if thread is None:
-            unknown = name or "this thread"
-            refusals.append(f"T3 does not know {unknown}: write the thread id itself")
-        elif thread["status"] in ENDED:
-            idle = (now - datetime.fromisoformat(thread["updatedAt"]).timestamp()) / 60
-            if idle > COLD_MINUTES:
-                refusals.append(
-                    f"{thread['title']} ended {idle:.0f} minutes ago and its cache is gone: "
-                    "start a fresh thread from its report and branch"
-                )
-    return refusals, reasons
+def cold(name, now, look=show):
+    """Return why a message would wake a thread whose cache is gone, or an empty string."""
+    thread = look(name)
+    if thread is None:
+        return f"T3 does not know {name or 'this thread'}: write the thread id itself"
+    idle = (now - datetime.fromisoformat(thread["updatedAt"]).timestamp()) / 60
+    if thread["status"] not in ENDED or idle <= COLD_MINUTES:
+        return ""
+    return (
+        f"{thread['title']} ended {idle:.0f} minutes ago and its cache is gone: "
+        "start a fresh thread from its report and branch"
+    )
 
 
-def judged_starts(command, starts, folder):
-    """Judge the starts by the gauge. A gauge without an answer refuses each start without order."""
+def judged_start(words, order):
+    """Judge a start by the gauge. Without an answer of the gauge only an order passes."""
     machine = None
     try:
         machine = policy.machine()
+        if order:
+            return effort_refusal(words, machine)
+        place = Path.cwd() / os.path.expanduser(first(words))
         read = fuel.readings(machine.subscriptions, Path.home())
-        now = time.time()
-
-        def plan_for(place):
-            return fuel.plan(machine, read, now, priority.before(place))
-
-        return check(command, plan_for, machine, folder)
+        now_plan = fuel.plan(machine, read, time.time(), priority.before(place))
+        return refusal(words, now_plan, machine)
     except (OSError, ValueError, KeyError, SystemExit) as error:
-        reasons = [reason for _, reason, _ in starts if reason]
-        why = str(error).removeprefix("REFUSED: ")
-        bare = len(reasons) < len(starts)
-        found = [f"the fuel gauge gives no plan ({why})"] if bare else []
-        unnamed = (effort_refusal(words, machine) for words, reason, _ in starts if reason)
-        return found + [one for one in unnamed if one], reasons
+        if order:
+            return effort_refusal(words, machine)
+        return f"the fuel gauge gives no plan ({str(error).removeprefix('REFUSED: ')})"
 
 
-def judged_changes(command):
-    """Judge each `t3 thread configure` that names a model."""
-    changes = [
-        (words, reason)
-        for words, reason, _ in orders(command, "configure")
-        if next(values(words, "model"), None) is not None
-    ]
-    if not changes:
-        return [], []
+def judged_message(words, order):
+    """Judge a message by its thread."""
+    if order:
+        return ""
     try:
-        machine = policy.machine()
-    except (OSError, ValueError, KeyError, SystemExit):
-        machine = None
-    found = (effort_refusal(words, machine) for words, _ in changes)
-    return [one for one in found if one], [reason for _, reason in changes if reason]
-
-
-def judged_messages(command):
-    try:
-        return cold(command, time.time())
+        return cold(first(words), time.time())
     except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
-        return [f"T3 gives no answer about the thread ({error!r})"], []
+        return f"T3 gives no answer about the thread ({error!r})"
 
 
 def note(file, line):
@@ -379,38 +316,38 @@ def note(file, line):
 
 def refused_text(found):
     """Say what was refused. A missing effort gets no advice to override, as nothing passes it."""
-    said = f"Refused by fuel_guard.py: {'; '.join(found)}. Rules: {policy.HERE / 'README.md'}."
-    if all(one.startswith(UNNAMED) for one in found):
+    said = f"Refused by thread.py: {found}. Rules: {policy.HERE / 'README.md'}."
+    if found.startswith(UNNAMED):
         return said
-    advice = "FUEL_REASON='<their order>' t3 thread ..."
-    return f"{said} Only when the user ordered something else: {advice}"
+    return f"{said} Only when the user ordered something else: {ORDER} '<their order>'"
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--logs", type=Path, default=policy.local_file().parent)
-    logs = parser.parse_args().logs
-    asked = json.load(sys.stdin)
-    command = asked.get("tool_input", {}).get("command", "")
-    starts, folder = orders(command, "start"), asked.get("cwd") or "."
-    if not starts and not orders(command, "send") and not orders(command, "configure"):
-        return 0
-    refusals, reasons = judged_starts(command, starts, folder) if starts else ([], [])
-    changed, ordered = judged_changes(command)
-    asleep, allowed = judged_messages(command)
-    stamp = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime())
-    if refusals or changed or asleep:
-        print(refused_text(refusals + changed + asleep), file=sys.stderr)
-        broken = {"thread start": refusals, "thread configure": changed, "cold thread": asleep}
-        for rule in [name for name, found in broken.items() if found]:
-            row = (stamp, "refused", "fuel_guard", rule, asked.get("cwd") or "-")
-            note(logs / "refusals.log", "\t".join(" ".join(word.split()) for word in row))
-        return 2
-    for reason in reasons + ordered + allowed:
-        minute = f"{stamp[:16]} UTC"
-        note(logs / "fuel-overrides.log", f"{minute} {' '.join(reason.split())}")
-    return 0
+JUDGES = {"start": ("thread start", judged_start), "send": ("cold thread", judged_message)}
+
+
+def run(verb, words):
+    """Judge one call, write its line into a log, and become t3 when it may run."""
+    words, order = ordered(words)
+    if not {"--help", "-h"} & set(unvalued(words)):
+        if order is not None and (not order.strip() or order.startswith("--")):
+            sys.exit(f"{ORDER} needs the words of the user: {ORDER} 'WORDS'")
+        rule, judge = JUDGES[verb]
+        stamp, logs = time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()), policy.local_file()
+        if found := judge(words, order):
+            print(refused_text(found), file=sys.stderr)
+            row = (stamp, "refused", "thread.py", rule, str(Path.cwd()))
+            note(logs.with_name("refusals.log"), "\t".join(" ".join(one.split()) for one in row))
+            return 2
+        if order:
+            line = f"{stamp[:16]} UTC {' '.join(order.split())}"
+            note(logs.with_name("fuel-overrides.log"), line)
+    try:
+        os.execvp("t3", ["t3", "thread", verb, *words])
+    except OSError as error:
+        return f"t3 cannot run: {error}. Install the command of T3 Code: python3 -B setup.py check"
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    if sys.argv[1:2] in ([verb] for verb in JUDGES):
+        sys.exit(run(sys.argv[1], sys.argv[2:]))
+    sys.exit(__doc__)

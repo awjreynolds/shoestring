@@ -24,9 +24,9 @@ To see the modes on your Mac, run `t3 thread list --json` in the folder of your 
 
 ## Controls and their limits
 
-- **Guard.** The [guard](guard/README.md) reads the text of shell commands in the folders that it knows. It refuses `pkill`, `killall` and some commands that delete files.
-  - It does not read the contents of a script. It has no rule against `gh pr merge` or a forced push. If the guard is missing or has an error, it refuses nothing.
-  - Codex does not use the guard until you trust it. To trust it, use `/hooks` in Codex.
+- **Guard.** The [guard](guard/README.md) reads the text of the shell commands of workers. It refuses `pkill`, `killall` and some commands that delete folders. It prevents mistakes. It is not a lock.
+  - It does not read the commands of the lead or of your own sessions. It does not read the contents of a script. It has no rule against `gh pr merge` or a forced push. If the guard is missing or has an error, it refuses nothing.
+  - A Codex worker does not use the guard until you trust it. The [setup](setup.md) gives you the command for this.
 - **Hand-over.** This program runs the check of your project. Then it pushes the branch and opens a pull request. A worker can push without it.
   - It looks for private words in the pull request text, the commit messages and the lines that the full branch adds.
   - **It does not examine earlier versions of a file.** If one commit adds a secret and the next commit removes it, the push sends the secret to GitHub.

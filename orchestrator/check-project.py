@@ -430,15 +430,11 @@ def main():
     if sys.argv[1:]:
         raise SystemExit(__doc__)
     found = factory_settings.read(file, {})
-    if why := factory_settings.push_fault(found):
-        sys.exit(f"NO  {file}: {why}")
     lead = found.get("lead")
     # The full look below refuses a missing key before it can say which lines to add.
     if "hosted" in found and isinstance(lead, dict) and "children" not in lead:
         sys.exit("\n".join(f"NO  {text}" for _, text in long_checks(found, file)))
     settings = kit.own(file)
-    if "before_push" not in settings:
-        print("ok  no before_push command configured")
     import rounds
 
     with rounds.gate() as gate:

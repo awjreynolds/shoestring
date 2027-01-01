@@ -49,13 +49,6 @@ words = "PLACE/words.txt"
 """
 # Programs that read the settings of a project without a word for it on the command line.
 READERS = {
-    "guard/projects.py": """import sys
-sys.path[:0] = [sys.argv[1], sys.argv[1] + "/guard"]
-import projects
-own = projects.own(sys.argv[2])
-print(own)
-sys.exit(own.push_error or not own.checkout)
-""",
     "project_list.py": """import collections, sys, tomllib
 sys.path.insert(0, sys.argv[1])
 import project_list

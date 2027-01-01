@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 from pathlib import Path
 from unittest import mock
 
@@ -113,8 +114,7 @@ class Mac:
             (self.root / name).mkdir()
         for name in PROGRAMS:
             shutil.copy(ROOT / name, self.root / name)
-        (self.root / "delegation/fuel_guard.py").write_text("print('guard')\n")
-        (self.root / "guard/never_guard.py").write_text("print('never')\n")
+        (self.root / "guard/worker_guard.py").write_text("print('guard')\n")
         self.variables = {}
         for name, answers in READS.items():
             self.tool(name, answers)
@@ -156,15 +156,20 @@ class Mac:
         answers = self.top / "answers" / name
         answers.write_text(f'echo "{name} $*" >> {self.top}/calls.txt\n{body}\n')
 
-    def trusts(self, status):
-        """Let Codex say this about each hook in its file."""
-        hooks = json.loads(self.read(CODEX))["hooks"]["PreToolUse"]
-        rows = [{"command": one["hooks"][0]["command"], "trustStatus": status} for one in hooks]
+    def trusts(self, status, enabled=True, matcher="Bash"):
+        """Let Codex say this about the hook in its launch options, and nothing without one."""
+        workers = json.loads(self.read(T3))["providerInstances"]
+        words = shlex.split(workers["codexWorker"]["config"]["launchArgs"])
+        value = next(word for word in words if word.startswith("hooks."))
+        hook = tomllib.loads(value)["hooks"]["PreToolUse"][0]["hooks"][0]
+        row = {"command": hook["command"], "trustStatus": status, "enabled": enabled}
+        rows = [row | {"eventName": "preToolUse", "matcher": matcher}]
         said = self.top / "hooks.txt"
         said.write_text(json.dumps({"id": 2, "result": {"data": [{"hooks": rows}]}}) + "\n")
         rest = "\n".join((self.top / "answers/codex").read_text().splitlines()[1:])
         loop = f"while read line; do case $line in *hooks/list*) /bin/cat {said} ;; esac; done"
-        self.script("codex", f'if [ "$1" = app-server ]; then {loop}; exit 0; fi\n{rest}')
+        asked = f'case "$*" in "app-server "*{shlex.quote(value)}*) {loop}; exit 0 ;; esac'
+        self.script("codex", f"{asked}\n{rest}")
 
     def weeks(self, left=41, age=0):
         """Write the week files as they are after a reading so many seconds ago."""

@@ -811,7 +811,7 @@ test = "loop/test_runners.py Limit.test_a_trial_of_new_code_refuses_a_project_th
 [[fault]]
 name = "a trial does not load what the dispatcher loads late"
 file = "loop/dispatch.py"
-old = '''    import fuel_guard  # noqa: F401 - only whether it loads
+old = '''    import thread  # noqa: F401 - only whether it loads
 '''
 new = ""
 test = "loop/test_own_code.py MayStart.test_the_dispatcher_loads_what_it_needs_for_the_first_job"
