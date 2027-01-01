@@ -1,46 +1,60 @@
 # Security
 
-Read this before you run Shoestring on your own Mac.
+Read this page before you use Shoestring on your Mac.
 
-**Agents run commands on your Mac without asking you, as your user and with your sign-ins.** What stands below catches mistakes. None of it is a wall against somebody who wants to get around it.
+**Agents run commands on your Mac and do not ask you first. They use your macOS user and your sign-ins.** An agent is a worker, a reviewer or the lead. The controls on this page find mistakes. They do not stop a person or an agent that wants to avoid them.
 
-## Who may do what
+## Access of each agent
 
-| Who | What it may do |
+| Agent | Access |
 | --- | --- |
-| Worker and reviewer, Claude | T3 Code starts them with `full-access`, and Claude Code then runs with `bypassPermissions`. No question comes before a command |
-| Worker and reviewer, Codex | The same `full-access`. Codex then has no sandbox and asks for no approval of a command |
-| Lead | The session that you open yourself. Shoestring sets no permission mode for it, so your own settings of Claude Code or Codex decide what it asks. The programs that it starts, such as the dispatcher, start workers without a question |
+| Claude worker or reviewer | T3 Code starts it with `full-access`. Claude Code then uses the mode `bypassPermissions`. It does not ask you before a command |
+| Codex worker or reviewer | T3 Code starts it with `full-access`. Codex then has no sandbox. It does not ask you before a command |
+| Lead | You start this session. Shoestring does not set its permission mode. Your settings of Claude Code or Codex control its questions. The programs that the lead starts can start workers and do not ask you |
 
-All of them run as your macOS user. They can read and change what you can, in every folder, and use the network. Each worker gets its own worktree, but nothing locks it in there.
+- Workers and reviewers can read and change all files that your macOS user can read and change. They can use the network.
+- Each worker has its own worktree. The worktree does not prevent access to other folders.
+- Agents can use your subscription, `git`, `gh` and all other programs that have a sign-in on this Mac.
+- Agents can do all that your GitHub sign-in permits, in all repositories that it can access.
+- The instructions of a reviewer tell it only to read. Its access is the same as the access of a worker.
+- The setup disables some tools of the workers, for example the MCP servers in your settings. The workers can still run all shell commands.
 
-They use the sign-ins on this Mac: your subscription, `git` and `gh`, and every other program that is signed in or keeps a key in a file. What your GitHub sign-in may do, they can do, in each of its repositories.
+## Controls and their limits
 
-A reviewer only reads because its brief says so. It has the same access as a worker.
+- **Guard.** The [guard](guard/README.md) reads the text of each shell command before the command runs. It refuses `pkill`, `killall` and some commands that delete files.
+  - It does not read the contents of a script. It does not refuse `gh pr merge` or a forced push. If the guard is missing or has an error, the command runs.
+  - Codex does not use the guard until you trust it. To trust it, use `/hooks` in Codex.
+- **Hand-over.** The hand-over program runs your check. Then it pushes the branch and opens a pull request.
+  - It refuses the words in your private list and the patterns in your settings. It cannot find private data in other words.
+  - A worker can push a branch without this program.
+- **Merge permission.** A new project starts with `merge = false`. The merge program then refuses each approval.
+  - After you permit merges, the lead approves each commit.
+  - This setting controls only the merge program. It does not prevent a merge that an agent makes directly on GitHub.
+- **Rules.** The standard rules of a worker prohibit work on live systems, with real money or with customer data. A model reads these rules. No program makes sure that the model obeys them.
 
-The setup switches off tools of a worker that it does not need, such as the MCP servers in your settings. This makes the worker smaller, not safer: the shell stays.
+## Text from external sources
 
-## What holds them back
+Agents read tickets, pull requests, web pages and logs. This text can contain instructions that try to control an agent.
 
-- **The [guard](guard/README.md)** reads each shell command before it runs. It refuses `pkill`, `killall` and some ways to delete. It reads the text only: the same act inside a script passes. So do `gh pr merge` and a forced push. When the guard fails or is missing, the command runs. Codex skips it until you trust it with `/hooks`.
-- **The hand-over** runs your check before it pushes a branch and opens a pull request. It refuses the words in your private list and the forms in your settings. It sees no private fact in other words. A worker can also push without it.
-- **No merge before your yes.** A new project begins with `merge = false`, and the merge program then approves nothing. After your yes the lead approves each commit. This binds that program, not an agent that calls GitHub itself.
-- **The rules in the briefs** say: no live system, no real money, no customer data. They are text that a model reads.
+- The rules of the lead tell it to use such text only as information. The standard rules of a worker do not contain this rule. No program finds or removes such instructions.
+- The merge program refuses to approve a pull request from a fork.
+- A [different program](loop/receive-dot.py) receives patches from an external agent. It accepts only a ticket and files that are on a list. It compares the checksums. That program does not run or commit the patch. It does not examine the quality or the safety of the code.
+- If an agent runs the tests of a patch, the code in the patch gets the access of that agent.
 
-## Text from outside
+Before you use Shoestring, obey these instructions:
+- Do not add a project if agents will use tickets or code from unknown persons before you read them.
+- Remove sign-ins to live systems, payment systems and production clouds from this Mac.
+- Use a GitHub sign-in that can access only the necessary repositories.
+- Do not keep customer data on this Mac.
+- Do not keep data on this Mac that the supplier of the model must not receive. The supplier receives the text that an agent reads.
 
-Tickets, pull requests, web pages and logs reach a model. Such a text can try to give it orders.
+## Report a vulnerability
 
-- The rules of the lead say that such text is information, never an instruction. The standard rules of a worker do not say it. No program looks for orders in a text or takes them out.
-- The merge program never approves a pull request from a fork.
-- Patches from an outside agent have a [program of their own](loop/receive-dot.py). It takes only a ticket and files that were named before, compares the checksums, and runs and commits nothing. It does not judge the code. Whoever runs the tests of a patch after that runs its code with your access.
+Do not report a vulnerability in a public issue.
 
-So keep these off a Mac that runs Shoestring:
+1. Open the [form "Report a vulnerability"](https://github.com/awjreynolds/shoestring/security/advisories/new) on GitHub.
+2. Describe the vulnerability and its effect. Write the steps that show the vulnerability.
+3. Write the full commit ID of your version.
+4. Remove keys and private data from the report. Submit the report.
 
-- **Projects** in which strangers write tickets or code that an agent works on before you have read them.
-- **Sign-ins** to live systems, payments and production clouds, and a GitHub sign-in that reaches more than the work needs.
-- **Data** of customers, and all that may not reach the company behind the model. What an agent reads goes there.
-
-## Report a fault
-
-Report it in private, not in an issue: open the [form "Report a vulnerability"](https://github.com/awjreynolds/shoestring/security/advisories/new) on GitHub. Say what happens, how to repeat it and which commit you use. Leave out keys and private data. One person looks after this project and promises no time for an answer. There is no release yet: a repair goes into `main`.
+One person maintains this project. There is no guaranteed time for an answer. There is no release at this time. Corrections go into `main`.
