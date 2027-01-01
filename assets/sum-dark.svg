@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="176" viewBox="0 0 720 176" font-family="system-ui, sans-serif" font-size="32" font-weight="650">
+  <title>The sum must stay below two. Each branch passes alone. The joined tree fails.</title>
+  <style>
+    .branch { color:#50d9ac; fill:#10362e }
+    .total { color:#ff9b94; fill:#391f29 }
+    .line { fill:none; stroke:#8c9caf; stroke-width:5 }
+    .box { stroke:currentColor; stroke-width:4 }
+    .label { fill:currentColor }
+  </style>
+  <g class="line">
+    <path d="M302 41h31c40 0 32 47 72 47h26M302 135h31c40 0 32-47 72-47"/>
+    <path d="m418 75 15 13-15 13" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g class="branch">
+    <rect class="box" x="4" y="4" width="296" height="74" rx="14"/>
+    <rect class="box" x="4" y="98" width="296" height="74" rx="14"/>
+    <path d="m24 41 10 10 19-22M24 135l10 10 19-22" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <text class="label" x="73" y="52">Branch A</text>
+    <text class="label" x="73" y="146">Branch B</text>
+    <text class="label" x="248" y="53" text-anchor="middle" font-weight="800">+1</text>
+    <text class="label" x="248" y="147" text-anchor="middle" font-weight="800">+1</text>
+  </g>
+  <g class="total">
+    <rect class="box" x="452" y="19" width="264" height="138" rx="14"/>
+    <text class="label" x="584" y="70" text-anchor="middle">Joined tree</text>
+    <path d="m484 99 23 23m-23 0 23-23" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="7"/>
+    <text class="label" x="610" y="125" text-anchor="middle" font-size="42" font-weight="800">1 + 1 = 2</text>
+  </g>
+</svg>

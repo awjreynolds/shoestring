@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="246" viewBox="0 0 360 246" font-family="system-ui, sans-serif" font-size="16" fill="#152232">
+  <title>The memory alarm stops new builds until memory recovers. Projects share the slots.</title>
+  <style>
+    .paper { fill:#f6f8fa; stroke:#ccd5df }
+    .title { font-size:22px; font-weight:750 }
+    .status { font-size:15px; font-weight:600; fill:#48576e; text-anchor:end }
+    .line { stroke:#8998a9; stroke-width:2.5; fill:none }
+    .back { color:#1d57b1; fill:currentColor; font-weight:600 }
+    .wire { stroke:currentColor; stroke-width:2.5; fill:none; stroke-linejoin:round }
+  </style>
+  <defs>
+    <g id="ai" fill="#f6f8fa" stroke="#904c00" stroke-width="3">
+      <circle r="8.5"/><circle r="1" fill="#904c00"/>
+    </g>
+    <rect id="program" x="-8" y="-8" width="16" height="16" rx="2" fill="#f6f8fa" stroke="#006c52" stroke-width="3"/>
+    <g id="you" fill="#162439">
+      <circle cy="-5" r="5"/><path d="M-10 9a10 8 0 0 1 20 0Z"/>
+    </g>
+    <path id="tip" d="M-6 5 0-6 6 5Z" fill="currentColor"/>
+  </defs>
+  <rect class="paper" x="3" y="3" width="354" height="240" rx="14"/>
+  <path d="M4 51h352" stroke="#ccd5df"/>
+  <text class="title" x="19" y="36">Build slots</text>
+  <text class="status" x="338" y="34">Automatic</text>
+  <path class="line" d="M29 78v145"/>
+  <use href="#program" x="29" y="78"/><text x="51" y="84">A build waits for a slot.</text>
+  <use href="#program" x="29" y="115"/><text x="51" y="121">The queue checks the gate.</text>
+  <g class="back">
+    <path class="wire" d="M29 125v14q0 13 13 13h23m202 0h51q13 0 13-13V91q0-13-13-13h-73"/>
+    <use href="#tip" transform="translate(245 78) rotate(-90)"/>
+    <text x="166" y="158" text-anchor="middle">Low memory or no slot</text>
+  </g>
+  <use href="#program" x="29" y="189"/><text x="51" y="195">The build starts in a free slot.</text>
+  <use href="#program" x="29" y="223"/><text x="51" y="229">The last process frees the slot.</text>
+</svg>

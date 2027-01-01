@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="246" viewBox="0 0 360 246" font-family="system-ui, sans-serif" font-size="16" fill="#edf3fa">
+  <title>One agent proposes a design. The other vendor reviews the design before you decide.</title>
+  <style>
+    .paper { fill:#141c26; stroke:#334154 }
+    .title { font-size:22px; font-weight:750 }
+    .status { font-size:15px; font-weight:600; fill:#b6c4d9; text-anchor:end }
+    .line { stroke:#657992; stroke-width:2.5; fill:none }
+    .back { color:#74acff; fill:currentColor; font-weight:600 }
+    .wire { stroke:currentColor; stroke-width:2.5; fill:none; stroke-linejoin:round }
+  </style>
+  <defs>
+    <g id="ai" fill="#141c26" stroke="#ffc454" stroke-width="3">
+      <circle r="8.5"/><circle r="1" fill="#ffc454"/>
+    </g>
+    <rect id="program" x="-8" y="-8" width="16" height="16" rx="2" fill="#141c26" stroke="#50d9ac" stroke-width="3"/>
+    <g id="you" fill="#f1f5fa">
+      <circle cy="-5" r="5"/><path d="M-10 9a10 8 0 0 1 20 0Z"/>
+    </g>
+    <path id="tip" d="M-6 5 0-6 6 5Z" fill="currentColor"/>
+  </defs>
+  <rect class="paper" x="3" y="3" width="354" height="240" rx="14"/>
+  <path d="M4 51h352" stroke="#334154"/>
+  <text class="title" x="19" y="36">Design review</text>
+  <text class="status" x="338" y="34">On request</text>
+  <g text-anchor="middle">
+    <use href="#ai" x="88" y="84"/>
+    <text x="88" y="117" font-weight="700" fill="#ffc454">First agent</text>
+    <use href="#ai" x="271" y="84"/>
+    <text x="271" y="117" font-weight="700" fill="#ffc454">Other vendor</text>
+    <g class="back">
+      <path class="wire" d="M99 84h157M271 130v12q0 14-14 14H102q-14 0-14-14v-10"/>
+      <use href="#tip" transform="translate(256 84) rotate(90)"/>
+      <use href="#tip" x="88" y="132"/>
+      <text x="180" y="77">Proposal</text>
+      <text x="180" y="146">Faults</text>
+    </g>
+  </g>
+  <path class="line" d="M70 89H46q-18 0-18 18v78q0 10 13 10h16"/>
+  <use href="#ai" x="66" y="195"/><text x="87" y="201">The first agent revises the plan.</text>
+  <use href="#you" x="66" y="222"/><text x="87" y="228">You accept or reject the plan.</text>
+</svg>
