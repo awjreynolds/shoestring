@@ -207,7 +207,7 @@ The usual [reserve](docs/factory.md#weekly-allowance) is 10%. At the reserve, no
 
 ## Set up Shoestring
 
-The author is the only user. Shoestring has no [release](CHANGELOG.md) yet.
+The author is the only user. The first release is [version 0.1.0](CHANGELOG.md).
 
 **[Agents use your sign-ins.](SECURITY.md) Workers and reviewers run commands on your Mac without a prompt.**
 
