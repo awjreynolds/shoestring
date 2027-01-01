@@ -472,6 +472,39 @@ class Stream(Machine):
 
     def test_running_until_thirty_minutes(self):
         self.check_deadline(-1800)
+        self.silent()
+        self.world(checks=self.checks("SUCCESS"))
+        self.assertIn(f"checks green at {A}", self.told())
+        self.silent()
+
+    def test_an_outage_after_the_deadline_is_told_once_and_the_end_too(self):
+        self.check_deadline(-1800)
+        self.world(dead=["gh"])
+        self.assertIn("checks unknown", self.told())
+        self.silent()
+        self.world(dead=[])
+        self.silent()
+        self.world(dead=["gh"])
+        self.silent()
+        self.world(dead=[], checks=self.checks("SUCCESS"))
+        self.assertIn(f"checks green at {A}", self.told())
+        self.silent()
+
+    def test_a_pull_request_that_is_over_ends_the_wait(self):
+        for state, late in (("CLOSED", True), ("MERGED", False)):
+            with self.subTest(state=state):
+                self.setUp()
+                if late:
+                    self.check_deadline(-1800)
+                else:
+                    self.world(ready(1), threads=[thread(1, "completed"), thread(2)])
+                over = {"7": self.checks("PENDING")["7"] | {"state": state}}
+                self.world(checks=over)
+                out = self.told()
+                self.assertIn(f"the pull request is {state.lower()}, checks not ended: Door", out)
+                self.assertNotIn("approve", out)
+                self.world(checks=self.checks("SUCCESS"))
+                self.silent()
 
     def check_deadline(self, offset):
         self.world(
@@ -486,6 +519,7 @@ class Stream(Machine):
         out = self.told()
         self.assertIn("still running: Door", out)
         self.assertNotIn("approve", out)
+        self.world(pulse="")
 
     def test_old_head_and_no_answer(self):
         self.world(ready(1), threads=[thread(1, "completed")], checks=self.checks("SUCCESS", B))
@@ -1225,11 +1259,29 @@ accepted, but another list than the recorded one: {}
         self.assertIn("a newer hand-over of the same job came", self.quiet())
         self.silent()
 
+    def test_a_ready_line_without_a_commit_replaces_the_older(self):
+        for line in (
+            "PR #7 is ready. Report: 1-report.md",
+            "https://github.com/own/project/pull/7 ready",
+        ):
+            with self.subTest(line=line):
+                self.setUp()
+                self.handed_over("")
+                self.world(f"- NEEDS LEAD 1: {line}", threads=[thread(1, "completed", 2)])
+                out = self.told()
+                self.assertEqual((out.count("WORKER"), "checks unknown" in out), (1, True), out)
+                self.assertIn("a newer hand-over of the same job came", self.quiet())
+                self.world(checks=self.checks("SUCCESS"))
+                self.silent()
+
     def test_a_progress_line_replaces_nothing(self):
         for line in (
             "waiting for REQUIRED CHECKS",
             f"as in PR #8 head {B}",
             f"rebased, before: PR #7 into next, head {A}, required checks green",
+            "PR #7 is not ready",
+            "PR #7 ready after one more test",
+            "PR #8 is ready",
         ):
             with self.subTest(line=line):
                 self.setUp()

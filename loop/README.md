@@ -89,9 +89,9 @@ It also calls the [pulse](../pulse/README.md) of this checkout with the same set
 A finished worker with a pull request gets one event. The watcher reads the GitHub URL and head from the log line or worker report. A bare PR number uses the project repository. The watcher compares the reported head with the newest head before reading checks.
 
 - A green event says `checks green` and gives the commit. Replace `THREAD` in the suggested approval with the review thread ID or `"lead read it"`.
-- Running checks hold only this event. After 30 minutes the event names the checks still running. A restart keeps the original deadline.
-- When the thread of the hand-over runs again, the event waits until it ends. A newer hand-over of the same job, in the form that `handover.py` writes, replaces it. Questions are never held.
-- A red event starts with `Checks red`, names the checks and says which thread should repair them. For failed jobs the watcher includes the command and the first diagnostic. A stale report says `head is not the newest`. With no answer from GitHub the watcher says `checks unknown` at once.
+- Running checks hold only this event. After 30 minutes one event names the checks still running, and their end is told too, also when GitHub did not answer in between. A pull request that is closed or merged while they run ends the wait. A restart keeps the original deadline.
+- When the thread of the hand-over runs again, the event waits until it ends. A newer hand-over of the same job, in the form that `handover.py` writes, replaces it. So does a line that begins with the same pull request and `ready`, such as `PR #7 is ready.`, without a commit. Questions are never held.
+- A red event starts with `Checks red`, names the checks and says which thread should repair them. For failed jobs the watcher includes the command and the first diagnostic. A stale report says `head is not the newest`. With no answer from GitHub, or a report that names no commit, the watcher says `checks unknown` at once.
 
 ## A second project
 

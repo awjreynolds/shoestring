@@ -853,3 +853,22 @@ file = "loop/rounds.py"
 old = '''kept if same_run(rows, pid, start) else []'''
 new = '''kept if identity(pid, start) in rows else []'''
 test = "loop/test_own_code.py Anew.test_a_clock_that_is_set_loses_no_run"
+
+[[fault]]
+name = "the outbox is emptied before it is printed"
+file = "loop/stream.py"
+old = '''        merged = ", ".join(f"#{pull}" for pull in self.place["merged"])
+'''
+new = '''        merged = ", ".join(f"#{pull}" for pull in self.place["merged"])
+        ready, self.place["outbox"] = self.place["outbox"], []
+        self.save()
+        self.place["outbox"] = ready
+'''
+test = "loop/test_stream_orders.py"
+
+[[fault]]
+name = "the verdict of another commit is told"
+file = "loop/stream.py"
+old = "if not current.startswith(head):"
+new = "if False:"
+test = "loop/test_stream_orders.py"
