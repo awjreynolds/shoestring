@@ -16,6 +16,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SOURCE = Path(__file__).resolve().parent
 sys.path.append(str(SOURCE.parent / "orchestrator"))
@@ -1367,6 +1368,14 @@ class Lanes(Machine):
     def setUp(self):
         super().setUp()
         shutil.copy(SOURCE.parent / "pulse/pulse.py", self.pulse())
+        # This pulse is a process of its own, so no answer of stream_tools.py reaches it.
+        tools = self.top / "bin"
+        tools.mkdir()
+        for name in ("t3", "gh"):
+            (tools / name).write_text("#!/bin/sh\nexit 1\n")
+            (tools / name).chmod(0o755)
+        path = f"{tools}{os.pathsep}{os.environ['PATH']}"
+        self.enterContext(mock.patch.dict(os.environ, {"PATH": path}))
         self.own = Project(self, "lanes", more="")
         self.empty = self.own.settings.read_text().replace(
             'word = "Task"\n',

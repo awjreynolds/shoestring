@@ -134,14 +134,10 @@ class Check(Checked):
         model = {"resolvedModel": NEXT + "1", "supportedEffortLevels": ["low"]}
         models = [model, *({"resolvedModel": one} for one in (OPUS, SONNET, FABLE))]
         answer = {"type": "control_response", "response": {"response": {"models": models}}}
-        claude = self.home / "bin/claude"
-        claude.parent.mkdir()
-        claude.write_text(f"#!/bin/sh\ncat > /dev/null\necho '{json.dumps(answer)}'\n")
-        claude.chmod(0o755)
+        self.stand_in("claude", f"cat > /dev/null\necho '{json.dumps(answer)}'")
         self.write(CLAUDE)
         text = self.shipped.read_text().replace("2026-12-30", delegation.today().isoformat())
-        with mock.patch.dict(os.environ, {"PATH": f"{claude.parent}:{os.environ['PATH']}"}):
-            first, second = (self.program(text, "check") for _ in range(2))
+        first, second = (self.program(text, "check") for _ in range(2))
         self.assertIn(f"new: Claude offers {NEXT}1.", first.stdout)
         self.assertEqual(first.stdout.count(START), 1, first.stderr)
         self.assertIn(f"new: Claude offers {NEXT}1.", second.stdout)
