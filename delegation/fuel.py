@@ -404,12 +404,10 @@ def plan(machine, read, now, turn=priority.NOBODY):
         short = f"{' and '.join(waiting)} below {pace:.0%} of the even pace"
         note = [f"{turn.before} goes first, {short}{turn.doubt and f': {turn.doubt}'}"]
     waiting = {} if turn.doubt else waiting
-    for lead, tank in tanks.items():
-        if tank.resets_at <= now:
-            waiting[lead] = (
-                f"{lead} reset over an hour ago. No new starts until you refresh its usage"
-            )
-            note.append(waiting[lead])
+    expired = [lead for lead, tank in tanks.items() if tank.resets_at <= now]
+    for lead in expired:
+        waiting[lead] = f"{lead} reset over an hour ago. No new starts until you refresh its usage"
+        note.append(waiting[lead])
     states |= dict.fromkeys(waiting, "reserve")
     build, why = builder(machine, states, {lead: tank.resets_at for lead, tank in tanks.items()})
     burns = build and states[build.lead] == "burn"
@@ -422,12 +420,10 @@ def plan(machine, read, now, turn=priority.NOBODY):
             build = chosen = None
             why = "builder held"
     review = reviewer(machine, build, states) if build else None
-    if (
-        review
-        and (candidate := machine.candidate("review", review.vendor))
-        and machine.missing(review.vendor, *candidate.pair)
-    ):
-        review = None
+    if review:
+        candidate = machine.candidate("review", review.vendor)
+        if not candidate or machine.missing(review.vendor, *candidate.pair):
+            review = None
     held = sorted(
         {
             f"{one.model} {one.effort}"
@@ -449,6 +445,7 @@ def plan(machine, read, now, turn=priority.NOBODY):
         "why": "; ".join([why] * bool(build or not waiting) + note),
         "states": states,
         "waiting": waiting,
+        "expired": expired,
         "unread": {lead: one.why for lead, one in read.items() if not one.tank},
     }
 

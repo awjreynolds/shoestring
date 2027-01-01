@@ -625,6 +625,76 @@ class Choices(Case):
             self.assertIn(part, sent)
 
 
+def reserve(**more):
+    states = {"claudeAgent": "reserve", "codex": "normal"}
+    return {"build": "codex", "states": states} | more
+
+
+FIRST = reserve(waiting={"claudeAgent": "another project goes first"}, expired=[])
+EXPIRED = FIRST | {"expired": ["claudeAgent"]}
+NOBODY = {"build": "none", "review": "none"}
+
+
+class Fuel(Case):
+    """Which changes of the plan reach the lead. Every change reaches the log."""
+
+    def announced(self, *changes):
+        """Return the numbers of the told changes after the first plan, and how many are logged."""
+        dispatcher = load("dispatch.py", self.one.settings)
+        dispatcher.announce(PLAN)
+        told = []
+        for number, change in enumerate(changes, 1):
+            before = self.one.told("NEEDS LEAD fuel: ")
+            dispatcher.announce(PLAN | change)
+            told += [number] * (self.one.told("NEEDS LEAD fuel: ") - before)
+        logged = (self.one.state / "dispatch.log").read_text().count(" fuel: ")
+        return told, logged - 1
+
+    def test_the_hold_of_the_first_project_wakes_nobody(self):
+        self.assertEqual(self.announced(FIRST, {}, FIRST), ([], 3))
+
+    def test_nobody_can_build_and_somebody_can_again(self):
+        self.assertEqual(self.announced(NOBODY, NOBODY | {"why": "still"}, {}), ([1, 3], 3))
+
+    def test_the_review_has_no_model(self):
+        self.assertEqual(self.announced({"review": "none"}, {}), ([1], 2))
+
+    def test_the_benchmarks_change(self):
+        self.assertEqual(self.announced({"benchmarks": "read again"}, {}), ([1, 2], 2))
+
+    def test_a_new_real_reserve_is_told_once(self):
+        changes = reserve(), reserve(why="still"), {}, FIRST, reserve()
+        self.assertEqual(self.announced(*changes), ([1, 5], 5))
+
+    def test_a_week_that_ran_out_unread_is_told_once(self):
+        self.assertEqual(self.announced(FIRST, EXPIRED, EXPIRED | {"why": "x2"}), ([2], 3))
+
+    def test_a_saved_file_that_is_no_whole_plan_counts_as_absent(self):
+        dispatcher = load("dispatch.py", self.one.settings)
+        for number, text in enumerate(("", '{"build', "[]", '{"build": "none"}', "\udcff"), 1):
+            (self.one.state / "fuel.json").write_text(text, errors="surrogateescape")
+            dispatcher.announce(PLAN)
+            dispatcher.announce(PLAN)
+            self.assertEqual(self.one.told("NEEDS LEAD fuel: "), number, text)
+            self.assertEqual(json.loads((self.one.state / "fuel.json").read_text()), PLAN)
+
+    def after_the_version_before(self, why):
+        """Return how often an expired week is told after a saved plan that says `why`."""
+        old = {key: value for key, value in FIRST.items() if key != "expired"}
+        old |= {"waiting": {"claudeAgent": why}}
+        (self.one.state / "fuel.json").write_text(json.dumps(PLAN | old, sort_keys=True))
+        load("dispatch.py", self.one.settings).announce(PLAN | EXPIRED)
+        return self.one.told("NEEDS LEAD fuel: ")
+
+    def test_a_week_that_stays_expired_since_the_version_before_wakes_nobody(self):
+        why = "claudeAgent reset over an hour ago. No new starts until you refresh its usage"
+        self.assertEqual(self.after_the_version_before(why), 0)
+
+    def test_a_week_that_expired_after_the_hold_of_the_version_before_is_told(self):
+        why = "another project goes first and claudeAgent is below 75% of its even pace"
+        self.assertEqual(self.after_the_version_before(why), 1)
+
+
 class TwoProjects(Case):
     def setUp(self):
         super().setUp()

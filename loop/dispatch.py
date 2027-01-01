@@ -85,16 +85,51 @@ def fuel():
     return json.loads(subprocess.run(GAUGE, capture_output=True, text=True, check=True).stdout)
 
 
+def real_reserve(plan):
+    """Return who is at the reserve for another reason than the project that goes first."""
+    held = plan.get("waiting", {})
+    return {lead for lead, now in plan["states"].items() if now == "reserve" and lead not in held}
+
+
+def saved(text):
+    """Return the saved plan, or nothing when the text is no whole plan."""
+    try:
+        plan = json.loads(text)
+    except ValueError:
+        return None
+    parts = {"build", "review", "benchmarks", "states"}
+    return plan if isinstance(plan, dict) and parts <= plan.keys() else None
+
+
+def news(before, plan):
+    """Return whether the lead has to act on the new plan or to know of it."""
+    # A plan saved without `expired` names such a week only by this sentence under `waiting`.
+    held = before.get("waiting", {}).items()
+    told = [lead for lead, why in held if " reset over an hour ago" in why]
+    return (
+        (plan["build"] == "none") != (before["build"] == "none")
+        or plan["review"] == "none" != before["review"]
+        or plan["benchmarks"] != before["benchmarks"]
+        or bool(real_reserve(plan) - real_reserve(before))
+        or bool(set(plan.get("expired", [])) - set(before.get("expired", told)))
+    )
+
+
 def announce(plan):
-    """Tell the lead once about every change of the plan."""
+    """Log every change of the plan. Tell the lead of one that needs the lead."""
     known = {key: value for key, value in plan.items() if key != "week_files"}
     text = json.dumps(known, sort_keys=True)
-    if FUEL.exists() and FUEL.read_text() == text:
+    before = FUEL.read_text(errors="replace") if FUEL.exists() else ""
+    if before == text:
         return
-    tell(
+    line = (
         f"fuel: build {plan['build']} at {plan['effort']}, review {plan['review']} "
         f"({plan['why']}); {plan['states']}; benchmarks {plan['benchmarks']}"
     )
+    log(line)
+    old = saved(before)
+    if old is None or news(old, plan):
+        tell(line)
     safe_write.replace(FUEL, text)
 
 
