@@ -222,6 +222,7 @@ class Machine(unittest.TestCase):
         self.slots = self.folder / "slots"
         self.slots.mkdir()
         self.danger, self.work = self.slots / "CLOSED", self.slots / "CLOSED-FOR-WORK"
+        self.memory = self.slots / "CLOSED-FOR-MEMORY"
         self.mark, self.lock = self.folder / "memory-round", self.folder / "memory-alarm.lock"
         for name, _ in self.projects:
             shutil.copytree(self.empty, self.folder / name)

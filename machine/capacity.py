@@ -160,8 +160,8 @@ def table(told):
             key=lambda row: (row["name"] != told["first"], not row["held"], not row["waiting"]),
         )
         projects, left = projects[: room - 1], projects[room - 1 :]
-        jobs = sum(row["waiting"] for row in left)
-        more = [f"{len(left)} more projects hold nothing, {jobs} of their jobs waiting"]
+        held, jobs = (sum(row[key] for row in left) for key in ("held", "waiting"))
+        more = [f"{len(left)} more projects hold {held or 'nothing'}, {jobs} of their jobs waiting"]
     else:
         more = []
     return "\n".join([*lines, *(project_line(told, project) for project in projects), *more])

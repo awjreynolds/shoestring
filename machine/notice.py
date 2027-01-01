@@ -157,10 +157,11 @@ class Notice:
         if waiting or self.held is None:
             self.held = now
         if waiting:
-            self.since = {name: self.since.get(name, now) for name in waiting}
-            waited = now - min(self.since.values())
-            if waited >= WAIT and not self.told:
-                self.tell(waited, reason)
+            begun = (now, time.strftime("%H:%M"))
+            self.since = {name: self.since.get(name, begun) for name in waiting}
+            first, clock = min(self.since.values())
+            if now - first >= WAIT and not self.told:
+                self.tell(clock, reason)
         elif now - self.held >= CALM:
             self.since, self.asked = {}, None
             if self.told:
@@ -168,14 +169,13 @@ class Notice:
                 self.told = False
                 self.log("memory holds the build queue no longer")
 
-    def tell(self, waited, reason):
+    def tell(self, clock, reason):
         """Ask `top` first. A later look tells, also when `top` gave no answer."""
         if self.asked is None:
             self.asked = self.beside.submit(outside, self.folder)
         if not self.asked.done():
             return
         reading, self.asked, self.told = self.result(self.asked), None, True
-        clock = time.strftime("%H:%M", time.localtime(time.time() - waited))
         text = f"Build queue waits for memory since {clock}: {reason}."
         if reading:
             largest = reading[1].most_common(LARGEST)

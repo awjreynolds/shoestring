@@ -21,12 +21,12 @@ command. Check the reported cause before running again.
 Exit 69: the memory alarm (watch-memory.py) does not run, or left no mark in three rounds, so
 nothing new starts. The sentence says how to start it. Running commands go on. A command starts only
 after a look that the alarm took while the command already had its slot.
-Nothing starts while one of two files in the folder of the slots exists. A waiting command goes on
+Nothing starts while one of three files in the folder of the slots exists. A waiting command goes on
 waiting.
-CLOSED: closed because of danger. The memory alarm writes it, and removes the one that it wrote for
-memory when the memory has come back. Any other only a person or the lead removes, after a look at
-the cause.
+CLOSED: closed because of danger. A person, the lead or the memory alarm on a low battery writes it.
+Only a person or the lead removes it, after a look at the cause.
 CLOSED-FOR-WORK: closed for work. The lead sets it and removes it.
+CLOSED-FOR-MEMORY: the memory ran short. Only the memory alarm writes it and removes it.
 Every heavy command goes through this program. Never start one beside it.
 """
 
@@ -63,12 +63,13 @@ FLOOR_LEVEL = 15
 THREADS = {"LEAN_NUM_THREADS": "3", "CARGO_BUILD_JOBS": "4"}
 DIRECTORY = Path(SETTINGS["queue"]["folder"])
 QUIET = DIRECTORY / "QUIET"
-DANGER, WORK = (DIRECTORY / name for name in shares.GATES)
+DANGER, WORK, MEMORY_GATE = (DIRECTORY / name for name in shares.GATES)
 GATES = {
-    DANGER: "The build gate is closed because of danger. The memory alarm opens it when it closed "
-    "it for memory and the memory has come back. Otherwise only a person or the lead opens it, "
+    DANGER: "The build gate is closed because of danger. Only a person or the lead opens it, "
     "after a look at the cause.",
     WORK: "The lead has closed the build gate for work.",
+    MEMORY_GATE: "The build gate is closed until the memory has come back. Nothing to do: the "
+    "memory alarm opens it by itself.",
 }
 ALARM = Path(__file__).resolve().with_name("watch-memory.py")
 WATCH = shares.Alarm(FILE, SETTINGS)

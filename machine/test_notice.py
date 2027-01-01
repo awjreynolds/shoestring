@@ -94,12 +94,17 @@ class NoticeTest(Machine):
         self.module()
         self.addCleanup(sys.modules.pop, "heavy", None)
         self.program = stand_ins.load_alarm(self.folder / "watch-memory.py")
-        self.now, self.percent, self.size, self.charge = 1000, 27, 0, None
+        self.now, self.percent, self.size = 1000, 27, 0
         self.sizes, self.sent = {"fseventsd": 13.0, "Flat": 9.0, "Small": 1.0, "Tiny": 0.5}, []
-        clock = types.SimpleNamespace(monotonic=lambda: self.now, strftime=time.strftime)
+        clock = types.SimpleNamespace(
+            monotonic=lambda: self.now,
+            clock_gettime=lambda _: self.now,
+            CLOCK_MONOTONIC=None,
+            strftime=time.strftime,
+        )
         for place, name, answer in (
             (self.program, "builds", lambda: [(self.size, 12, "lean")]),
-            (self.program, "battery", lambda: self.charge),
+            (self.program, "battery", lambda: None),
             (self.program, "time", clock),
             (self.program.heavy, "memory_left", lambda: self.percent),
             (notice, "ThreadPoolExecutor", lambda _: self.beside),
@@ -172,7 +177,15 @@ class NoticeTest(Machine):
             ("memory is there", lambda: setattr(self, "percent", 30)),
             ("closed for work", lambda: self.work.touch()),
             ("closed by a person", lambda: (self.work.unlink(), self.danger.write_text("Stop\n"))),
-            ("quiet", lambda: (self.danger.unlink(), (self.slots / "QUIET").touch())),
+            ("also closed for memory", lambda: (self.memory.touch(), setattr(self, "percent", 24))),
+            (
+                "quiet",
+                lambda: (
+                    self.danger.unlink(),
+                    self.memory.unlink(),
+                    (self.slots / "QUIET").touch(),
+                ),
+            ),
             ("all slots taken", lambda: ((self.slots / "QUIET").unlink(), full())),
             ("nobody waits", lambda: (ticket.close(), setattr(self, "percent", 27))),
         ):
@@ -202,7 +215,6 @@ class NoticeTest(Machine):
         for reason, values in (
             ("24% free, 30% needed", {"percent": 24}),
             ("the builds hold 25 GB, 24 GB allowed", {"size": 25}),
-            ("40% free, but the battery is low", {"charge": 39}),
         ):
             with self.subTest(reason):
                 self.percent = 24
@@ -210,9 +222,9 @@ class NoticeTest(Machine):
                 vars(self).update({"percent": 40} | values)
                 self.look_for(604)
                 self.assertIn(reason, self.sent.pop())
-                vars(self).update(percent=40, size=0, charge=None)
+                vars(self).update(percent=40, size=0)
                 self.look_for(200)
-                self.assertFalse(self.held.exists() or self.danger.exists())
+                self.assertFalse(self.held.exists() or self.memory.exists())
 
     def test_top_without_an_answer(self):
         self.occupy("line/1-2")

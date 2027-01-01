@@ -206,6 +206,10 @@ class Status(Machine):
         for number in (3, 12, 15, 16, 17, 18, 19):
             self.assertTrue(any(line.startswith(f"p{number}:") for line in lines), number)
         self.assertEqual(lines[-1], "14 more projects hold nothing, 0 of their jobs waiting")
+        for project in told["projects"][:10]:
+            project["held"] = 1
+        last = capacity.table(told).splitlines()[-1]
+        self.assertEqual(last, "14 more projects hold 7, 4 of their jobs waiting")
 
     def test_a_wrong_number_of_machines_of_github_is_a_warning(self):
         for number, lines in ((20, 0), (1, 1)):

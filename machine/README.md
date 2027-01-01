@@ -18,12 +18,12 @@ A command starts when it is its turn, a slot is free and the memory gauge (`sysc
 
 So the memory of the Mac is used, and sometimes it runs short. Then these brakes work, in this order:
 
-1. **Below 25%** the alarm closes the gate. Nothing new starts, and what runs goes on. The Mac can be slow for a while.
-2. **The gate opens by itself** when each look of two minutes found 30% or more, all builds within their limit and the battery not low. A look without an answer, or a new start of the alarm, begins the two minutes anew. Nobody has to do anything.
+1. **Below 25%** the alarm writes the gate file `CLOSED-FOR-MEMORY`. Nothing new starts, and what runs goes on. The Mac can be slow for a while.
+2. **The gate opens by itself** when each look of two minutes found 30% or more and all builds within their limit. A look without an answer, more than 30 seconds between two looks, or a new start of the alarm begins the two minutes anew. Nobody has to do anything.
 3. **Above `job_gb`** that one command ends.
 4. **Below 15% every running command ends**, and each must be run again. What they had done since their start is lost, also for a long build that was nearly done. What is committed stays. With more slots more is lost at once.
 
-The alarm opens only the gate `CLOSED` with exactly the words that it wrote for memory. A gate for the battery, `CLOSED-FOR-WORK` and a gate with any other text stay until a person or the lead removes them. To keep a gate of the alarm closed, add a line to it.
+`CLOSED-FOR-MEMORY` belongs to the alarm alone. Whoever wants the queue to stay closed writes `CLOSED` for danger or `CLOSED-FOR-WORK` for work, in the same folder. These two stay until a person or the lead removes them. A battery below 40% closes `CLOSED`.
 
 ## What the alarm tells about memory
 
