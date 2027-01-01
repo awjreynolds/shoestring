@@ -9,11 +9,9 @@ One program reads every lane of the factory and gives one of four answers. It ne
 | EMPTY | No work waits | once, until it changes |
 | UNKNOWN | The lane cannot be read, with the reason | at once, then each hour |
 
-```
-python3 pulse/pulse.py --settings factory.toml            # the table for a person
-python3 pulse/pulse.py --settings factory.toml --changes  # what the lead must know since the last call
-python3 pulse/pulse.py --check new.toml                   # judge a new settings file, write nothing
-```
+- `python3 pulse/pulse.py --settings factory.toml`: the table for a person
+- `python3 pulse/pulse.py --settings factory.toml --changes`: what the lead must know since the last call
+- `python3 pulse/pulse.py --check new.toml`: judge a new settings file, write nothing
 
 The watcher calls `--changes` as often as it likes. Within five minutes of the last pulse the call does nothing. Each pulse and each table for a person starts one `gh` command for the tickets, the pull requests and the long runs, and one for each workflow of `main`. A `gh` command sends more than one request when a list is long.
 

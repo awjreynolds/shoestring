@@ -369,6 +369,9 @@ def plan_worker_file(plan, folders):
 
 def codex_arguments(instances, lead):
     """Return the launch arguments of a slim Codex worker, with the servers of the user off."""
+    need = checks.signed_in(mac.seat("openai", instances, lead), lead)
+    if need.state == checks.MISSING:
+        raise Refused(f"REFUSED: {lead}: {need.text}. Repair: {need.repair}")
     known = mac.codex_servers(instances, lead)
     if known is None:
         raise Refused(

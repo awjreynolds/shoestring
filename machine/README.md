@@ -62,10 +62,8 @@ A slot belongs to the work, not to the program that started it. `keeper.py` hold
 
 ## One project goes first
 
-```
-python3 machine/capacity.py first NAME    # this project goes first
-python3 machine/capacity.py first --none  # the shares alone decide again
-```
+- `python3 machine/capacity.py first NAME`: this project goes first
+- `python3 machine/capacity.py first --none`: the shares alone decide again
 
 - While the first project has a waiting job, it gets each free slot, also above its share. Each other project that waits keeps one slot, so that work that is nearly done can end. All others with share 0 keep one together.
 - What the first project does not use, the others use by their shares. No slot stands idle for it.
@@ -89,18 +87,14 @@ The table `[github]` with `machines`, the number of jobs at the same time that t
 
 ## Look
 
-```
-python3 machine/capacity.py status         # at most 12 lines
-python3 machine/capacity.py status --json  # the same facts for a program
-```
+- `python3 machine/capacity.py status`: at most 12 lines
+- `python3 machine/capacity.py status --json`: the same facts for a program
 
 ## What a merged pull request costs
 
-```
-python3 -B machine/cost.py                     # the last 7 kept days
-python3 -B machine/cost.py 1                   # only yesterday
-python3 -B machine/cost.py --morning SETTINGS  # once a day for all projects together
-```
+- `python3 -B machine/cost.py`: the last 7 kept days
+- `python3 -B machine/cost.py 1`: only yesterday
+- `python3 -B machine/cost.py --morning SETTINGS`: once a day for all projects together
 
 - For each day and for all days it gives the average list price of a merged pull request: Claude, Codex, both, and the part that went into running the factory. Days are whole days of UTC. A day without a merge has no average. Its cost still counts in "all days".
 - **Each day is counted once.** The result stays in `cost-days.jsonl` in the folder of the queue, and a report adds up what stands there. Later prices, moved files or deleted logs do not change a kept day.

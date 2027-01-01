@@ -25,7 +25,7 @@ You examine the result as work continues. A successful test does not prove that 
 
 ## One session for each repository
 
-After setup, open a session in the Shoestring checkout. Enter `start`. Select a project from the [list](start.py). For a second project, open a new session in the same checkout.
+Open a session in the Shoestring checkout. Enter `start`. After setup, select a project from the [list](start.py). For a second project, open a new session in the same checkout.
 
 <p align="center">
   <picture>
@@ -207,43 +207,40 @@ The usual [reserve](docs/factory.md#weekly-allowance) is 10%. At the reserve, no
 
 ## Set up Shoestring
 
-The author is the only user. The first release is [version 0.1.0](CHANGELOG.md).
-
 **[Agents use your sign-ins.](SECURITY.md) Workers and reviewers run commands on your Mac without a prompt.**
 
-### Requirements
-
-- macOS only (version 13 or later) and Python 3.13 or later
-- Git and [GitHub CLI](https://cli.github.com)
-- [T3 Code](https://t3.codes/download)
-- A local checkout with GitHub as `origin`
-- Claude Code with a Claude subscription or Codex CLI with a ChatGPT subscription
-
-### First project
-
-For unattended work, use Claude Code as the lead. For [supervised Codex](orchestrator/README.md#supervised-codex), replace `claude` with `codex`.
-
-Sign in to your AI account. To sign in to GitHub, run `gh auth login`. Use a path without spaces.
-
-Run `git clone https://github.com/awjreynolds/shoestring`.
-
-Start Claude Code in the new checkout.
+For [supervised Codex](orchestrator/README.md#supervised-codex), replace the last line with `codex`.
 
 ```sh
+git clone https://github.com/awjreynolds/shoestring
 cd shoestring
 claude
 ```
 
-1. At the Claude Code prompt, trust the folder.
-2. Enter `set up`. Examine the [setup changes](setup.md#3-write) before you give approval.
-3. In a second terminal, run `git fetch origin` in your project checkout.
-4. In the session, enter `add PATH` with the path to your main checkout.
-5. If the lead has no test command, supply one, for example `npm test`.
-6. Give the lead your roadmap or write one with the lead.
-7. Select the first item on the roadmap.
-8. Tell the lead which data and systems the agents must not read or change.
-9. To give approval for merges, enter `You may merge pull requests here`.
+Trust the folder when the program asks. Then enter `start`.
 
-After each restart of your Mac, start the [memory alarm](machine/README.md#start-on-a-new-mac).
+The session does the remaining steps and asks one question at a time:
+
+- It finds what is missing on your Mac. It asks before each installation. You do each sign-in.
+- It asks for your subscriptions and shows the [setup changes](setup.md#3-write). It writes them only after your approval.
+- It asks for your first repository and proposes the test command.
+- It asks for your roadmap and for the data and systems that agents must not read or change.
+- It asks if it can merge pull requests. Without your approval, each pull request waits for you.
+
+After a restart of your Mac, open the session and enter `start`. This also starts the memory alarm.
+
+### Requirements
+
+The session checks your Mac and tells you what is missing.
+
+- macOS only (version 13 or later) and Python 3.13 or later
+- Git and [GitHub CLI](https://cli.github.com)
+- [T3 Code](https://t3.codes/download)
+- Claude Code with a Claude subscription or Codex CLI with a ChatGPT subscription
+- A local checkout of your repository with GitHub as `origin`
+
+Clone Shoestring into a path without spaces. For unattended work, use Claude Code as the lead.
+
+The author is the only user. The first release is [version 0.1.0](CHANGELOG.md).
 
 [Project guide](orchestrator/README.md) · [Contribute](CONTRIBUTING.md) · [MIT license](LICENSE)
