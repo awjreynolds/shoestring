@@ -12,6 +12,8 @@ waits for goes to the oldest job of the others. Projects with share 0 count toge
 share of 1. When FILE names a project that goes first, it gets each free slot that it waits for,
 once each other project that waits has one. Inside a project the folders named in the file FIRST go
 first, then the oldest. The project follows from the folder of the call.
+A command starts when a slot is free and the memory gauge stands at START_LEVEL of capacity.py or
+above, whatever else runs.
 
 Exit 75: the command and its children together held more than `job_gb` of FILE, 14 GB without that
 key, the machine ran out of memory, or three memory readings failed. The queue stopped the
@@ -21,8 +23,9 @@ nothing new starts. The sentence says how to start it. Running commands go on. A
 after a look that the alarm took while the command already had its slot.
 Nothing starts while one of two files in the folder of the slots exists. A waiting command goes on
 waiting.
-CLOSED: closed because of danger. The memory alarm writes it. Only a person or the lead removes it,
-after a look at the cause.
+CLOSED: closed because of danger. The memory alarm writes it, and removes the one that it wrote for
+memory when the memory has come back. Any other only a person or the lead removes, after a look at
+the cause.
 CLOSED-FOR-WORK: closed for work. The lead sets it and removes it.
 Every heavy command goes through this program. Never start one beside it.
 """
@@ -44,7 +47,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import shares
-from capacity import ALARM_LEVEL, GIGABYTE, JOB_GB, MEMORY, memory_left, required_level
+from capacity import START_LEVEL, memory_left
 from keeper import footprint, group_members, libproc
 from shares import alive
 
@@ -53,6 +56,8 @@ import safe_write
 # Another program that loads this one keeps its own words.
 FILE = shares.named(sys.argv if __name__ == "__main__" else [])
 SETTINGS = shares.read(FILE)
+GIGABYTE = 2**30
+JOB_GB = 14
 JOB_LIMIT = SETTINGS["queue"].get("job_gb", JOB_GB) * GIGABYTE
 FLOOR_LEVEL = 15
 THREADS = {"LEAN_NUM_THREADS": "3", "CARGO_BUILD_JOBS": "4"}
@@ -60,7 +65,8 @@ DIRECTORY = Path(SETTINGS["queue"]["folder"])
 QUIET = DIRECTORY / "QUIET"
 DANGER, WORK = (DIRECTORY / name for name in shares.GATES)
 GATES = {
-    DANGER: "The build gate is closed because of danger. Only a person or the lead opens it, "
+    DANGER: "The build gate is closed because of danger. The memory alarm opens it when it closed "
+    "it for memory and the memory has come back. Otherwise only a person or the lead opens it, "
     "after a look at the cause.",
     WORK: "The lead has closed the build gate for work.",
 }
@@ -164,16 +170,10 @@ def quiet_owner():
         time.sleep(min(0.1, remaining))
 
 
-def room_for_job(jobs=()):
-    """Leave the alarm its reserve even if the next job takes its whole limit."""
-    if JOB_LIMIT * 100 > (100 - ALARM_LEVEL) * MEMORY:
-        sys.exit(
-            f"heavy: nothing started. A job at its limit would leave less than {ALARM_LEVEL}% "
-            f"free even on an idle machine. Running jobs continue. Check job_gb in {FILE}."
-        )
+def room_for_job():
+    """Whether the level allows a start. It counts nothing for the new job or for young ones."""
     try:
-        needed = required_level(jobs, JOB_LIMIT, MEMORY)
-        return memory_left() >= needed
+        return memory_left() >= START_LEVEL
     except (OSError, ValueError, subprocess.SubprocessError):
         say_once("No valid memory reading. Waiting here. Check sysctl if this continues.")
         return False
@@ -213,7 +213,7 @@ def refusal(held, sizes):
     if level < FLOOR_LEVEL:
         return (
             f"Only {level}% of the machine's memory is left, while this command held "
-            f"{held / GIGABYTE:.1f} GB. Something outside the queue uses the rest. "
+            f"{held / GIGABYTE:.1f} GB. Other commands or programs outside the queue use the rest. "
             "Tell the lead, and do not start it again until the lead answers."
         )
     return None
@@ -375,7 +375,7 @@ def still_ready(owner, settings):
     """Recheck the reservation after the alarm. The held slots now include our own."""
     held = shares.holders(DIRECTORY, {})
     return (
-        room_for_job(held.values())
+        room_for_job()
         and quiet_owner() == owner
         and settings_now() == settings
         and len(held) <= settings["queue"]["slots"]
@@ -413,9 +413,8 @@ def held_back(owner, ticket, settings):
 
 
 def free_slot(owner, slots):
-    # Count even higher slots left after a reduction, and the job about to start.
-    held = shares.holders(DIRECTORY, {})
-    if len(held) >= slots or not room_for_job([*held.values(), {}]):
+    # Count even higher slots left after a reduction.
+    if len(shares.holders(DIRECTORY, {})) >= slots or not room_for_job():
         return None
     for index in range(slots):
         path = DIRECTORY / f"slot-{index}"
@@ -451,6 +450,11 @@ def choose_slot(owner, ticket, settings):
     return handle
 
 
+def slot_number(slot):
+    """Return the number in the name of a slot, as text."""
+    return slot.name.rpartition("-")[2]
+
+
 def launch_commit():
     """Read the commit before the final checks of the slot and the alarm."""
     try:
@@ -484,7 +488,8 @@ def take_turn(owner, ticket, command, words, started):
         handle.write(json.dumps(words))
         handle.flush()
         waited = time.monotonic() - started
-        print(f"heavy: slot {handle.name[-1]} after {waited:.0f}s", file=sys.stderr, flush=True)
+        said = f"heavy: slot {slot_number(handle)} after {waited:.0f}s"
+        print(said, file=sys.stderr, flush=True)
         wait_for_look()
         commit = launch_commit()
         if not still_ready(owner, settings):
@@ -518,7 +523,7 @@ def hand_over(slot, job, code):
     except subprocess.TimeoutExpired:
         print(
             f"heavy: the command left processes behind in the group {job.pid}. Slot "
-            f"{slot.name[-1]} stays taken until they end.",
+            f"{slot_number(slot)} stays taken until they end.",
             file=sys.stderr,
             flush=True,
         )

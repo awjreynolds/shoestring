@@ -364,11 +364,12 @@ class QueueTest(Machine):
         job = self.start("true")
         self.still_waits(job)
         self.danger.unlink()
-        self.assertIn("because of danger", self.ends_well(job))
+        said = self.ends_well(job)
+        self.assertIn("because of danger", said)
+        self.assertIn("The memory alarm opens it when it closed it for memory", said)
 
     def test_danger_while_waiting(self):
-        self.full_size_jobs()
-        self.level.write_text("50\n")
+        self.level.write_text("29\n")
         job = self.start("true")
         self.still_waits(job)
         self.danger.write_text("Memory.\n")
@@ -385,98 +386,47 @@ class QueueTest(Machine):
         self.danger.unlink()
         self.assertIn("Late.", self.ends_well(job))
 
-    def test_a_job_larger_than_the_available_budget_does_not_wait_forever(self):
+    def test_a_start_needs_thirty_percent_and_nothing_else_counts(self):
+        self.write_settings(slots=10)
         heavy = self.module()
-        heavy.MEMORY = 16 * 2**30
         heavy.JOB_LIMIT = 14 * 2**30
-        with self.assertRaisesRegex(SystemExit, "nothing started.*job_gb"):
-            heavy.free_slot(None, 6)
+        for held in range(10):
+            if held:
+                self.old_slot(held - 1)
+            with self.subTest(held=held):
+                with mock.patch.object(heavy, "memory_left", return_value=29):
+                    self.assertIsNone(heavy.free_slot(None, 10))
+                with (
+                    mock.patch.object(heavy, "memory_left", side_effect=[30, 29, 30]),
+                    heavy.free_slot(None, 10) as slot,
+                ):
+                    self.assertEqual(Path(slot.name).name, f"slot-{held}")
+                    self.assertFalse(heavy.still_ready(None, heavy.SETTINGS))
+                    self.assertTrue(heavy.still_ready(None, heavy.SETTINGS))
 
-    @mock.patch("keeper.group_memory", return_value=3 * 2**30)
-    def test_a_full_job_leaves_the_alarm_its_quarter_in_every_slot(self, _):
-        heavy = self.module()
-        for index in range(6):
-            if index:
-                self.old_slot(index - 1)
-            for ram, limit, level in ((48, 14, 55), (48, 12, 50), (32, 14, 69)):
-                heavy.MEMORY = ram * 2**30
-                heavy.JOB_LIMIT = limit * 2**30
-                with self.subTest(index=index, ram=ram, limit=limit):
-                    with mock.patch.object(heavy, "memory_left", return_value=level - 1):
-                        self.assertIsNone(heavy.free_slot(None, 6))
-                    with mock.patch.object(heavy, "memory_left", return_value=level):
-                        slot = heavy.free_slot(None, 6)
-                        self.assertIsNotNone(slot)
-                        with slot:
-                            self.assertEqual(Path(slot.name).name, f"slot-{index}")
-
-    def test_rapid_starts_reserve_growth_until_each_job_has_taken_its_memory(self):
-        heavy = self.module()
-        heavy.MEMORY = 48 * 2**30
-        heavy.JOB_LIMIT = 14 * 2**30
-        for index in range(5):
+    def test_the_tenth_command_waits_below_thirty_percent(self):
+        self.write_settings(slots=10)
+        for index in range(9):
             self.old_slot(index)
-        # Six peaks of 2.4 GiB need 30% of this machine on top of the 40% reserve.
-        with mock.patch("keeper.group_memory", return_value=0) as used:
-            for level in (55, 69):
-                with mock.patch.object(heavy, "memory_left", return_value=level):
-                    self.assertIsNone(heavy.free_slot(None, 6))
-            with (
-                mock.patch.object(heavy, "memory_left", side_effect=[70, 69, 70]),
-                heavy.free_slot(None, 6) as slot,
-            ):
-                self.assertTrue(slot.name.endswith("slot-5"))
-                self.assertFalse(heavy.still_ready(None, heavy.SETTINGS))
-                self.assertTrue(heavy.still_ready(None, heavy.SETTINGS))
-            used.return_value = 2**30
-            with (
-                mock.patch.object(heavy, "memory_left", return_value=60),
-                heavy.free_slot(None, 6) as slot,
-            ):
-                self.assertTrue(slot.name.endswith("slot-5"))
-            # One large job must not cancel four other jobs' outstanding growth.
-            used.side_effect = [12 * 2**30, 0, 0, 0, 0]
-            with mock.patch.object(heavy, "memory_left", return_value=64):
-                self.assertIsNone(heavy.free_slot(None, 6))
+        self.level.write_text("29")
+        job = self.start("true")
+        self.still_waits(job)
+        self.assertFalse(alive(self.slots / "slot-9"))
+        self.level.write_text("30")
+        self.assertIn("slot 9 after", self.ends_well(job))
 
-    def full_size_jobs(self):
-        self.program.write_text(
-            self.program.read_text().replace(
-                "main = stand_ins.load().main",
-                "heavy = stand_ins.load()\nheavy.MEMORY = 48 * 2**30\n"
-                "heavy.JOB_LIMIT = 14 * 2**30\nmain = heavy.main",
-            )
-        )
-
-    def test_three_held_slots_make_the_fourth_wait_below_its_level(self):
-        self.full_size_jobs()
-        self.level.write_text("55")
-        jobs = [self.blocked() for _ in range(3)]
-        self.assertTrue(wait_until(lambda: self.running(3), PATIENCE))
-        self.level.write_text("59")
-        fourth = self.blocked()
-        self.waiting(1)
-        self.still_waits(fourth)
-        self.assertFalse(alive(self.slots / "slot-3"))
-        self.level.write_text("60")
-        self.assertTrue(wait_until(lambda: self.running(4), PATIENCE))
-        self.assertIn("slot 3 after", self.ends_well(fourth))
-        for job in jobs:
-            self.ends_well(job)
-
-    def test_the_last_two_slots_open_at_seventy_one_percent(self):
-        self.full_size_jobs()
-        self.level.write_text("71")
-        for index in range(4):
-            self.old_slot(index)
-        self.work.touch()
-        jobs = [self.blocked() for _ in range(2)]
-        self.waiting(2)
-        self.work.unlink()
-        self.assertTrue(wait_until(lambda: self.running(6), PATIENCE))
-        messages = [self.ends_well(job) for job in jobs]
-        for index in (4, 5):
-            self.assertTrue(any(f"slot {index} after" in line for line in messages))
+    def test_ten_commands_run_and_the_eleventh_waits(self):
+        self.write_settings(slots=10)
+        self.level.write_text("30")
+        jobs = [self.blocked() for _ in range(10)]
+        self.assertTrue(wait_until(lambda: self.running(10), PATIENCE))
+        eleventh = self.start("true")
+        self.still_waits(eleventh)
+        self.assertEqual(self.taken(), 10)
+        said = [self.ends_well(job) for job in jobs]
+        self.ends_well(eleventh)
+        for index in range(10):
+            self.assertEqual(sum(f"slot {index} after" in text for text in said), 1, index)
 
     def old_slot(self, index):
         """A running job of the previous queue still holds this lock and record."""
@@ -602,16 +552,16 @@ class QueueTest(Machine):
         self.ends_well(job)
 
     def test_lower_memory_after_the_slot_message(self):
-        self.full_size_jobs()
-        for index, level in ((0, 35), (5, 54)):
+        self.write_settings(slots=10)
+        for index in (0, 9):
             with self.subTest(index):
-                self.level.write_text("70")
+                self.level.write_text("30")
                 for number in range(index):
                     self.old_slot(number)
                 job = self.at_the_slot_message(index)
-                self.level.write_text(str(level))
+                self.level.write_text("29")
                 self.waits_after_mark(job, index)
-                self.level.write_text("70")
+                self.level.write_text("30")
                 self.ends_well(job)
 
     def test_danger_after_the_slot_message(self):

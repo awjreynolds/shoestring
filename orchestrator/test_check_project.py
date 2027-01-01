@@ -545,7 +545,7 @@ class CheckProject(Start):
         self.no("the memory alarm left no mark")
         mark.touch()
         (self.top / "slots/CLOSED").write_text("memory was full")
-        self.no("only the user opens them: memory was full")
+        self.no("only the user opens any other: memory was full")
 
     def test_an_approval_without_the_grant(self):
         shutil.copy(FACTORY / "loop/merge-when-green.py", self.factory / "loop")

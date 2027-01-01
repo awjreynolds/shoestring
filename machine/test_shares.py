@@ -328,11 +328,15 @@ class Settings(unittest.TestCase):
     def test_the_example_is_good(self):
         shares.read(Path(shares.__file__).with_name("machine.toml"))
 
+    def test_ten_slots_are_taken(self):
+        self.file.write_text(GOOD.replace("slots = 6", "slots = 10"))
+        self.assertEqual(shares.read(self.file)["queue"]["slots"], 10)
+
     def test_what_is_refused(self):
         for old, new, why in (
             ("slots = 4", "slots = 5", "the shares are 7 slots together, and there are 6"),
-            ("slots = 6", "slots = 7", "a whole number from 1 to 6"),
-            ("slots = 6", "slots = 0", "a whole number from 1 to 6"),
+            ("slots = 6", "slots = 11", "a whole number from 1 to 10"),
+            ("slots = 6", "slots = 0", "a whole number from 1 to 10"),
             ('"small"', '"big"', "the same name or checkout"),
             ("/work/small", "/work/big/", "the same name or checkout"),
             ("/state/slots", "slots", "slots must be a full path"),

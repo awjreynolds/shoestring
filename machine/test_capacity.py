@@ -34,19 +34,17 @@ class Status(Machine):
         self.assertEqual((told["running"], told["waiting"], told["closed"]), ([], [], []))
 
     def test_a_free_slot_waits_for_memory(self):
+        self.write_settings(slots=10)
         (self.slots / "line").mkdir()
-        for name in ["line/1-2", *(f"slot-{n}" for n in range(5))]:
+        for name in ["line/1-2", *(f"slot-{n}" for n in range(9))]:
             handle = self.enterContext(open(self.slots / name, "w"))
             fcntl.flock(handle, fcntl.LOCK_EX)
         settings = capacity.shares.read(self.settings)
-        with (
-            mock.patch.object(capacity, "MEMORY", 48 * 2**30),
-            mock.patch.object(capacity, "memory_left", side_effect=[69, 70, ValueError]),
-        ):
+        with mock.patch.object(capacity, "memory_left", side_effect=[29, 30, ValueError]):
             told = capacity.facts(settings, time.time())
             self.assertEqual(capacity.facts(settings, time.time())["blocked"], "")
             self.assertIn("valid memory reading", capacity.facts(settings, time.time())["blocked"])
-        reason = "Free slot waiting for memory: 69% free, need 70%"
+        reason = "Free slot waiting for memory: 29% free, need 30%"
         self.assertIn(reason, capacity.table(told))
         self.assertEqual(told["blocked"], reason)
 

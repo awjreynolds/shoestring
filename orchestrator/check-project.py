@@ -157,7 +157,8 @@ def alarm(settings):
     danger = Path(settings["lead"]["closed"])
     if danger.exists():
         why = danger.read_text(errors="replace").strip()
-        yield False, f"builds are closed because of danger, only the user opens them: {why}"
+        who = "The memory alarm opens its own gate for memory again, only the user opens any other"
+        yield False, f"builds are closed because of danger. {who}: {why}"
 
 
 def limit(settings):

@@ -20,20 +20,15 @@ import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import keeper
 import shares
 from shares import OTHERS, Refused
 
 import safe_write
 
 MOST_LINES = 12
-GIGABYTE = 2**30
-JOB_GB = 14
-MEMORY = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
 ALARM_LEVEL = 25
-# The upper quartile of 3,404 logged peaks was 2.4 GiB per job.
-USUAL_PEAK = 24 * GIGABYTE // 10
-AFTER_GROWTH = 40
+# From here on a command starts, and the alarm opens the gate that it closed for memory.
+START_LEVEL = 30
 
 
 def memory_left():
@@ -42,17 +37,6 @@ def memory_left():
     if not 0 <= level <= 100:
         raise ValueError(f"the system says {level}% of the memory is free")
     return level
-
-
-def required_level(jobs, limit, memory):
-    """Count the incoming job once, with no group yet. Never credit one job for another's growth."""
-    peak = min(USUAL_PEAK, limit)
-    growth = 0
-    for row in jobs:
-        used = keeper.group_memory(row["group"]) if "group" in row else 0
-        growth += max(0, peak - used)
-    full = ALARM_LEVEL + (100 * limit + memory - 1) // memory
-    return max(full, AFTER_GROWTH + (100 * growth + memory - 1) // memory)
 
 
 def blocked(folder, queue, running, waiting, closed):
@@ -67,14 +51,12 @@ def blocked(folder, queue, running, waiting, closed):
         row.get("project") == OTHERS for row in running
     ):
         return "Jobs outside listed projects already hold their one slot"
-    limit = queue.get("job_gb", JOB_GB) * GIGABYTE
     try:
-        needed = required_level([*running, {}], limit, MEMORY)
         level = memory_left()
     except (OSError, ValueError, subprocess.SubprocessError):
         return "Free slot waiting for a valid memory reading"
-    if level < needed:
-        return f"Free slot waiting for memory: {level}% free, need {needed}%"
+    if level < START_LEVEL:
+        return f"Free slot waiting for memory: {level}% free, need {START_LEVEL}%"
     return ""
 
 

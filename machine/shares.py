@@ -28,8 +28,9 @@ VARIABLE = "FACTORY_MACHINE"
 PLACE = "~/.config/shoestring-factory/machine.toml"
 # The name of all folders that belong to no listed project, together.
 OTHERS = "others"
-# The memory rules of heavy.py know the levels of six slots and no more.
-MOST_SLOTS = 6
+# About four commands fill the fast cores. More slots let short commands pass beside long ones, and
+# each one slows the others down. setup_kit/mac.py repeats the number for the old Python of Apple.
+MOST_SLOTS = 10
 GATES = ("CLOSED", "CLOSED-FOR-WORK")
 GIT = ("git", "rev-parse", "--path-format=absolute", "--git-common-dir")
 SECONDS, TRIES = 5, 3
@@ -128,7 +129,7 @@ def wrong_numbers(settings):
     """Say which numbers cannot be kept: shares are promises, so together they fit the total."""
     total, promised = settings["queue"]["slots"], sum(shares(settings).values())
     if type(total) is not int or not 1 <= total <= MOST_SLOTS:
-        yield f"queue.slots must be a whole number from 1 to {MOST_SLOTS}, as the memory rules know"
+        yield f"queue.slots must be a whole number from 1 to {MOST_SLOTS}"
     elif promised > total:
         yield f"the shares are {promised} slots together, and there are {total}"
     size = settings["queue"].get("job_gb", 1)
