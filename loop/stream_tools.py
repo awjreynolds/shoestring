@@ -82,6 +82,7 @@ def install(top):
                     "statusCheckRollup": [{"name": "test", "conclusion": "SUCCESS"}],
                 },
             )
+            value = {key: value[key] for key in words[-1].split(",") if key in value}
         elif name == "gh":
             value = {"baseRefName": facts["bases"].get(words[2], "next")}
         elif words[1] == "list":
