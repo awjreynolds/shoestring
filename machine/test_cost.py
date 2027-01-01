@@ -506,7 +506,9 @@ class Kept(World):
         own = {"HOME": str(home or self.home), "FACTORY_MACHINE": str(self.list)}
         path = f"{self.home / 'bin'}{os.pathsep}{os.environ['PATH']}"
         yesterday = datetime.date.fromisoformat(self.today) - datetime.timedelta(days=1)
-        with mock.patch.dict(os.environ, own | {"PATH": path}):
+        here = own | {"PATH": path}
+        # bounded.py copied the environment when it was loaded, and gives that copy to gh.
+        with mock.patch.dict(os.environ, here), mock.patch.dict(cost.bounded.ENV, here):
             listed = cost.project_list.read(self.list)
             return cost.report(self.kept, 1, listed, yesterday)
 

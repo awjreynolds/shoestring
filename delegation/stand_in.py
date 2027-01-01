@@ -1,9 +1,11 @@
 """A fixed policy, subscriptions and homes for the tests, so that no fresh policy changes a test."""
 
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import policy
 
@@ -98,7 +100,10 @@ def local_text(subscriptions, changes=()):
 
 
 class World(unittest.TestCase):
-    """A home folder with a local file, and a policy file."""
+    """A home folder with a local file, and a policy file.
+
+    T3, Claude Code and Codex give no answer here, whatever this machine has, until a test says else.
+    """
 
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -106,8 +111,20 @@ class World(unittest.TestCase):
         self.home = Path(folder.name).resolve()
         self.local, self.shipped = self.home / policy.PLACE, self.home / "policy.toml"
         self.local.parent.mkdir(parents=True)
+        self.bin = self.home / "bin"
+        self.bin.mkdir()
+        for name in ("t3", "claude", "codex"):
+            self.stand_in(name, "exit 1")
+        path = f"{self.bin}{os.pathsep}{os.environ['PATH']}"
+        self.enterContext(mock.patch.dict(os.environ, {"PATH": path}))
         self.release()
         self.write(CLAUDE, CODEX)
+
+    def stand_in(self, name, body):
+        """Let a program that the tests start find these lines of the shell under this name."""
+        program = self.bin / name
+        program.write_text(f"#!/bin/sh\n{body}\n")
+        program.chmod(0o755)
 
     def release(self, **table):
         """Bring another policy. A name with _ stands for one with a space."""

@@ -3,7 +3,6 @@
 import datetime
 import json
 import os
-import stat
 import subprocess
 import sys
 import time
@@ -329,14 +328,6 @@ class Hook(World):
     def setUp(self):
         super().setUp()
         self.logs = self.home / "logs"
-        self.bin = self.home / "bin"
-        self.bin.mkdir()
-        self.t3("exit 1")
-
-    def t3(self, body):
-        program = self.bin / "t3"
-        program.write_text(f"#!/bin/sh\n{body}\n")
-        program.chmod(program.stat().st_mode | stat.S_IXUSR)
 
     def weeks(self, left):
         now = time.time()
@@ -420,7 +411,7 @@ class Hook(World):
 
     def test_a_cold_thread_is_refused(self):
         thread = {"title": "x", "status": "completed", "updatedAt": "2026-01-01T00:00:00Z"}
-        self.t3(f"echo '{json.dumps({'thread': thread})}'")
+        self.stand_in("t3", f"echo '{json.dumps({'thread': thread})}'")
         done = self.ask("t3 thread send a - < b")
         self.assertEqual(done.returncode, 2)
         self.assertIn("its cache is gone", done.stderr)
@@ -450,14 +441,14 @@ class Hook(World):
         self.assertIn("name the effort", done.stderr)
 
     def test_a_t3_with_another_answer_refuses_a_message(self):
-        self.t3("echo no json")
+        self.stand_in("t3", "echo no json")
         done = self.ask("t3 thread send a - < b")
         self.assertEqual(done.returncode, 2)
         self.assertIn("T3 gives no answer", done.stderr)
 
     def test_a_damaged_reading_is_never_replaced_by_that_of_t3(self):
         self.weeks(70)
-        self.t3("echo asked >> " + str(self.home / "asked"))
+        self.stand_in("t3", "echo asked >> " + str(self.home / "asked"))
         with (self.home / ".codex/sessions/a.jsonl").open("a") as log:
             log.write('{"used_percent"\n')
         done = self.ask(codex("Review: x"))
@@ -482,12 +473,12 @@ class Hook(World):
         for minutes, code in ((5, 0), (65, 2), (None, 2)):
             with self.subTest(minutes=minutes):
                 if minutes is None:
-                    self.t3("exit 1")
+                    self.stand_in("t3", "exit 1")
                 else:
                     checked = (now - datetime.timedelta(minutes=minutes)).isoformat()
                     limits = {"windows": [week], "checkedAt": checked}
                     text = json.dumps({"accounts": [{"id": "x:codex", "limits": limits}]})
-                    self.t3(f"echo '{text}'")
+                    self.stand_in("t3", f"echo '{text}'")
                 done = self.ask(codex("Build"))
                 self.assertEqual(done.returncode, code, done.stderr)
                 if code:
@@ -509,7 +500,7 @@ class Hook(World):
         asked = self.home / "asked"
         for minutes, code in ((5, 0), (65, 2)):
             text = json.dumps({"accounts": answer(minutes)})
-            self.t3(f"echo asked >> '{asked}'\necho '{text}'")
+            self.stand_in("t3", f"echo asked >> '{asked}'\necho '{text}'")
             done = self.ask(claude("low"))
             self.assertEqual(done.returncode, code, done.stderr)
         self.assertIn("press Refresh limits", done.stderr)
@@ -524,8 +515,7 @@ class Hook(World):
             ["/bin/sh", "-c", line.replace("F/delegation", str(guard.parent))],
             input=json.dumps({"tool_input": {"command": command}, "cwd": "/a/b"}),
             env=os.environ
-            | {"HOME": str(self.home), "PYTHONPATH": str(policy.HERE)}
-            | {"PATH": f"{self.bin}:{os.environ['PATH']}"},
+            | {"HOME": str(self.home), "PYTHONPATH": str(policy.HERE)},
             capture_output=True, text=True, check=False,
         )  # fmt: skip
 
