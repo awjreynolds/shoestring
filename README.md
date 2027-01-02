@@ -93,9 +93,9 @@ After the merge, the [merge queue](loop/merge-when-green.py) compares the result
 
 **4.** The Mac build queue and CI job scheduler work separately.
 
-**Weekly limits.** The [quota check](delegation/fuel.py) compares the percentages of the quota and the week left. If one vendor has less than half the quota for an even pace, the check looks for another available vendor. In the last 12 hours before a reset, the check first uses what is left above a [small reserve](docs/factory.md#weekly-allowance).
+**Weekly limits.** The [quota check](delegation/fuel.py) compares the percentages of the quota and the week left. If one vendor has less than half the quota for an even pace, the check looks for another available vendor. In the last 12 hours before a reset, the check first uses what is left above a [small reserve](docs/factory.md#weekly-quota).
 
-The usual [reserve](docs/factory.md#weekly-allowance) is 10%. At the reserve, no new worker starts on that subscription.
+The usual [reserve](docs/factory.md#weekly-quota) is 10%. At the reserve, no new worker starts on that subscription.
 
 **Worker settings.** [Setup](setup_kit/apply.py) disables your plugins for new Claude workers and your MCP servers for new Codex workers.
 
