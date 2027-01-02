@@ -60,7 +60,10 @@ VENDORS = ("Claude", "Codex")
 MOST = 1000
 READERS = 4
 NAMED = 3
-UNKNOWN = "not recorded"
+NO_DATA = "no data"
+NO_DATA_MEANS = f'  "{NO_DATA}" means that no record exists for that day, not zero'
+# The key of these reviews among what could not be read on a kept day. A change would lose them.
+NO_VERDICT = "a review begins with no verdict"
 # A reason is cut here.
 WIDTH = 300
 VERDICT = re.compile(r"VERDICT: (\d+|no) faults?\b", re.IGNORECASE)
@@ -150,13 +153,14 @@ def merged(repository, day):
 
 
 def reviews(folder, days):
-    """Return by day how many reviews there were, and how many found faults.
+    """Return by day how many reviews there were, how many found faults, and the unreadable ones.
 
     A review lies as NUMBER-review.md in the folder of the jobs. Its first line is the verdict. Its
     day is that of the file.
     """
     every, faulty = collections.Counter(), collections.Counter()
-    for path in Path(folder).glob("*-review.md"):
+    odd = collections.defaultdict(list)
+    for path in sorted(Path(folder).glob("*-review.md")):
         stamp = path.stat().st_mtime
         day = str(datetime.datetime.fromtimestamp(stamp, datetime.UTC).date())
         if day not in days:
@@ -166,7 +170,9 @@ def reviews(folder, days):
         if found:
             every[day] += 1
             faulty[day] += found[1].lower() not in ("no", "0")
-    return every, faulty
+        else:
+            odd[day].append(path.name)
+    return every, faulty, odd
 
 
 def moment(text, last):
@@ -219,11 +225,12 @@ def ended_red(goal, days):
 
 def facts(own, days):
     """Return for each day the merged pull requests, and the reviews and approvals on record."""
-    every, faulty = reviews(own["paths"]["folder"], days)
+    every, faulty, odd = reviews(own["paths"]["folder"], days)
     red = ended_red(own["paths"]["goal"], days)
     tables = {"reviews": every, "faulty": faulty, "red": red}
     return {
         day: {"merged": merged(own["repository"], day)}
+        | {"unread": {NO_VERDICT: odd[day]} if day in odd else {}}
         | {name: table[day] for name, table in tables.items() if day in table}
         for day in days
     }
@@ -293,7 +300,9 @@ def rows_of(ready, looked, priced, found, places):
             yield {"day": day, "nobody": mine.lost, **rest}
             continue
         dollars = {part: mine.dollars[part] for part in (*VENDORS, "running")}
-        yield {"day": day, "project": name, "dollars": dollars, **looked[name].facts[day], **rest}
+        own = looked[name].facts[day]
+        rest["unread"] = broken | own["unread"]
+        yield {"day": day, "project": name, "dollars": dollars, **own, **rest}
 
 
 def owed(kept, lines, names):
@@ -345,7 +354,7 @@ def recorded(rows, *parts):
     """Return the sums of the days with a record, such as "3 of 5", and how many days that are."""
     known = [row for row in rows if parts[-1] in row]
     if not known:
-        return UNKNOWN
+        return NO_DATA
     tail = f" ({len(known)}d)" if len(known) < len(rows) else ""
     return " of ".join(str(sum(row[part] for row in known)) for part in parts) + tail
 
@@ -373,6 +382,17 @@ def models(rows):
     return ", ".join(f"{name} ({n * MILLION:,.0f} tokens)" for name, n in millions.most_common())
 
 
+def notes(rows):
+    """Give the lines below a table that say what its words mean and what it leaves out."""
+    if any(part not in row for row in rows for part in ("reviews", "red")):
+        yield NO_DATA_MEANS
+    if odd := [name for row in rows for name in row["unread"].get(NO_VERDICT, ())]:
+        text = f"{len(odd)} review{'s' if len(odd) > 1 else ''} not counted, the first line is no verdict"
+        yield "  " + project_list.short(f"{text}: {some(odd)}", WIDTH)
+    if text := models(rows):
+        yield f"  {TOO_LOW} is too low. Without a price, not counted: {text}"
+
+
 def table(name, days, kept, why):
     """Give the lines of one project. A day on which it was not in the list yet has none."""
     days = [day for day in days if name in kept.opened[day]]
@@ -390,8 +410,7 @@ def table(name, days, kept, why):
         missing = project_list.short(f"not counted, the next run tries again: {why}", WIDTH)
         yield line(day, [row]) if row else f"{day}  {missing}"
     yield line("all days", rows)
-    if text := models(rows):
-        yield f"  {TOO_LOW} is too low. Without a price, not counted: {text}"
+    yield from notes(rows)
 
 
 def some(names):
@@ -421,6 +440,8 @@ def uncounted(days, kept):
     for (day, _), row in kept.rows.items():
         for why, names in row["unread"].items() if day in days else ():
             broken[why].update(dict.fromkeys(names))
+    # These stand below the table of their project.
+    broken.pop(NO_VERDICT, None)
     for why, names in sorted(broken.items()):
         yield f"A number above may be wrong, {why}:\n  {some(list(names))}"
 

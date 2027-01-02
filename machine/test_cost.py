@@ -438,28 +438,56 @@ class Lines(World):
         path = self.log(f"- 31 Dec 12:00: {red}", last="2027-01-01")
         self.assertEqual(cost.ended_red(path, days[1:3]), {days[1]: 1, days[2]: 0})
 
-    def test_quality_is_counted_or_not_recorded(self):
+    def test_quality_is_counted_or_has_no_data(self):
         row = self.line(self.report())
-        self.assertEqual(row[-4:], ["not", "recorded", "not", "recorded"])
-        for name, verdict in (("1", "VERDICT: 2 faults"), ("2", "VERDICT: no faults"), ("3", "?")):
-            path = self.shop / "work" / f"{name}-review.md"
-            path.write_text(f"{verdict}\n")
-            stamp = datetime.datetime.fromisoformat(f"{NEXT}T12:00:00+00:00").timestamp()
-            os.utime(path, (stamp, stamp))
+        self.assertEqual(row[-4:], ["no", "data", "no", "data"])
+        self.assertEqual(self.report().count('"no data" means'), 1)
+        self.review("1", "VERDICT: 2 faults")
+        self.review("2", "VERDICT: no faults")
         merge = "NEEDS LEAD merge: PR 7 at 0a1b"
         # The log has local time, here two hours before UTC: 01:30 is still the day before.
         log = [f"- 10 Mar 01:30: {merge}: red: unit", f"- 10 Mar 09:00: {merge}: red: unit"]
         log += [f"- 10 Mar 09:01: {merge}, not approved: red", f"- 10 Mar 09:02: {merge}: merged"]
         self.log(*log)
         text = self.report(NEXT, 3)
-        self.assertEqual(self.line(text, "2026-03-08")[-4:], ["not", "recorded"] * 2)
-        self.assertEqual(self.line(text, DAY)[-3:], ["not", "recorded", "1"])
+        self.assertEqual(self.line(text, "2026-03-08")[-4:], ["no", "data"] * 2)
+        self.assertEqual(self.line(text, DAY)[-3:], ["no", "data", "1"])
         self.assertEqual(self.line(text, NEXT)[-4:], ["1", "of", "2", "1"])
         self.assertEqual(self.line(text)[-6:], ["1", "of", "2", "(1d)", "2", "(2d)"])
 
+    def review(self, name, first, day=NEXT):
+        """Write the report of a review on a day."""
+        path = self.shop / "work" / f"{name}-review.md"
+        path.write_text(f"{first}\n")
+        stamp = datetime.datetime.fromisoformat(f"{day}T12:00:00+00:00").timestamp()
+        os.utime(path, (stamp, stamp))
+
+    def test_a_review_in_another_form_is_named_and_a_zero_is_no_missing_data(self):
+        self.log("- 09 Mar 09:00: NEEDS LEAD merge: PR 7 at 0a1b: late")
+        self.review("1", "VERDICT: no faults", DAY)
+        text = self.report()
+        self.assertEqual(self.line(text)[-4:], ["0", "of", "1", "0"])
+        self.assertNotIn("no data", text)
+        self.assertNotIn("not counted", text)
+        self.review("2", "VERDICT: 2 faults", DAY)
+        self.review("3", "SOUND", DAY)
+        text = self.report()
+        self.assertEqual(self.line(text)[-4:], ["1", "of", "2", "0"])
+        self.assertRegex(text, r"(?m)^  1 review not counted, .*: 3-review.md$")
+        for name, first in (("4", "FAULTS: 9"), ("5", "VERDICT: FAULTS 10"), ("6", "")):
+            self.review(name, first, DAY)
+        text = self.report()
+        self.assertEqual(self.line(text)[-4:], ["1", "of", "2", "0"])
+        names = "3-review.md, 4-review.md, 5-review.md and 1 more"
+        self.assertRegex(text, rf"(?m)^  4 reviews not counted, .*: {names}$")
+        self.assertNotIn("may be wrong", text)
+        # The day is kept: a later repair of the file changes nothing.
+        self.review("3", "VERDICT: no faults", DAY)
+        self.assertEqual(self.again(), text)
+
     def test_no_red_end_after_the_first_line_is_zero(self):
         self.log("- 09 Mar 09:00: NEEDS LEAD merge: PR 7 at 0a1b: late")
-        self.assertEqual(self.line(self.report())[-3:], ["not", "recorded", "0"])
+        self.assertEqual(self.line(self.report())[-3:], ["no", "data", "0"])
 
     def test_a_broken_project_or_a_silent_github_stops_no_other(self):
         for name in ("torn", "silent", "cut", "moved"):

@@ -47,7 +47,7 @@ The same way in for a new project, after `/clear` and after a finish.
 - The watcher ends with each event. Do what the event needs, and start the watcher again at once. When another program ends, read its output, repair the cause, then start it again.
 - When the user says "overview", run `python3 -B FACTORY/overview.py` and show what it prints, unchanged.
 - Read a finished branch in full. Each piece gets one review, by the vendor that did not write it. With one vendor, or when `show` names the SAME VENDOR, a fresh thread does it, and the report says that it is the same vendor. A green check is never a consent.
-- The brief of a review says: for each line that names a test, break the thing and see the test go red, and name the version that you read.
+- The brief of a review says: for each line that names a test, break the thing and see the test go red, and name the version that you read. It also asks for the file name `NUMBER-review.md` and for one exact first line, `VERDICT: 2 faults` or `VERDICT: no faults`.
 - The author repairs its own work within 50 minutes after its last answer, while its cache is warm. After that a fresh thread does it, from the report and the branch. This holds also for a thread that stopped on a usage limit or an error. A new subject always gets a new thread.
 - The gauge says who builds and how hard, also when that is not the first in the table: the lines of `show` decide. Run it again before a thread that you start yourself.
 - Start a thread with `python3 -B FACTORY/delegation/thread.py start`, and write to one with `... thread.py send`. They take the words of `t3 thread start` and `t3 thread send`, check the gauge and the policy, and run `t3`. Use `--order 'WORDS'` only for an order of the user, in the user's words.
