@@ -744,7 +744,7 @@ def parser():
     """Return the reader of the command line."""
     form = {"formatter_class": argparse.RawDescriptionHelpFormatter}
     top = argparse.ArgumentParser(description=__doc__, usage=argparse.SUPPRESS, **form)
-    verbs = top.add_subparsers(dest="verb", required=True, metavar="VERB")
+    verbs = top.add_subparsers(dest="verb", required=True, metavar="VERB", prog="inbox.py")
     for name, text in HELP.items():
         short = text.partition(". ")[0].replace("\n", " ")
         verb = verbs.add_parser(name, help=short, description=text, **form)
