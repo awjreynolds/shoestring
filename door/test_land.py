@@ -390,7 +390,7 @@ class Landed(Landing):
         self.moved(said, "restart")
         self.assertIn("Changed programs: loop/watch.py\n", said)
         command = f"python3 -B {self.factory}/loop/dispatch.py --settings {self.file}"
-        self.assertIn(f"START AGAIN, each as a background task:\n  {command}\n", said)
+        self.assertIn(f"START AGAIN, each as a background task:\n  exec {command}\n", said)
         self.assertNotIn("other.py", said)
         self.assertIn(f"tell the lead of theirs: dispatch.py, process {their.pid}\n", said)
         self.assertNotIn("the lead of mine", said)
