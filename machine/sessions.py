@@ -23,7 +23,7 @@ CODEX = (".codex/sessions", ".codex/archived_sessions")
 # Claude Code makes worktrees of its own below a checkout.
 OWN_TREES = ".claude/worktrees"
 CALL = re.compile(
-    r"""(?:^|[\n;&|("'`])[ \t]*(?:\S*/)?python[\d.]*[ ]+(?:-B[ ]+)?(?:\S*/)?([\w-]+\.py)[ ]+"""
+    r"""(?:^|[\n;&|("'`])[ \t]*(?:exec[ ]+)?(?:\S*/)?python[\d.]*[ ]+(?:-B[ ]+)?(?:\S*/)?([\w-]+\.py)[ ]+"""
     r"""--settings[ =]\\?["']?([^\s"'\\;&|)]+)\\?["']?[ ]*([\w-]*)"""
 )
 # The words that may follow in the call of a program that runs on, as in loop/rounds.py.

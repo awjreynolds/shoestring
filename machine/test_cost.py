@@ -337,6 +337,15 @@ class Belongs(World):
         self.runs(1, 1)
         self.runs(0, 0, project="other")
 
+    def test_a_start_with_exec_leads_and_a_look_at_another_project_changes_nothing(self):
+        other = self.project("other")
+        self.merges("other", DAY)
+        look = f"python3 -B /factory/loop/rounds.py --settings {other}/project.toml"
+        self.session("f/lead", ROOT, f"{look}\nexec {self.start(self.shop)} --once")
+        self.session("t/trial", self.home / "tmp/lead/scratchpad")
+        self.runs(2, 2)
+        self.runs(0, 0, project="other")
+
     def test_another_lead_on_another_day_counts_too(self):
         for name, day in (("f/old", DAY), ("f/new", NEXT)):
             row = claude(name, ROOT, day=day, command=self.start(self.shop), output_tokens=MILLION)
@@ -414,6 +423,24 @@ class Lines(World):
         self.assertIn("running", part[1])
         self.assertEqual(text.count("List price is what the tokens would cost through the API"), 1)
         self.assertNotIn("Kept days:", text)
+
+    def test_more_than_a_tenth_in_no_project_is_told_above_the_tables(self):
+        tree, away = self.shop / "trees/job", self.home / "old-name/job"
+        price = PRICES[CLAUDE]["output"]
+        self.claude("a/work", claude("m1", tree, output_tokens=9 * MILLION))
+        self.claude("b/away", claude("m2", away, output_tokens=MILLION))
+        self.assertTrue(self.report().startswith("shop:"))
+        self.claude("b/away", claude("m2", away, output_tokens=3 * MILLION))
+        first, second = self.report().split("\n\n")[:2]
+        self.assertEqual(
+            first,
+            "The numbers per project are too low. In no project: "
+            f"{DAY} ${3 * price:.2f} of ${12 * price:.2f} (25%)",
+        )
+        self.assertTrue(second.startswith("shop:"))
+        # Without the dollars of each project the share is not known.
+        self.project("other")
+        self.assertNotIn("In no project:", self.report())
 
     def test_a_wrong_number_of_days_is_refused(self):
         for words, said in (((0,), "1 or more"), ((DAY,), DAY), ((1, 2), "2")):

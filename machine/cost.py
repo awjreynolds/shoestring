@@ -446,6 +446,25 @@ def uncounted(days, kept):
         yield f"A number above may be wrong, {why}:\n  {some(list(names))}"
 
 
+def astray(days, kept):
+    """Give a line when more than a tenth of the dollars of a day is in no project.
+
+    A day on which a project is not counted yet is left out: its share is not known.
+    """
+    found = []
+    for day in days:
+        names = (*kept.opened[day], None)
+        if any((day, name) not in kept.rows for name in names):
+            continue
+        *projects, nobody = (kept.rows[day, name] for name in names)
+        lost = sum(sum(dollars.values()) for dollars in nobody["nobody"].values())
+        total = lost + sum(row["dollars"][vendor] for row in projects for vendor in VENDORS)
+        if lost * 10 > total:
+            found.append(f"{day} ${lost:.2f} of ${total:.2f} ({100 * lost / total:.0f}%)")
+    if found:
+        yield f"The numbers per project are too low. In no project: {', '.join(found)}"
+
+
 def factory_folders():
     """Return this checkout, and the one that it is a worktree of."""
     shared = own_repository.common(ROOT)
@@ -464,7 +483,8 @@ def report(file, number, listed, yesterday):
     whys = keep(file, listed, yesterday)
     kept = cost_days.read(file)
     days = sorted(kept.opened)[-number:]
-    parts = ["\n".join(table(one.name, days, kept, whys.get(one.name))) for one in listed]
+    tables = ["\n".join(table(one.name, days, kept, whys.get(one.name))) for one in listed]
+    parts = [*astray(days, kept), *tables]
     if len(days) < number:
         parts.append(f"Kept days: {len(days)} of the {number} asked for. The first is {days[0]}.")
     parts.append("\n".join([LIST_PRICE, *uncounted(days, kept)]))
