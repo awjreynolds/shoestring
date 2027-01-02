@@ -17,7 +17,7 @@ import notice
 import stand_ins
 from stand_ins import PATIENCE, Alarm, Machine, wait_until
 
-PS = """case "$*" in *stat=*) exec /bin/ps "$@";; esac
+PS = """case "$*" in *stat=*|*pgid=*) exec /bin/ps "$@";; esac
 echo "$PPID /python"
 exec cat '{}'"""
 
@@ -131,6 +131,32 @@ class AlarmTest(Machine):
             ):
                 alarm.Alarm().look()
                 self.assertEqual(self.memory.exists(), closed)
+
+    def test_builds_that_grow_after_their_start_hold_the_next_one_back(self):
+        """A stand-in compiler holds a tenth of its process id in GB."""
+        words = "load_alarm(__file__, OPEN_SECONDS=0.2, footprint=lambda pid: pid / 10)"
+        self.write_launcher(self.watcher, words)
+        for name, count, grown, held in (
+            ("two builds of the queue", 2, (121, 120), "24.1GB"),
+            ("one of them started beside the queue", 1, (130, 120), "25.0GB"),
+        ):
+            with self.subTest(name):
+                self.level.write_text("31\n")
+                alarm = self.alarm()
+                self.assertTrue(self.marks_again())
+                builds = [self.blocked() for _ in range(count)]
+                self.assertTrue(wait_until(lambda count=count: self.running(count), PATIENCE))
+                self.processes.write_text("".join(f"{pid} /usr/bin/lean\n" for pid in grown))
+                self.assertIn(f"31% free, 2 build processes, {held}", self.text_of(self.memory))
+                waits = self.start("true")
+                self.still_waits(waits)
+                self.assertEqual(self.taken(), count)
+                for build in builds:
+                    self.ends_well(build)
+                self.processes.write_text("1 /sbin/launchd\n")
+                self.ends_well(waits)
+                alarm.kill()
+                alarm.wait()
 
     def test_the_alarm_counts_compiler_pairs_from_ps(self):
         self.module()

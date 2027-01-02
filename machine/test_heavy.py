@@ -4,14 +4,17 @@ import fcntl
 import json
 import os
 import shlex
+import signal
 import subprocess
 import sys
+import threading
 import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import keeper
 from shares import alive
 from stand_ins import HERE, INIT, PATIENCE, Machine, git, hold, pids_with, wait_until
 
@@ -108,25 +111,69 @@ open("done", "w").close()
         self.assertFalse((self.first / "done").exists())
 
     def test_failed_memory_samples_stop_the_group(self):
+        started = self.first / "started"
         for failure in ("exit 1", "echo bad", "echo 101", "exec sleep 10"):
             with self.subTest(failure):
-                self.fake("sysctl", f"if test -e started; then {failure}; fi; echo 80")
+                self.fake("sysctl", f"if test -e '{started}'; then {failure}; fi; echo 80")
                 (self.first / "done").unlink(missing_ok=True)
                 delay = 6 if "sleep" in failure else 2
                 code, errors, _ = self.finish(
                     "sh", "-c", f"touch started; sleep {delay}; touch done"
                 )
-                (self.first / "started").unlink()
+                started.unlink()
                 self.assertEqual(code, 75, errors)
                 self.assertIn("memory reading", errors)
                 self.assertFalse((self.first / "done").exists())
                 self.assertIn("exit 75", (self.slots / "finished.log").read_text())
 
     def test_one_bad_sample_does_not_end_the_job(self):
-        self.fake("sysctl", "if test -e started; then rm started; exit 1; fi; echo 80")
+        started = self.first / "started"
+        self.fake("sysctl", f"if test -e '{started}'; then rm '{started}'; exit 1; fi; echo 80")
         code, errors, _ = self.finish("sh", "-c", "touch started; sleep 2")
         self.assertEqual(code, 0, errors)
-        self.assertFalse((self.first / "started").exists())
+        self.assertFalse(started.exists())
+
+    def test_a_command_that_ends_during_a_bad_reading_keeps_its_exit_code(self):
+        runs, asked = self.folder / "runs", self.folder / "asked"
+        self.fake("sysctl", f"if test -e '{runs}'; then touch '{asked}'; exit 1; fi; echo 80")
+        script = f"touch '{runs}'; until test -e '{asked}'; do sleep 0.01; done; exit 7"
+        code, errors, _ = self.finish("sh", "-c", script)
+        self.assertEqual(code, 7, errors)
+        self.assertNotIn("stopped", errors)
+
+    def test_a_fast_fall_of_the_level_ends_every_build(self):
+        looks = self.folder / "looks"
+        self.fake("sysctl", f"echo >> '{looks}'; exec cat '{self.level}'")
+        self.level.write_text("31\n")
+        builds = [self.start(*hold(self.token, 1)) for _ in range(3)]
+        self.assertTrue(wait_until(lambda: self.running(3), PATIENCE))
+        for level in (20, 15):
+            self.level.write_text(f"{level}\n")
+            looks.write_text("")
+            self.assertTrue(wait_until(lambda: len(looks.read_text()) >= 6, PATIENCE))
+            self.assertEqual([build.poll() for build in builds], [None] * 3)
+        self.level.write_text("12\n")
+        fell = time.monotonic()
+        for build in builds:
+            _, errors = build.communicate(timeout=PATIENCE)
+            self.assertEqual(build.returncode, 75, errors)
+            self.assertIn("Only 12% of the machine's memory is left", errors)
+        self.assertLess(time.monotonic() - fell, 7)
+        self.assertEqual(pids_with(self.token), [])
+
+    def test_a_group_that_ignores_the_request_is_forced(self):
+        ready = self.folder / "ready"
+        script = f"trap '' TERM; touch '{ready}'; while :; do sleep 0.1; done"
+        child = subprocess.Popen(["sh", "-c", script], process_group=0)
+        self.addCleanup(child.wait)
+        self.addCleanup(child.kill)
+        self.assertTrue(wait_until(ready.exists, PATIENCE))
+        # The parent takes the exit code, as the system does for a command without its keeper.
+        reaper = threading.Thread(target=child.wait)
+        reaper.start()
+        keeper.end(child.pid, grace=0.2)
+        reaper.join(PATIENCE)
+        self.assertEqual(child.returncode, -signal.SIGKILL)
 
     def test_passes_a_stop_request_on_to_the_command(self):
         job = self.start(*hold(self.token, 10))
@@ -164,12 +211,11 @@ open("done", "w").close()
             self.ends_well(job)
 
     def test_measures_the_memory_a_process_holds(self):
-        heavy = self.module()
         child = subprocess.Popen(hold(self.token, 400))
         self.addCleanup(child.wait)
         self.addCleanup(child.kill)
-        self.assertTrue(wait_until(lambda: heavy.footprint(child.pid) > 380 * 2**20, PATIENCE))
-        self.assertLess(heavy.footprint(child.pid), 520 * 2**20)
+        self.assertTrue(wait_until(lambda: keeper.footprint(child.pid) > 380 * 2**20, PATIENCE))
+        self.assertLess(keeper.footprint(child.pid), 520 * 2**20)
 
 
 class QueueTest(Machine):

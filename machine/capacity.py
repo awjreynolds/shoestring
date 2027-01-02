@@ -21,6 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import shares
+from keeper import memory_left
 from shares import OTHERS, Refused
 
 import disk
@@ -30,14 +31,6 @@ MOST_LINES = 12
 ALARM_LEVEL = 25
 # From here on a command starts, and the alarm opens the gate that it closed for memory.
 START_LEVEL = 30
-
-
-def memory_left():
-    """Percent of memory the system can still give."""
-    level = int(subprocess.check_output(["sysctl", "-n", "kern.memorystatus_level"], timeout=1))
-    if not 0 <= level <= 100:
-        raise ValueError(f"the system says {level}% of the memory is free")
-    return level
 
 
 def blocked(folder, queue, running, waiting, closed):

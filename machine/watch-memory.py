@@ -26,6 +26,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import heavy
+import keeper
 import notice
 import shares
 from capacity import ALARM_LEVEL, START_LEVEL
@@ -63,7 +64,7 @@ def answer(*command):
 
 def footprint(pid):
     """Return the memory of a build process in GB. 0 only when it has ended or is ending."""
-    size = heavy.footprint(pid)
+    size = keeper.footprint(pid)
     if size == 0:
         words = ["ps", "-o", "stat=", "-p", str(pid)]
         state = subprocess.run(
@@ -76,7 +77,7 @@ def footprint(pid):
 
 def builds():
     """Return the build processes with their memory in GB, the largest first."""
-    if heavy.footprint(os.getpid()) == 0:
+    if keeper.footprint(os.getpid()) == 0:
         raise OSError("the system does not tell the memory of a process")
     rows = [row.split(None, 1) for row in answer("ps", "-axo", "pid=,comm=").splitlines()]
     named = {int(pid): path.strip().rsplit("/", 1)[-1] for pid, path in rows}
