@@ -523,7 +523,7 @@ class MayStart(unittest.TestCase):
         code = self.top / "factory"
         for folder in ("loop", "delegation", "machine"):
             shutil.copytree(HERE.parent / folder, code / folder)
-        for name in ("factory_settings.py", "safe_write.py"):
+        for name in ("disk.py", "factory_settings.py", "safe_write.py"):
             shutil.copy(HERE.parent / name, code)
         self.assertEqual(self.trial(code / "loop/dispatch.py"), "")
         (code / "delegation/thread.py").unlink()

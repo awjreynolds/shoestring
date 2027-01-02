@@ -7,14 +7,14 @@ Several projects, each with its own orchestrator, share the build slots of one M
 | `heavy.py COMMAND` | Waits for its turn, then runs the command in a slot with a memory limit |
 | `capacity.py status` | Says who holds which slot, who waits and who borrows |
 | `capacity.py first NAME` | Lets one project go before the others |
-| `cost.py [DAYS]` | Prints what a merged pull request cost at list price, for each project |
+| `cost.py [DAYS]` | Prints what a merged pull request cost at list price, for each project. With `--morning` the [garbage collector](../loop/README.md#garbage-collector) runs after it |
 | `watch-memory.py start` | Starts the memory alarm, one for the whole machine. Without it no job starts |
 
 The memory rules, the alarm and the gate files hold for the whole machine. A share changes none of them.
 
 ## When a command starts, and what that risks
 
-A command starts when it is its turn, a slot is free and the memory gauge (`sysctl kern.memorystatus_level`) stands at 30% or more. Nothing is counted for what the new command or the running ones may still take. One command starts at each look of the alarm, every two to three seconds.
+A command starts when it is its turn, a slot is free, the memory gauge (`sysctl kern.memorystatus_level`) stands at 30% or more, and the disk has 50 GiB free. That number stands in [disk.py](../disk.py), for every program of the factory. Below it what runs goes on, and `status` says why nothing starts. Nothing is counted for what the new command or the running ones may still take. One command starts at each look of the alarm, every two to three seconds.
 
 So the memory of the Mac is used, and sometimes it runs short. Then these brakes work, in this order:
 
@@ -100,12 +100,13 @@ The table `[github]` with `machines`, the number of jobs at the same time that t
 - **Each day is counted once.** The result stays in `cost-days.jsonl` in the folder of the queue, and a report adds up what stands there. Later prices, moved files or deleted logs do not change a kept day.
 - **No history.** The first run counts yesterday. A later run counts the whole days since the last one. Nothing before the first kept day is counted, also not for a project that comes into the list later.
 - **A project without an answer** has no row for that day, and the report says why: it is broken, or GitHub gave no whole answer. The next run tries that day again for this project only. While the settings of one project cannot be read, the sessions of no project wait too.
+- **Each session has a row too**, in `session-days.jsonl` beside it, one line for each day and project: the session, the number of its job, vendor, model, effort, tokens by kind, first and last time. It holds no text and no path. The number of the job comes from the name of the branch on which the session began, by `branch` under `[merge]` in the settings of the project. Nothing adds these rows up yet. They are kept because a later release shall say what each line of a goal cost, and by then the sessions are gone. A line that is wrong stops no report: the day is counted again. A step whose count of tokens makes no sense is in no number, here and in the dollars, and the report names up to three of such sessions and counts the others.
 - **A file of kept days that cannot be read** is refused with its name and the line. Repair that line by hand. No program changes it.
 - **Running the factory** is each session of the project outside a worktree: the orchestrator and its helpers.
 - **Which project:** a session in a worktree belongs to the project of the worktree. An orchestrator belongs to the project whose programs it started with `--settings`, also when it sits in the factory's folder. What fits no project, or two, stands below the table with its dollars.
 - **Quality:** "3 of 5" are reviews that found faults, from the line `VERDICT:` at the top of each `NUMBER-review.md` in the folder of the jobs. The approvals are those that the merge program ended for a red check, from the log. "(2d)" says that only two of the days have a record.
 - `>` marks an average that is too low, because a model has no price in [prices.toml](../delegation/prices.toml). The line below names it.
-- With `--morning` the first call of a day, in local time, prints the report. A later one says in one line who showed it and when. The mark lies in the folder of the queue. A call that failed leaves none. SETTINGS is the settings file of the project that asks.
+- With `--morning` the first call of a day, in local time, prints the report. A later one says in one line who showed it and when. The mark lies in the folder of the queue. A call that failed leaves none. SETTINGS is the settings file of the project that asks. After the report the garbage collector removes, in each project, the worktrees that the user agreed to. That can need minutes.
 
 ## Not covered
 

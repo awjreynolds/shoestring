@@ -604,8 +604,8 @@ class Choices(Case):
 
     def test_a_heavy_job_waits_for_free_disk_and_no_other_job_does(self):
         self.one.queue({"num": "1", "cargo": True}, {"num": "2"})
-        self.assertEqual(self.numbers(FREE_GIB="57.9"), ["2"])
-        self.assertEqual(self.numbers(FREE_GIB="58"), ["2", "1"])
+        self.assertEqual(self.numbers(FREE_GIB="49.9"), ["2"])
+        self.assertEqual(self.numbers(FREE_GIB="50"), ["2", "1"])
 
     def test_any_number_of_running_workers_leaves_the_decision_to_the_fuel(self):
         self.one.queue({})

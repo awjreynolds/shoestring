@@ -517,6 +517,37 @@ class Clean(Train):
         self.assertEqual(self.settled, [])
         self.assertIn(f"MERGED. NOT CLEANED UP: {place} stays, {why}", self.told())
 
+    def test_a_branch_in_two_folders_keeps_both(self):
+        def twice(place):
+            self.here("worktree", "add", "-q", "--force", str(self.top / "twice"), "work-1")
+
+        place = self.merge(twice)
+        self.assertTrue(place.exists() and (self.top / "twice").exists())
+        self.assertEqual(self.settled, [])
+        self.assertIn("NOT CLEANED UP: work-1 is checked out in two folders", self.told())
+
+    def test_a_branch_that_the_main_checkout_has_too_keeps_the_folder(self):
+        place = self.merge(
+            lambda _: self.here("checkout", "-q", "--ignore-other-worktrees", "work-1")
+        )
+        self.assertTrue(place.exists())
+        self.assertIn("NOT CLEANED UP: work-1 is checked out in two folders", self.told())
+
+    def test_another_worktree_that_cannot_be_read_stops_no_clean_up(self):
+        def spoil(place):
+            other = self.top / "other"
+            self.here("worktree", "add", "-q", "--detach", str(other))
+            (other / ".git").write_bytes(b"\xff")
+
+        self.assertFalse(self.merge(spoil).exists())
+
+    def test_a_file_whose_changes_git_hides_stays(self):
+        def hide(place):
+            self.here("update-index", "--skip-worktree", "source", where=place)
+            (place / "source").write_text("only copy")
+
+        self.stays(self.merge(hide), "git does not show changes of")
+
     def test_mixed_projects_never_settle_a_branch(self):
         def mixed(place):
             self.threads.append(self.threads[0] | {"threadId": "other", "projectId": "other"})

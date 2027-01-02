@@ -355,6 +355,19 @@ class QueueTest(Machine):
                 code, errors, _ = self.finish("true")
                 self.assertEqual(code, 0, errors)
 
+    def test_a_command_waits_for_free_disk_and_what_runs_goes_on(self):
+        runs = self.blocked()
+        self.assertTrue(wait_until(lambda: self.running(1), PATIENCE))
+        planted = self.folder / "free-gib"
+        planted.write_text("49.9")
+        waits = self.start("true")
+        self.still_waits(waits)
+        self.assertIsNone(runs.poll())
+        planted.write_text("50")
+        self.assertIn("Less than 50 GiB of disk is free", self.ends_well(waits))
+        runs.stdin.close()
+        self.ends_well(runs)
+
     def test_the_settings_give_the_memory_of_one_job(self):
         words = [sys.executable, "-B", "-c", "import heavy; print(heavy.JOB_LIMIT)"]
         named = os.environ | {"FACTORY_MACHINE": str(self.settings)}

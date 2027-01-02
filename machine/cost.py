@@ -3,11 +3,13 @@
 usage: python3 -B machine/cost.py [--morning SETTINGS] [DAYS]
   DAYS       how many of the kept days it shows, up to yesterday. Without it: 7
   --morning  show the report once a day for all projects. SETTINGS is the settings file of the
-             project that asks. A later call of the same day says who showed it, and when
+             project that asks. A later call of the same day says who showed it, and when. After
+             the report the garbage collector removes what the user agreed to: loop/garbage.py
 
 Each whole day of UTC is counted once and kept in the folder of the build queue, see cost_days.py.
 The report only adds up what is kept. The first run counts yesterday, and nothing before it is ever
 counted. A later run counts the days since the last one, and what an earlier run could not count.
+session_days.py keeps what each session used on these days.
 
 The list of projects is that of start.py. sessions.py says which session belongs to which project,
 and delegation/prices.toml what a model costs. With --morning it leaves a mark beside the days.
@@ -23,6 +25,7 @@ import functools
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import NamedTuple
@@ -38,6 +41,7 @@ import bounded
 import cost_days
 import own_repository
 import prices
+import session_days
 import sessions
 
 import factory_settings
@@ -48,6 +52,7 @@ OTHERS, PLACE = factory_settings.OTHERS, factory_settings.PLACE
 OWN = {
     "repository": str,
     "paths": {"folder": PLACE, "goal": PLACE, "worktrees?": PLACE, OTHERS: str},
+    "merge?": {"branch?": factory_settings.PATTERN, OTHERS: str},
 }
 QUEUE = {"queue": {"folder": PLACE, OTHERS: str}}
 VENDORS = ("Claude", "Codex")
@@ -75,6 +80,8 @@ LIST_PRICE = (
     "List price is what the tokens would cost through the API, not what the subscriptions cost."
 )
 TOO_LOW = ">"
+GARBAGE = ROOT / "loop/garbage.py"
+REMOVE_SECONDS = 3600
 MILLION = 1_000_000
 
 
@@ -95,6 +102,8 @@ class Look(NamedTuple):
     ground: sessions.Ground | None
     facts: dict
     why: str = ""
+    # Finds the number of a job in the name of its branch.
+    jobs: re.Pattern | None = None
 
 
 def sheet():
@@ -228,7 +237,9 @@ def look(one, days):
             raise factory_settings.Refused(one.why)
         own = factory_settings.read(one.settings, OWN)
         place = ground(one, own)
-        return Look(place, facts(own, days) if days else {})
+        branch = own.get("merge", {}).get("branch")
+        jobs = re.compile(branch) if branch else None
+        return Look(place, facts(own, days) if days else {}, jobs=jobs)
     except (factory_settings.Refused, OSError, ValueError, KeyError) as error:
         return Look(place, {}, project_list.reason(error))
 
@@ -270,11 +281,8 @@ def unread(found):
     return broken
 
 
-def rows_of(ready, looked, priced):
-    """Read the sessions and give the row of each day and project that can be counted."""
-    found = read_sessions(Path.home(), min(day for day, _ in ready))
-    grounds = [one.ground for one in looked.values() if one.ground]
-    places = sessions.places(found, grounds, factory_folders())
+def rows_of(ready, looked, priced, found, places):
+    """Give the row of each day and project that can be counted."""
     sheets = count(found, places, {day for day, _ in ready}, priced)
     broken = unread(found)
     for day, name in ready:
@@ -288,6 +296,11 @@ def rows_of(ready, looked, priced):
         yield {"day": day, "project": name, "dollars": dollars, **looked[name].facts[day], **rest}
 
 
+def owed(kept, lines, names):
+    """Return the kept days of the listed projects that have no line of their sessions yet."""
+    return {key for key in kept.rows if key[1] in names and key not in lines}
+
+
 def keep(file, listed, yesterday):
     """Count what is not kept yet. Return why a project could not be counted, by name.
 
@@ -296,7 +309,10 @@ def keep(file, listed, yesterday):
     """
     kept, names = cost_days.read(file), [one.name for one in listed]
     due = cost_days.due(kept, names, yesterday)
-    if not due:
+    beside = file.with_name(session_days.NAME)
+    lines = session_days.read(beside)
+    late = owed(kept, lines, names)
+    if not due and not late:
         return {}
     with concurrent.futures.ThreadPoolExecutor() as side:
         asked = [[day for day in due if one.name in due[day]] for one in listed]
@@ -309,9 +325,19 @@ def keep(file, listed, yesterday):
         if (known if name is None else not looked[name].why)
     ]
     rows = [{"day": day, "projects": names} for day in due if day not in kept.opened]
+    late = [key for key in late if looked[key[1]].ground]
+    found, places = [], []
+    if ready or late:
+        found = read_sessions(Path.home(), min(day for day, _ in (*ready, *late)))
+        grounds = [one.ground for one in looked.values() if one.ground]
+        places = sessions.places(found, grounds, factory_folders())
     if ready:
-        rows += rows_of(ready, looked, prices.read())
+        rows += rows_of(ready, looked, prices.read(), found, places)
+    wanted = {key for key in (*ready, *late) if key[1] and key not in lines}
+    jobs = {name: one.jobs for name, one in looked.items()}
+    fresh = session_days.lines(found, places, wanted, jobs)
     cost_days.add(file, rows)
+    session_days.add(beside, fresh.values())
     return {name: one.why for name, one in looked.items()}
 
 
@@ -406,7 +432,7 @@ def factory_folders():
 
 
 def report(file, number, listed, yesterday):
-    """Count what is not kept yet and return the text of the last kept days.
+    """Count what is not kept yet. Return the text of the last kept days.
 
     Without one project in the last day, it failed.
     """
@@ -446,7 +472,7 @@ def asker(settings, listed):
 
 
 def morning(folder, name, text):
-    """Print a report once a day. The caller holds the lock.
+    """Print a report once a day. Return whether this call printed it. The caller holds the lock.
 
     The mark is written after the print, so a call that failed leaves none.
     """
@@ -458,10 +484,32 @@ def morning(folder, name, text):
         shown = {}
     if shown.get("day") == str(now.date()):
         print(f"The cost report of today was shown at {shown['at']} by {shown['by']}.")
-        return
+        return False
     print(text(), flush=True)
     row = {"day": str(now.date()), "at": f"{now:%H:%M}", "by": name}
     safe_write.replace(mark, json.dumps(row) + "\n")
+    return True
+
+
+def collected(one):
+    """Let the garbage collector remove what it may in a project. Return its line."""
+    if one.why:
+        return project_list.short(f"removed nothing: {one.why}", WIDTH)
+    command = [sys.executable, "-B", GARBAGE, "--settings", one.settings, "remove"]
+    try:
+        done = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=REMOVE_SECONDS,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return f"it was stopped after {REMOVE_SECONDS // 60} minutes. The next report goes on"
+    if done.returncode:
+        return project_list.short(f"it stopped: {done.stderr.strip()[-WIDTH:]}", WIDTH)
+    return done.stdout.strip()
 
 
 def arguments():
@@ -485,10 +533,14 @@ def main():
     with turn(folder):
         yesterday = datetime.datetime.now(datetime.UTC).date() - datetime.timedelta(days=1)
         text = functools.partial(report, folder / cost_days.NAME, words.days, listed, yesterday)
-        if name:
-            morning(folder, name, text)
-        else:
+        if not name:
             print(text())
+            return
+        fresh = morning(folder, name, text)
+    if fresh:
+        print("\nGarbage collector:")
+        for one in listed:
+            print(f"  {one.name}: {collected(one)}", flush=True)
 
 
 if __name__ == "__main__":

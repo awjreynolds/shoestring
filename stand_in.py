@@ -19,7 +19,7 @@ from project import PLAN, DispatchProject
 FILES = (
     *("start.py", "update.py", "project_list.py", "checkout.py", "factory_settings.py"),
     *("safe_write.py", "loop/rounds.py", "loop/state_owner.py", "loop/watch-dot.py"),
-    "loop/own_code.py",
+    *("loop/own_code.py", "disk.py"),
 )
 IDENTITY = {
     f"GIT_{who}_{what}": text

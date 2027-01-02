@@ -28,7 +28,7 @@ ONE = '[[subscriptions]]\nvendor = "anthropic"\n'
 BOTH = '[[subscriptions]]\nvendor = "anthropic"\nplan = "large"\n'
 BOTH += '\n[[subscriptions]]\nvendor = "openai"\n'
 PROGRAMS = (
-    *("setup.py", "factory_settings.py", "safe_write.py", "checkout.py", "update.py"),
+    *("setup.py", "factory_settings.py", "safe_write.py", "checkout.py", "update.py", "disk.py"),
     *("project_list.py", "VERSION", "loop/rounds.py", "loop/state_owner.py"),
     "loop/own_code.py",
     *("delegation/fuel.py", "delegation/policy.py", "delegation/policy.toml"),

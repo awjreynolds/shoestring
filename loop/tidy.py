@@ -3,6 +3,7 @@
 import os
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 import job_rows
 from job_rows import works
@@ -49,13 +50,34 @@ def default_branch(git):
     return found[1].removeprefix("refs/heads/") if found[:1] == ["ref:"] else ""
 
 
+class Tree(NamedTuple):
+    """A worktree as git lists it."""
+
+    folder: Path
+    head: str
+    branch: str
+    locked: str | None
+
+
+def worktrees(git):
+    """Return the worktrees of the checkout, never the main one."""
+    found = []
+    for block in git("worktree", "list", "--porcelain").split("\n\n")[1:]:
+        said = {name: text for name, _, text in (one.partition(" ") for one in block.splitlines())}
+        branch = said.get("branch", "").removeprefix("refs/heads/")
+        found.append(Tree(Path(said["worktree"]), said["HEAD"], branch, said.get("locked")))
+    return found
+
+
+def twice(branch, git):
+    """Return whether two folders have a branch checked out. The main checkout counts too."""
+    rows = git("worktree", "list", "--porcelain").splitlines()
+    return rows.count(f"branch refs/heads/{branch}") > 1
+
+
 def folder_of(branch, git):
     """Return the worktree that has a branch checked out, never the main checkout, or None."""
-    for block in git("worktree", "list", "--porcelain").split("\n\n")[1:]:
-        lines = block.splitlines()
-        if f"branch refs/heads/{branch}" in lines:
-            return Path(lines[0].removeprefix("worktree "))
-    return None
+    return next((tree.folder for tree in worktrees(git) if tree.branch == branch), None)
 
 
 def threads_of(branch, folder, t3):
@@ -158,6 +180,8 @@ def obstacle(folder, tip, git, holds, checkout):
         return f"it is no worktree of {checkout}"
     if git("status", "--porcelain", "--untracked-files=normal", where=folder):
         return f"uncommitted files in {folder}"
+    if path := hidden(folder, git):
+        return f"git does not show changes of {path} (assume-unchanged or skip-worktree)"
     for place in inner(folder):
         bare = not (place / ".git").exists()
         if not bare and git("status", "--porcelain", "--untracked-files=normal", where=place):
@@ -168,12 +192,23 @@ def obstacle(folder, tip, git, holds, checkout):
             return f"{place} belongs to a repository outside {checkout}"
         if not kept(place, git):
             return f"{place} has a commit that is nowhere else"
+        if path := hidden(place, git):
+            return f"git does not show changes of {path} (assume-unchanged or skip-worktree)"
         if path := ignored(place, git):
             return f"ignored file {path}. Save it before removing the folder"
     if path := ignored(folder, git, DISPOSABLE):
         return f"ignored file {path}. Save it before removing the folder"
     if not holds(tip, git("rev-parse", "HEAD", where=folder)):
         return "it has a commit that is not merged"
+    return None
+
+
+def hidden(folder, git):
+    """Return a file whose changes git was told not to show, or None."""
+    for line in git("ls-files", "-v", where=folder).splitlines():
+        # A small letter is assume-unchanged, and S is skip-worktree.
+        if line[0].islower() or line[0] == "S":
+            return folder / line[2:]
     return None
 
 
@@ -224,6 +259,8 @@ def clean(branch, tip, used, git, t3, holds, act, checkout):
         return f"The branch {branch} stays"
     if used:
         return f"NOT CLEANED UP: {branch} is used by {', '.join(used)}"
+    if twice(branch, git):
+        return f"NOT CLEANED UP: {branch} is checked out in two folders"
     folder = folder_of(branch, git)
     threads = threads_of(branch, folder, t3)
     if busy := [row["title"] for row in threads if works(row)]:

@@ -10,7 +10,6 @@ import datetime
 import fcntl
 import json
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -22,6 +21,7 @@ import rounds
 from brief import complete
 from job_rows import PROJECT_ID, held, job_of, numbered, project_threads, thread_of, worker_status
 
+import disk
 import factory_settings
 import safe_write
 from factory_settings import OTHERS, PLACE
@@ -45,7 +45,6 @@ STATE = FOLDER / "dispatched.json"
 LOCK = FOLDER / "dispatch.lock"
 LAUNCH = FOLDER / "launch.lock"
 LOG, FUEL = FOLDER / "dispatch.log", FOLDER / "fuel.json"
-FREE_GIB = 58
 
 
 def log(text):
@@ -311,7 +310,7 @@ def one_round():
     tell_uncertain()
     done = entries()
     seen, running = threads(done)
-    free = shutil.disk_usage(REPO).free / 2**30
+    full = disk.low(REPO)
     heavy = {row["num"] for row in queue if row["cargo"]}
     try:
         plan = fuel()
@@ -329,7 +328,7 @@ def one_round():
         provider = coder(item, plan)
         if provider == "none" or (FOLDER / "PAUSE").exists():
             continue
-        if item["cargo"] and (running & heavy or free < FREE_GIB):
+        if item["cargo"] and (running & heavy or full):
             continue
         if item["base"] and not branch_ready(item["base"], seen, queue) or known(item):
             continue

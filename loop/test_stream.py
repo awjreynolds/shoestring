@@ -45,7 +45,7 @@ import stream, stream_tools
 stream_tools.install({top!r})
 def disk(folder):
     return types.SimpleNamespace(free=json.load(open(f"{{folder}}/facts"))["free"] * 2**30)
-stream.watch.shutil.disk_usage = disk
+stream.watch.disk.shutil.disk_usage = disk
 stream.POLL, stream.HEALTH_SECONDS, stream.PATIENCE = 0.05, 0, {patience}
 def at(point):
     if point and point == {kill!r}:
@@ -179,6 +179,10 @@ def table(rows):
 
 
 MERGE_LINE = "- 30 Dec 10:00: NEEDS LEAD merge:"
+NO_ROOM = (
+    "less than 50 GiB of disk is free, so no heavy build starts: "
+    "run loop/garbage.py and show the user its list"
+)
 IDLE = "PROBLEM: no thread is running"
 EMPTY = "EMPTY Own: no program is named: name them"
 CLEAN = "Folder, branch on GitHub and thread are cleaned up"
@@ -216,7 +220,7 @@ class Project:
             "bases": {},
             "threads": [self.thread(1)],
             "pending": 0,
-            "free": 45,
+            "free": 50,
         }
         self.settings.write_text(
             (SMALL + more).format(
@@ -335,7 +339,7 @@ class Machine(unittest.TestCase):
             "job_rows.py",
         ):
             shutil.copy(SOURCE / name, self.code)
-        for name in ("factory_settings.py", "safe_write.py"):
+        for name in ("disk.py", "factory_settings.py", "safe_write.py"):
             shutil.copy(SOURCE.parent / name, self.code.parent)
         (self.code / "usage.py").write_text("print('now 5.0% after 1 h')")
         (self.code / "archive.py").write_text("")
@@ -1017,8 +1021,8 @@ accepted, but another list than the recorded one: {}
         self.assertNotIn("no thread is running", out)
 
     def test_a_full_disk_is_told_once(self):
-        self.world(free=44)
-        self.assertEqual(self.told(), "PROBLEM: less than 45 GiB of disk is free\n")
+        self.world(free=49.9)
+        self.assertEqual(self.told(), f"PROBLEM: {NO_ROOM}\n")
         self.silent()
 
     def test_the_gate_for_work_is_told_beside_the_danger(self):
@@ -1199,9 +1203,9 @@ accepted, but another list than the recorded one: {}
     def test_a_problem_beside_an_idle_notice_is_told_at_once(self):
         self.world(threads=[])
         self.silent()
-        self.world(free=44)
+        self.world(free=49.9)
         out = self.told()
-        self.assertEqual(out, f"PROBLEM: less than 45 GiB of disk is free\n{IDLE}\n")
+        self.assertEqual(out, f"PROBLEM: {NO_ROOM}\n{IDLE}\n")
 
     def test_an_idle_notice_is_told_again_after_a_kill_before_it_was_printed(self):
         self.world(threads=[])
