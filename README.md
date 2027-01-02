@@ -2,37 +2,26 @@
 
 **You set the requirements. AI writes the code. Programs run the tests for each change.**
 
-**Few tokens. Many workers.** Shoestring is a software factory for your Claude and Codex subscriptions. You can use both subscriptions or only one. T3 Code runs the agents on one Mac.
+Open one T3 Code session on your Mac for each repository. The sessions share your Claude and Codex subscriptions. You need only one subscription.
 
-- **You are over the loop.** You give approval for the roadmap and answer questions. Programs start the jobs.
-- **AI only for judgment.** Programs wait without AI tokens. With your permission, they merge changes after review and approval.
-- **Weekly allowance.** The gauge compares the allowance left with the time to the reset. It selects a vendor for each job.
-- **Many workers.** The number of workers has no fixed limit. Your weekly allowance controls how many workers start.
-- **Available CPU.** Projects share Mac build slots. GitHub can run long checks for public repositories. Dot can send patches.
-
-**Shoestring starts at the roadmap.** You supply the roadmap or write one with the [lead](orchestrator/rules.md#the-agreed-roadmap).
+[Setup](#set-up-shoestring) · [Verification](#verification) · [Resources](#subscriptions-and-builds) · [Guide](docs/factory.md)
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/factory-dark.svg">
-    <img src="assets/factory-light.svg" width="660" alt="The lead sends questions and evidence to you. The worker repairs faults from tests and review. Before the merge, the lead must give approval. If a fault occurs again, the lead selects an earlier check.">
+    <source media="(max-width: 739px) and (prefers-color-scheme: dark)" srcset="assets/map-phone-dark.svg">
+    <source media="(max-width: 739px)" srcset="assets/map-phone-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/map-dark.svg">
+    <img src="assets/map-light.svg" width="800" alt="1. You approve each roadmap, answer questions and examine evidence. 2. Sessions A, B and C each deliver the roadmap for their own repository. 3. For an optional design review, one agent writes the design, another checks the design and you decide. The lead writes a brief. A job waits in the queue until ready. A worker writes code. Programs run tests. The other vendor reviews the code if available. Otherwise, a new thread does the review. Tests and review send faults back to the worker. With your permission and lead approval for one commit, the merge program tests the joined tree before the merge. For a repeated fault, the lead adds an earlier check. 4. Each dispatcher checks the weekly Claude or Codex quota and reserve. The Mac build queue shares slots as memory permits. The GitHub scheduler shares runners for long checks on public repositories only. The usual account limit is 20. Optional Dot sends patches for review. 5. A watcher calls the lead. Tests must detect a deliberate fault. The lead shows costs each day. You approve model changes. A trial loads new code before a restart.">
   </picture>
 </p>
 
-You examine the result as work continues. A successful test does not prove that the specification is complete.
+## Your roadmap
 
-[Verification](#verification) · [Weekly limits](#subscriptions-and-builds) · [Setup](#set-up-shoestring) · [Factory guide](docs/factory.md)
+**1.** Supply a roadmap or write one with the [lead](orchestrator/rules.md#the-agreed-roadmap). Approve the roadmap before work starts. Examine the results as work continues. A successful test does not prove the specification is complete.
 
 ## One session for each repository
 
-Open a session in the Shoestring checkout. Enter `start`. After setup, select a project from the [list](start.py). For a second project, open a new session in the same checkout.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/projects-dark.svg">
-    <img src="assets/projects-light.svg" width="548" alt="Session 1 leads repo 1. Session 2 leads repo 2. Each lead has a separate roadmap and queue. Both projects use one Shoestring checkout and share the build slots.">
-  </picture>
-</p>
+**2.** Open a session in the Shoestring checkout. Enter `start`. After setup, select a project from the [list](start.py). For a second project, open a new session in the same checkout.
 
 A monorepo is one repository, so one [session](orchestrator/README.md#start) leads all its work. Each project has its own [settings and notes](orchestrator/README.md#what-belongs-to-a-project). Each project has its own programs.
 
@@ -44,7 +33,7 @@ All sessions share the [weekly allowances](#subscriptions-and-builds) and the me
 
 ## Verification
 
-**Test the changes together.** In a [Shoestring test](docs/factory.md#the-merge-check) on 1 January 2027, each branch added one. The sum had to stay below two.
+**3. Test the changes together.** In a [Shoestring test](docs/factory.md#the-merge-check) on 1 January 2027, each branch added one. The sum had to stay below two.
 
 <p align="center">
   <picture>
@@ -56,17 +45,6 @@ All sessions share the [weekly allowances](#subscriptions-and-builds) and the me
 The [merge program](loop/merge-when-green.py) merged the first branch and rejected the second.
 
 ### What each check detects
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/code-dark.svg">
-    <img src="assets/code-light.svg" width="360" alt="A type check in your project can reject a number in place of a path. Tests cover their inputs. TLA+ exposes races in the model. Lean checks a proof. A theorem can omit a requirement.">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/review-dark.svg">
-    <img src="assets/review-light.svg" width="360" alt="A reviewer looks for cases that the worker missed. Deliberate faults expose weak tests. The test count detects an empty run. Approval applies to one head commit. A test of the joined tree misses later changes.">
-  </picture>
-</p>
 
 **Each project** gets a review and a [test with one deliberate fault](orchestrator/check-project.py). Before a merge, the merge program checks the head commit and runs the tests on the joined tree.
 
@@ -80,33 +58,11 @@ Your [test command](loop/project-check.py) supplies the other checks. If the com
 
 ### The job and the watcher
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/job-dark.svg">
-    <img src="assets/job-light.svg" width="360" alt="The lead adds a job to the queue. The dispatcher starts a worker. If a test fails at hand-over, the worker repairs the code.">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/watcher-dark.svg">
-    <img src="assets/watcher-light.svg" width="360" alt="The watcher checks for events without AI. When action is necessary, the watcher tells the lead.">
-  </picture>
-</p>
-
-**The job.** The lead writes a [short brief](loop/brief.py) with one outcome. The [dispatcher](loop/dispatch.py) waits for the base commit and an available subscription. If a check fails, the [hand-over](loop/handover.py) stops before the push. The worker repairs the code and starts the hand-over again. After the checks pass, the hand-over opens a pull request.
+**The job.** The lead writes a [short brief](loop/brief.py) with one outcome. The [dispatcher](loop/dispatch.py) waits for the base commit and an available subscription. The weekly quota limits worker starts. There is no fixed worker count. If a check fails, the [hand-over](loop/handover.py) stops before the push. The worker repairs the code and starts the hand-over again. After the checks pass, the hand-over opens a pull request.
 
 **The watcher.** The [watcher](loop/stream.py) tells the lead when a job ends or a merge has a next step. A duplicate report uses no AI tokens. The lead also does a [short check each hour](orchestrator/templates/hourly.md).
 
 ### The review and the merge
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/reviewer-dark.svg">
-    <img src="assets/reviewer-light.svg" width="360" alt="The reviewer reports a fault. The worker repairs the code until the tests pass.">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/merge-dark.svg">
-    <img src="assets/merge-light.svg" width="360" alt="The lead gives approval for one head commit. The merge program tests the joined tree again if the base changes. GitHub checks the head commit at the merge.">
-  </picture>
-</p>
 
 **The review.** When both subscriptions are available, one vendor writes the code and the other [reviews the change](orchestrator/rules.md#work). With one available vendor, a new thread does the review. The reviewer tries to make each test fail. A review cannot override a failed check.
 
@@ -114,79 +70,9 @@ Your [test command](loop/project-check.py) supplies the other checks. If the com
 
 After the merge, the [merge program](loop/merge-when-green.py) compares the result with the tree from the test. A difference stops more merges. The program does not undo the merge.
 
-## Improvement loops
-
-### Faults and new checks
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/fault-dark.svg">
-    <img src="assets/fault-light.svg" width="360" alt="The test must pass on the original code and fail on a copy with a deliberate fault. If both pass, the worker revises the test.">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/earlier-dark.svg">
-    <img src="assets/earlier-light.svg" width="360" alt="The lead selects an earlier check. The check must fail before the repair and pass after the repair. If the fault rate does not fall, the lead replaces the check.">
-  </picture>
-</p>
-
-**Test the tests.** Before work starts, your test command must fail with one deliberate fault. The same command must pass without the fault. [Try the example](docs/factory.md#a-check-to-copy) with a test suite that skips all tests.
-
-On 1 January 2027, the Shoestring tests found **116 of 116 [deliberate faults](door/faults.toml)**. The [fault test](door/faults.py) used a new copy for each fault. Most faults test the repository checks. Others test restarts and the watcher. The list does not include the merge program.
-
-**Move the check earlier.** The lead records each fault that a check missed. If the cause occurs again or causes damage, the lead selects the [earliest effective check](orchestrator/improve.md#the-loop). The lead tries a type check first. If types cannot express the rule, the lead considers a lint rule before a test.
-
-The lead counts faults by hand and compares rates for equal amounts of work. The [roadmap](ROADMAP.md#how-we-improve-it) includes a plan for programs to do this work.
-
-### Costs and program changes
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/cost-dark.svg">
-    <img src="assets/cost-light.svg" width="360" alt="Each day, the lead shows you the cost report. The lead finds repeated work in the fault list. After a change, the lead compares costs and faults.">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/restart-dark.svg">
-    <img src="assets/restart-light.svg" width="360" alt="When the code changes, a trial process loads the new code. If the load fails, the program keeps the old code. Otherwise, the program restarts between rounds.">
-  </picture>
-</p>
-
-**Cost.** On 31 December 2026, the [cost report](machine/cost.py) for one project showed **$13.52 per merged pull request** at API list prices. The lead and its helpers used 18% of the total. Subscriptions covered the work.
-
-The lead still does some repeated tasks. The [daily procedure](orchestrator/improve.md#the-daily-look) uses the fault list to select tasks for a program.
-
-The [model policy](delegation/policy.toml) assigns a cheaper model to small jobs with an automatic check. The [target](ROADMAP.md#lower-cost-per-result) is to use less of the subscription per merge with no increase in faults.
-
-**Program changes.** A session for Shoestring is necessary only if you change the factory. Other projects use the same checkout. Between rounds, each [loop program](loop/rounds.py) checks for new code. If the [trial load](loop/own_code.py) fails, the old code stays in use. The trial does not test behavior.
-
-### Design and model choice
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/design-dark.svg">
-    <img src="assets/design-light.svg" width="360" alt="With both vendors, one agent writes the design and the other looks for faults. The first agent changes the design. The lead shows you the result. Implementation waits for your approval.">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/model-dark.svg">
-    <img src="assets/model-light.svg" width="360" alt="For a new model or old evidence, an agent compares results. The lead examines the proposal. You accept or reject the change.">
-  </picture>
-</p>
-
-**Design.** Before work starts, you can tell the lead to start a [design review](orchestrator/rules.md#work). With one vendor, the second agent uses a new thread. Both agents can make the same error. Implementation waits for your approval.
-
-**Models.** For a new model or old evidence, a [program](delegation/delegation.py) starts the research procedure. The [comparison](delegation/research.md) must use the same benchmark version and effort. If the difference is less than the measurement error, the lead recommends no change.
-
 ## Subscriptions and builds
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/week-dark.svg">
-    <img src="assets/week-light.svg" width="360" alt="Near the reset, the gauge gives priority to a vendor with extra allowance. If one vendor has too little, the gauge selects the other vendor if possible. When all subscriptions reach the reserve, new jobs wait.">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/slots-dark.svg">
-    <img src="assets/slots-light.svg" width="360" alt="A build waits for memory and a free slot. The last process in the group releases the slot.">
-  </picture>
-</p>
+**4.** Each project has a dispatcher. The Mac build queue and the GitHub scheduler work separately. Neither moves a build from the Mac to GitHub.
 
 **Weekly limits.** The [gauge](delegation/fuel.py) compares the percentage of the allowance left with the percentage of the week left. If one vendor has less than half the allowance for an even pace, the gauge looks for another available vendor.
 
@@ -200,9 +86,39 @@ The usual [reserve](docs/factory.md#weekly-allowance) is 10%. At the reserve, no
 - Below 15% free memory, the [build queue](machine/heavy.py) stops all builds that it controls.
 - When the memory checks pass for two minutes at 30% free memory or more, the alarm opens the memory gate.
 
-**GitHub.** For public repositories, the optional [scheduler](loop/hosted.py) runs long checks on GitHub. For a private repository, long checks run on the Mac.
+**GitHub.** For public repositories, the optional [scheduler](loop/hosted.py) runs long checks on GitHub. Projects with the same owner share [runners](loop/runners.py). The usual limit is 20 runners per account. For a private repository, run long checks on the Mac.
 
 **Dot.** The optional cloud agent Dot sends [patches](loop/receive-dot.py). The program accepts a patch only if the result matches the tree that Dot tested. A review of the patch is still necessary.
+
+## Improvement loops
+
+**5.** The [watcher](#the-job-and-the-watcher) reports events. The lead uses test results and costs to select changes.
+
+### Faults and new checks
+
+**Test the tests.** Before work starts, your test command must fail with one deliberate fault. The same command must pass without the fault. [Try the example](docs/factory.md#a-check-to-copy) with a test suite that skips all tests.
+
+On 1 January 2027, the Shoestring tests found **116 of 116 [deliberate faults](door/faults.toml)**. The [fault test](door/faults.py) used a new copy for each fault. Most faults test the repository checks. Others test restarts and the watcher. The list does not include the merge program.
+
+**Move the check earlier.** The lead records each fault that a check missed. If the cause occurs again or causes damage, the lead selects the [earliest effective check](orchestrator/improve.md#the-loop). The lead tries a type check first. If types cannot express the rule, the lead considers a lint rule before a test.
+
+The lead counts faults by hand and compares rates for equal amounts of work. The [roadmap](ROADMAP.md#how-we-improve-it) includes a plan for programs to do this work.
+
+### Costs and program changes
+
+**Cost.** On 31 December 2026, the [cost report](machine/cost.py) for one project showed **$13.52 per merged pull request** at API list prices. The lead and its helpers used 18% of the total. Subscriptions covered the work.
+
+The lead still does some repeated tasks. The [daily procedure](orchestrator/improve.md#the-daily-look) uses the fault list to select tasks for a program.
+
+The [model policy](delegation/policy.toml) assigns a cheaper model to small jobs with an automatic check. The [target](ROADMAP.md#lower-cost-per-result) is to use less of the subscription per merge with no increase in faults.
+
+**Program changes.** A session for Shoestring is necessary only if you change the factory. Other projects use the same checkout. Between rounds, each [loop program](loop/rounds.py) checks for new code. If the [trial load](loop/own_code.py) fails, the old code stays in use. The trial does not test behavior.
+
+### Design and model choice
+
+**Design.** Before work starts, you can tell the lead to start a [design review](orchestrator/rules.md#work). With one vendor, the second agent uses a new thread. Both agents can make the same error. Implementation waits for your approval.
+
+**Models.** For a new model or old evidence, a [program](delegation/delegation.py) starts the research procedure. The [comparison](delegation/research.md) must use the same benchmark version and effort. If the difference is less than the measurement error, the lead recommends no change.
 
 ## Set up Shoestring
 
