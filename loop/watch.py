@@ -7,7 +7,6 @@ stream.py decides what of it wakes the lead. A call of this file lists the threa
 import datetime
 import json
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -19,6 +18,7 @@ import job_rows
 import rounds
 import runners
 
+import disk
 import factory_settings
 from factory_settings import COMMAND, LIMIT, OTHERS, PLACE
 
@@ -72,7 +72,6 @@ if ALARM:
 LIVE = {"running", "queued", "starting", "pending", "preparing", "waiting"}
 QUIET_MINUTES = 110
 ALLOWANCE = 97
-DISK = 45
 # In seconds: so long an event that is ready waits for the open hosted runs. So many are named.
 OPEN_SECONDS, OPEN_RUNS = 6, 3
 LINE = re.compile(r"(?:- )?(?:\d+ \w{3}(?: \d\d:\d\d)?:? )?NEEDS LEAD (\w+)")
@@ -205,8 +204,11 @@ def health():
         problems.append("the program for long checks is not running")
     if missing("merge-when-green.py", running):
         problems.append("the merge program is not running: nobody tells red checks")
-    if shutil.disk_usage(REPO).free < DISK * 2**30:
-        problems.append(f"less than {DISK} GiB of disk is free")
+    if disk.low(REPO):
+        problems.append(
+            f"less than {disk.FREE_GIB} GiB of disk is free, so no heavy build starts: "
+            "run loop/garbage.py and show the user its list"
+        )
     if used() >= ALLOWANCE:
         problems.append(
             f"{ALLOWANCE}% of the Codex allowance is used: every thread commits and hands over now"

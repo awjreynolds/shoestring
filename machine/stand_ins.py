@@ -68,9 +68,17 @@ def load_file(name):
     return module
 
 
+def free_disk(place):
+    """Return an empty disk, or the free space that a test wrote beside the slots."""
+    planted = Path(os.environ.get("FACTORY_MACHINE", "")).parent / "free-gib"
+    free = float(planted.read_text()) if planted.exists() else 2**10
+    return types.SimpleNamespace(free=free * 2**30)
+
+
 def load():
     """Return heavy.py as a module with the small limit of the tests."""
     heavy = load_file("heavy.py")
+    heavy.disk.shutil = types.SimpleNamespace(disk_usage=free_disk)
 
     # Signal each retry to the parent. Keep real deadlines and make the next look sooner.
     def pause(seconds):

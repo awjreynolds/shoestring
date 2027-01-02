@@ -17,12 +17,13 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import NamedTuple
 
+from disk import FREE_GIB as DISK
 from setup_kit import clone, job, mac
 from setup_kit.mac import GIGABYTE, VENDORS, ask, facts
 
 OK, MISSING, UNKNOWN = "ok", "missing", "cannot tell"
 MACOS, PYTHON = 13, (3, 13)
-MEMORY, DISK = 16, 50
+MEMORY = 16
 # The version of T3 Code whose commands and settings this setup was written for.
 T3 = (0, 1, 18)
 ANSWERS = "python3 -B setup.py apply --answers FILE, see setup.md"

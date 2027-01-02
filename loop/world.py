@@ -84,7 +84,7 @@ class World(unittest.TestCase):
         self.code = self.top / "factory/loop"
         for folder in (self.old, self.state, self.drive, self.loads, self.code):
             folder.mkdir(parents=True)
-        for name in ("factory_settings.py", "safe_write.py"):
+        for name in ("disk.py", "factory_settings.py", "safe_write.py"):
             shutil.copy(HERE.parent / name, self.code.parent)
         for name in ("rounds.py", "own_code.py", "state_owner.py", "watch-dot.py"):
             shutil.copy(HERE / name, self.code)

@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import shares
 from shares import OTHERS, Refused
 
+import disk
 import safe_write
 
 MOST_LINES = 12
@@ -51,6 +52,8 @@ def blocked(folder, queue, running, waiting, closed):
         row.get("project") == OTHERS for row in running
     ):
         return "Jobs outside listed projects already hold their one slot"
+    if any(disk.low(row["folder"]) for row in waiting if os.path.isdir(row["folder"])):
+        return f"Free slot waiting for disk: less than {disk.FREE_GIB} GiB is free"
     try:
         level = memory_left()
     except (OSError, ValueError, subprocess.SubprocessError):

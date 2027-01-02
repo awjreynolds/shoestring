@@ -21,6 +21,7 @@ command. Check the reported cause before running again.
 Exit 69: the memory alarm (watch-memory.py) does not run, or left no mark in three rounds, so
 nothing new starts. The sentence says how to start it. Running commands go on. A command starts only
 after a look that the alarm took while the command already had its slot.
+Nothing starts while less disk is free than disk.py asks for. What runs goes on.
 Nothing starts while one of three files in the folder of the slots exists. A waiting command goes on
 waiting.
 CLOSED: closed because of danger. A person or the lead writes it.
@@ -51,6 +52,7 @@ from capacity import START_LEVEL, memory_left
 from keeper import footprint, group_members, libproc
 from shares import alive
 
+import disk
 import safe_write
 
 # Another program that loads this one keeps its own words.
@@ -172,7 +174,10 @@ def quiet_owner():
 
 
 def room_for_job():
-    """Whether the level allows a start. It counts nothing for the new job or for young ones."""
+    """Whether memory and disk allow a start. It counts nothing for the new job or young ones."""
+    if disk.low(Path.cwd()):
+        say_once(f"Less than {disk.FREE_GIB} GiB of disk is free. Waiting here for room.")
+        return False
     try:
         return memory_left() >= START_LEVEL
     except (OSError, ValueError, subprocess.SubprocessError):

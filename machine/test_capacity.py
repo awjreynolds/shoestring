@@ -48,6 +48,13 @@ class Status(Machine):
         self.assertIn(reason, capacity.table(told))
         self.assertEqual(told["blocked"], reason)
 
+    def test_a_free_slot_waits_for_disk_and_says_so(self):
+        waiting = [{"project": "first", "folder": str(self.first)}]
+        full = mock.Mock(return_value=mock.Mock(free=50 * 2**30 - 1))
+        with mock.patch.object(capacity.disk, "shutil", mock.Mock(disk_usage=full)):
+            reason = capacity.blocked(self.slots, {"slots": 6}, [], waiting, [])
+        self.assertEqual(reason, "Free slot waiting for disk: less than 50 GiB is free")
+
     def test_unlisted_jobs_wait_for_their_one_slot(self):
         running = [{"project": "others"}]
         reason = capacity.blocked(self.slots, {"slots": 6}, running, running, [])
