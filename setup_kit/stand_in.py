@@ -29,7 +29,7 @@ BOTH = '[[subscriptions]]\nvendor = "anthropic"\nplan = "large"\n'
 BOTH += '\n[[subscriptions]]\nvendor = "openai"\n'
 PROGRAMS = (
     *("setup.py", "factory_settings.py", "safe_write.py", "checkout.py", "update.py", "disk.py"),
-    *("project_list.py", "VERSION", "loop/rounds.py", "loop/state_owner.py"),
+    *("project_list.py", "loop/rounds.py", "loop/state_owner.py"),
     "loop/own_code.py",
     *("delegation/fuel.py", "delegation/policy.py", "delegation/policy.toml"),
     *("delegation/priority.py", "delegation/offers.py", "delegation/week.py", "machine/shares.py"),
@@ -114,6 +114,8 @@ class Mac:
             (self.root / name).mkdir()
         for name in PROGRAMS:
             shutil.copy(ROOT / name, self.root / name)
+        # Not the version of this checkout: the tests name releases around this one.
+        (self.root / "VERSION").write_text("0.1.0\n")
         (self.root / "guard/worker_guard.py").write_text("print('guard')\n")
         self.variables = {}
         for name, answers in READS.items():
