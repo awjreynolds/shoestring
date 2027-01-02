@@ -134,6 +134,7 @@ class World(unittest.TestCase):
 
     def environment(self, **more):
         drop = {"FACTORY_MACHINE", "FACTORY_SETTINGS"}
+        drop |= {"CLAUDECODE", "CLAUDE_CODE_BRIDGE_SESSION_ID"}
         kept = {
             key: value
             for key, value in os.environ.items()

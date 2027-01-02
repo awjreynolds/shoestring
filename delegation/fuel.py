@@ -22,6 +22,7 @@ from policy import VENDORS, Refused
 
 WEEK = 168 * 3600
 BURN_HOURS = 48
+LAST_HOURS = 12
 RESERVE = 10
 BURN_RESERVE = 3
 ANNOUNCED_RESERVE = 1
@@ -85,12 +86,16 @@ def reset_label(tank):
 
 
 def state(tank, now):
-    """Return `burn`, `normal`, `save` or `reserve`: what is left compared with an even pace."""
+    """Return `burn`, `normal`, `save` or `reserve`: what is left compared with an even pace.
+
+    In the last hours before a reset the even pace does not count: what is left would be lost.
+    """
     seconds = tank.resets_at - now
     even = 100 * seconds / WEEK
     burn_reserve = ANNOUNCED_RESERVE if tank.announced else BURN_RESERVE
     reserve = ANNOUNCED_RESERVE if tank.announced else RESERVE
-    if seconds <= BURN_HOURS * 3600 and tank.left > max(even, burn_reserve):
+    enough = burn_reserve if seconds <= LAST_HOURS * 3600 else max(even, burn_reserve)
+    if seconds <= BURN_HOURS * 3600 and tank.left > enough:
         return "burn"
     if tank.left <= reserve:
         return "reserve"
@@ -98,8 +103,13 @@ def state(tank, now):
 
 
 def waits(tank, pace, now):
-    """Return when this part of an even pace is reached if nobody uses the week, or None."""
-    again = tank.resets_at - tank.left * WEEK / (100 * pace)
+    """Return when a held week is free again if nobody uses it, or None when it is free now.
+
+    That is when this part of an even pace is reached, or when the last hours begin. A week is held
+    only above its reserve, which is never below that of a burn down. So it burns in those hours.
+    """
+    at_pace = tank.resets_at - tank.left * WEEK / (100 * pace)
+    again = min(at_pace, tank.resets_at - LAST_HOURS * 3600)
     return again if again > now else None
 
 

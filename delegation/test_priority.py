@@ -1,5 +1,6 @@
 """The project that goes first: its line, its folders, and what the others may still start."""
 
+import datetime
 import json
 import os
 import shlex
@@ -271,6 +272,23 @@ class Pace(unittest.TestCase):
             self.assertIn(fuel.clock(NOW + hours * HOUR), said)
         at_pace = self.plan((25, 84), (90, 84), now=NOW + (84 - 56) * HOUR)
         self.assertEqual(at_pace["waiting"], {})
+
+    def test_the_sentence_names_the_last_hours_when_they_begin_first(self):
+        # 2 percent are three quarters of an even pace only 4.5 hours before the reset.
+        end = NOW + 13 * HOUR
+        last = end - fuel.LAST_HOURS * HOUR
+        table = machine(CLAUDE, CODEX)
+        text = datetime.datetime.fromtimestamp(end, datetime.UTC).isoformat()
+        claude, codex = table.subscriptions
+        table = table._replace(subscriptions=(claude, codex._replace(announced=text)))
+        read = {
+            "claudeAgent": Reading(Tank(80, NOW + 100 * HOUR)),
+            "codex": Reading(Tank(2, NOW + 100 * HOUR)),
+        }
+        said = fuel.plan(table, read, NOW, APP)["waiting"]["codex"]
+        self.assertIn(f"start there again from {fuel.clock(last)}", said)
+        at_last = fuel.plan(table, read, last, APP)
+        self.assertEqual((at_last["build"], at_last["waiting"]), ("codex", {}))
 
     def test_the_reserve_and_the_burn_down_hold_for_all_as_before(self):
         for claude in ((9, 100), (8, 1), (3, 1), (0, -1)):
