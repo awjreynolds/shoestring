@@ -1,7 +1,8 @@
 """Compare this factory with its newest release, and move to a release after a yes of the user.
 
 usage: python3 -B update.py [--settings FILE] WHAT
-  check            print the status: up-to-date, setup-required, blocked, update-available, dismissed or offline
+  check            print the status: up-to-date, setup-required, blocked, update-available, dismissed or offline,
+                   and what runs: commit_here, later, changed, on_release
   dismiss vB       ask no more about this version
   apply vB COMMIT  move this checkout to the release vB. Only after a yes to the commit that
                    check named. It refuses when the tag means another one now
@@ -36,6 +37,8 @@ Refused, git = factory_settings.Refused, checkout.git
 # All that a session asks the network at its start, together.
 SESSION_SECONDS = 6
 SECONDS = checkout.SECONDS
+# All that git says about what runs here, together.
+HERE_SECONDS = 3
 MAIN = "refs/heads/main"
 # So long is the text of a changelog that a session gets to read.
 NEWS = 500
@@ -185,11 +188,42 @@ def changes(commit, local, remote):
     return project_list.short(" ".join([*first, *wanted]), NEWS)
 
 
-def check(file):
-    """Return the status of this version. No network is a status, not an error."""
-    local, end = own_version(), time.monotonic() + SESSION_SECONDS
+def here(local):
+    """Return what runs: the commit, the work beyond the release, and the local changes.
+
+    `later` counts the commits that the tag of `local` does not hold, or is None without that tag.
+    `on_release` says that HEAD is the commit of the tag. Untracked files are no change. When git
+    fails or is slow, `commit_here` is None and nothing else is known.
+    """
+    end, tag = time.monotonic() + HERE_SECONDS, f"refs/tags/v{local}"
+
+    def ask(*words):
+        # No optional lock: to look must not write the index.
+        return git(*words, seconds=left(end), GIT_OPTIONAL_LOCKS="0")
+
     try:
-        branch = git("branch", "--show-current")
+        commit = ask("rev-parse", "HEAD")
+        changed = bool(ask("status", "--porcelain", "--untracked-files=no"))
+        # A tag with a text of its own names its commit first, a plain one only its commit.
+        released = ask("for-each-ref", "--format=%(*objectname) %(objectname)", tag).split()[:1]
+        later = int(ask("rev-list", "--count", f"{tag}..HEAD")) if released else None
+    except Refused:
+        return {"commit_here": None, "later": None, "changed": False, "on_release": False}
+    known = {"commit_here": commit, "later": later, "changed": changed}
+    return known | {"on_release": released == [commit]}
+
+
+def check(file):
+    """Return the status of this version, and what runs here."""
+    local = own_version()
+    return newer(file, local) | here(local)
+
+
+def newer(file, local):
+    """Return whether a newer release is out. No network is a status, not an error."""
+    end = time.monotonic() + SESSION_SECONDS
+    try:
+        branch = git("branch", "--show-current", seconds=left(end))
         found = offered("0.0.0" if branch == "main" else local, end)
     except Refused:
         return {"status": "offline", "local": local}
