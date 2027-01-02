@@ -87,7 +87,7 @@ def fuel():
 
 def real_reserve(plan):
     """Return who is at the reserve for another reason than the project that goes first."""
-    held = plan.get("waiting", {})
+    held = plan.get("waiting", [])
     return {lead for lead, now in plan["states"].items() if now == "reserve" and lead not in held}
 
 
@@ -275,7 +275,14 @@ def start(item, provider, plan):
         *("--worktree", base, "--branch", item["branch"], "--json"),
     ]
     try:
-        refused = thread.refusal(command[3:], plan, policy.machine())
+        # The JSON names who is held and gives no sentences.
+        tell_why = f"`python3 -B {policy.HERE / 'fuel.py'} --folder {REPO}` tells which"
+        why = "another project goes first, or its usage reading is too old"
+        held = {
+            lead: f"{lead} is on hold for this project: {why}. {tell_why}"
+            for lead in plan.get("waiting", [])
+        }
+        refused = thread.refusal(command[3:], plan | {"waiting": held}, policy.machine())
     except factory_settings.Refused as error:
         refused = str(error).removeprefix("REFUSED: ")
     if refused:

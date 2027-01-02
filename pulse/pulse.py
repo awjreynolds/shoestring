@@ -254,9 +254,13 @@ def workers(settings, need, now, lane):
         unknown["queue"] = f"queue: {error}"
         waiting = {}
     if fuel == "reserve":
-        return Facts(
-            last, len(running), 0, faults, "fuel at the reserve: wait for the reset", unknown
-        )
+        said = "fuel at the reserve: wait for the reset"
+        if lane["fuel"] in plan.get("waiting", []):
+            said = (
+                "fuel on hold: another project goes first, or the usage reading is too old. "
+                f"`python3 -B {ROOT / 'delegation/fuel.py'}` tells which"
+            )
+        return Facts(last, len(running), 0, faults, said, unknown)
     late = [number for number, since in waiting.items() if now - max(since, last or 0) > limit]
     if late and not running:
         faults["queue"] = f"not started: {', '.join(late)}: read the log of the dispatcher"
