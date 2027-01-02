@@ -26,7 +26,11 @@ class Update(World):
     def status(self, **more):
         code, out, error = self.call("update.py", "check", **more)
         self.assertEqual((code, error), (0, ""))
-        return json.loads(out)
+        found = json.loads(out)
+        # Every status tells what runs. The tests of that are apart.
+        for key in ("commit_here", "later", "changed", "on_release"):
+            del found[key]
+        return found
 
     def refused(self, *words, **more):
         """Call the update, which must refuse and leave everything as it was. Return why."""
@@ -59,6 +63,60 @@ class Update(World):
 
     def version(self):
         return (self.factory / "VERSION").read_text().strip()
+
+    def runs(self, **more):
+        """Return what the check says about this checkout, and the first line of the start."""
+        found = json.loads(self.call("update.py", "check", **more)[1])
+        facts = found["commit_here"], found["later"], found["changed"]
+        code, out, error = self.call("start.py", **more)
+        self.assertEqual((code, error), (0, ""))
+        return facts, out.splitlines()[0]
+
+    def head(self):
+        return self.git("rev-parse", "HEAD")
+
+    def test_what_runs_on_the_release_and_with_changes(self):
+        on_tag = (self.head(), 0, False), "Shoestring 0.1.0"
+        self.assertEqual(self.runs(), on_tag)
+        (self.factory / "note.txt").write_text("mine\n")
+        self.assertEqual(self.runs(), on_tag)
+        (self.factory / "CHANGELOG.md").write_text("mine\n")
+        line = f"Shoestring 0.1.0, {self.head()[:7]}, with local changes"
+        self.assertEqual(self.runs(), ((self.head(), 0, True), line))
+
+    def test_what_runs_after_the_release(self):
+        for number, words in ((1, "1 later commit"), (2, "2 later commits")):
+            self.commit("Work", {f"new{number}_py": ""})
+            self.git("pull", "-q", "origin", "main")
+            line = f"Shoestring 0.1.0 and {words}, {self.head()[:7]}"
+            self.assertEqual(self.runs(), ((self.head(), number, False), line))
+        (self.factory / "CHANGELOG.md").write_text("mine\n")
+        self.assertEqual(self.runs()[1], f"{line}, with local changes")
+
+    def test_what_runs_before_the_tag_of_its_version(self):
+        (self.factory / "VERSION").write_text("0.2.0\n")
+        line = f"Shoestring 0.2.0, no release, {self.head()[:7]}, with local changes"
+        self.assertEqual(self.runs(), ((self.head(), None, True), line))
+        self.git("commit", "-q", "-a", "-m", "Version 0.2.0")
+        line = f"Shoestring 0.2.0, no release, {self.head()[:7]}"
+        self.assertEqual(self.runs(), ((self.head(), None, False), line))
+        # The tag lies on a later commit: this one is not the release, though it holds no more.
+        self.commit("Version 0.2.0", {"VERSION": "0.2.0\n"})
+        self.git("tag", "v0.2.0", where=self.source)
+        self.git("fetch", "-q", "--tags", "origin")
+        self.git("switch", "-q", "--detach", "v0.2.0~0")
+        self.assertEqual(self.runs()[1], "Shoestring 0.2.0")
+        self.git("commit", "-q", "--allow-empty", "-m", "Later")
+        self.git("tag", "-f", "v0.2.0")
+        self.git("switch", "-q", "--detach", "HEAD~1")
+        line = f"Shoestring 0.2.0, not the release, {self.head()[:7]}"
+        self.assertEqual(self.runs(), ((self.head(), 0, False), line))
+
+    def test_git_that_fails_or_is_slow_says_that_the_commit_is_unknown(self):
+        unknown = (None, None, False), "Shoestring 0.1.0, commit unknown"
+        self.assertEqual(self.runs(**self.fake_git("exit 1")), unknown)
+        slow = self.fake_git('case "$*" in *" status "*) exec sleep 30;; esac')
+        self.assertEqual(self.runs(**slow), unknown)
 
     def test_the_states_of_a_version(self):
         self.assertEqual(self.status(), {"status": "up-to-date", "local": "0.1.0"})
