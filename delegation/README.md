@@ -72,8 +72,8 @@ An even pace is the share of the week that is still to come. With half of the we
 | Mode | When, for each subscription | What changes |
 | --- | --- | --- |
 | Balanced | No other row applies | The first candidate for coding builds, the other vendor reviews |
-| Burn down | At most 48 hours to the reset, and more left than an even pace needs | It builds, with its candidate for hard work. If several burn, the earlier reset goes first |
-| Dial down | Less left than half of an even pace | Only hard, security and review work, if it leads the hard work. Else only reviews. The next candidate builds |
+| Burn down | At most 48 hours to the reset, and more left than an even pace needs. In the last 12 hours the even pace does not count: more left than the reserve of a burn down is enough | It builds, with its candidate for hard work. If several burn, the earlier reset goes first |
+| Dial down | Less left than half of an even pace, and no burn down: that goes first | Only hard, security and review work, if it leads the hard work. Else only reviews. The next candidate builds |
 | Reserve | 10 percent or less left. In a burn down 3 percent | No new thread. It is for the user and the running threads |
 
 - A mode changes who works and how hard. It never drops a review or a check, and it never invents work.
@@ -99,8 +99,8 @@ The dispatcher asks the same rules for its own starts. Nothing checks a thread t
 `first = "NAME"` at the top of `~/.config/shoestring/machine.toml` names one of its `[[projects]]`. The gauge and `thread.py` read it for each decision. Without that line all projects decide alike.
 
 - **The others are held only while the first project works**, which means that a program of its loop lives. `loop/rounds.py` with the `settings` of the project in the list says so, as for `start.py`. When nobody can say it, or Git does not say in 5 seconds whose a folder is, nobody is held, and the gauge says why.
-- **They are held only on a subscription below three quarters of its even pace.** The number is `pace` under `[first]` in [policy.toml](policy.toml). For them that subscription is then at the reserve: they build and review where the week allows it. The first project goes on until the gauge stops everybody.
-- The refusal names the project and the time from which the others may start again: when that part of the even pace is reached, at the latest at the reset. A running thread is never stopped.
+- **They are held only on a subscription below three quarters of its even pace, and never in a burn down.** So in the last 12 hours before a reset all may start there, with more left than the reserve of a burn down. The number is `pace` under `[first]` in [policy.toml](policy.toml). For them that subscription is then at the reserve: they build and review where the week allows it. The first project goes on until the gauge stops everybody.
+- The refusal names the project and the time from which the others may start again: when that part of the even pace is reached or the last 12 hours before the reset begin, whichever is earlier, at the latest at the reset. A running thread is never stopped.
 - The project is that of the folder in `thread.py start FOLDER`. A worktree belongs to its checkout. A folder that belongs to no listed project counts as another project.
 - A program that asks the gauge for a project names it: `fuel.py --json --folder CHECKOUT`. Without `--folder` it is the present folder.
 - When `first` names no project of the list, or two with the same name, or one without a `checkout` that is a repository, there is no plan, and `thread.py` says why. The same holds for a damaged file.

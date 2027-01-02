@@ -11,6 +11,7 @@ from unittest import mock
 
 import fuel
 import policy
+import priority
 from fuel import Reading, Tank, Unreadable, plan, state
 
 from stand_in import ASTRA, CLAUDE, CLAUDE_2, CODEX, CODEX_2, HOUR, OPUS, SONNET, World, machine
@@ -71,6 +72,22 @@ class Fuel(unittest.TestCase):
         found = [state(tank(n, 1), NOW) for n in (8, 4, 3)]
         self.assertEqual(found, ["burn", "burn", "reserve"])
 
+    def test_the_last_hours_burn_below_the_even_pace(self):
+        found = [state(tank(*one), NOW) for one in ((5, 12), (5, 13), (4, 12), (3, 12), (3, 2))]
+        self.assertEqual(found, ["burn", "reserve", "burn", "reserve", "reserve"])
+
+    def test_the_last_hours_before_an_announced_reset_burn_to_one(self):
+        found = [
+            state(tank(left, hours)._replace(announced=True), NOW)
+            for left, hours in ((2, 2), (2, 12), (2, 13), (1, 2))
+        ]
+        self.assertEqual(found, ["burn", "burn", "save", "reserve"])
+
+    def test_the_last_hours_hold_no_other_project(self):
+        read = {"claudeAgent": Reading(tank(5, 12)), "codex": Reading(tank(80, 100))}
+        found = plan(BOTH, read, NOW, priority.Turn("first"))
+        self.assertEqual((found["build"], found["waiting"]), ("claudeAgent", {}))
+
     def test_dial_down_below_half_the_pace(self):
         self.assertEqual([state(tank(n, 84), NOW) for n in (24, 26)], ["save", "normal"])
 
@@ -111,6 +128,7 @@ class Fuel(unittest.TestCase):
         page = (policy.HERE / "README.md").read_text()
         for words in (
             f"At most {fuel.BURN_HOURS} hours to the reset",
+            f"In the last {fuel.LAST_HOURS} hours the even pace does not count",
             f"| {fuel.RESERVE} percent or less left. In a burn down {fuel.BURN_RESERVE} percent |",
         ):
             self.assertIn(words, page)
