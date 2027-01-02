@@ -17,7 +17,7 @@ Shoestring is a software factory for your Claude and Codex subscriptions. You ne
 
 [T3 Code](https://t3.codes), another company's product, is the agent runtime. It starts, holds and shows the workers and reviewers. It does not show a session in a terminal. To talk to a Claude Code session from your phone, use its [remote control](https://code.claude.com/docs/en/remote-control).
 
-The **attention firewall** limits what reaches you: today it is a [rule for the orchestrator](orchestrator/rules.md#notes), not a program or a security boundary. The idea comes from an article by Steve Yegge.
+The **attention firewall** is the aim that only decisions, manual tasks and urgent damage reach you. Today a [rule](orchestrator/rules.md#notes) limits what the orchestrator asks you. It still reports routine progress. It is not a program or a security boundary. The idea comes from an article by Steve Yegge.
 
 ## Terms
 
