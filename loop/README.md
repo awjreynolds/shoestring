@@ -139,7 +139,7 @@ A program that still lies elsewhere imports [rounds.py](rounds.py) from here, so
 | --- | --- |
 | [merge-when-green.py](merge-when-green.py) | Merges what the orchestrator approved at one exact commit into one base, once every check is green. Approved ones that are ready at the same time are tested and merged together. It joins the base into an approved branch that conflicts after a merge, and tidies up what a merged branch leaves |
 | [red_runs.py](red_runs.py) | Says why a hosted run is red. Repeats it once when only a time limit or a refused download stopped it |
-| [tidy.py](tidy.py) | Removes the folder of a merged pull request and its branch on GitHub, and settles its thread. Uncommitted or unmerged work stays, and so does the local branch. |
+| [tidy.py](tidy.py) | Removes the folder of a merged pull request and its branch on GitHub, and settles its thread. Uncommitted or unmerged work stays, and so does the local branch |
 | [join-push.sh](join-push.sh) | Joins the base into one branch, checks it and pushes. It calls `handover.py` in this folder |
 
 ```sh
@@ -226,7 +226,7 @@ python3 -B CHECKOUT/loop/garbage.py --settings FILE yes CODE
 
 Without a word it only lists: size and place of each worktree, and why it is garbage or why it stays. Below stand the totals and a code. Nothing is removed before the user has seen the list and said yes: `yes CODE` keeps that. Another `[tidy]` has another code and needs a new yes.
 
-A worktree goes when its branch is that of a merged pull request of this repository, not of a fork, into `work` or `release`, and its commit is exactly the head of that request. This also finds what the merge program left: a request that was merged inside another one, or a folder that had to stay then.
+A worktree goes when its branch is that of a merged pull request of this repository, not of a fork, into `work` or `release`, and its commit is exactly the head of that request. This also finds what the merge program left: a request that was merged inside another one, or a folder that had to stay then. GitHub is asked for the newest 1000 merged requests, so the worktree of an older one stays.
 
 These stay:
 
@@ -238,7 +238,7 @@ These stay:
 
 It has no schedule of its own. The [cost report](../machine/README.md#what-a-merged-pull-request-costs) of each morning calls it as its last step, for each project, and not after a report that failed. It gives one line: what went, how much room that made at most, and what could not go. Before a yes it looks at no worktree.
 
-Directly before each removal it looks at git, T3 and GitHub again. An answer that is not whole removes nothing. What changes in the moment between that look and the removal by git can still be lost when git ignores the file.
+Directly before each removal it looks at git, T3 and GitHub again. An answer that is not whole removes nothing. What changes in the moment between that look and the removal by git can still be lost when git ignores the file. A commit that only the log of the worktree still knows, as after an amend or on a detached HEAD, is not seen as work. Git deletes it some time later.
 
 It uses the same settings as the merge program. The yes lies in `garbage.json`, in `folder` under `[paths]`. T3 Code can remove worktrees too, in Settings under Worktrees. Leave that off: it does not ask which ignored files are build output.
 

@@ -204,7 +204,7 @@ def codex_step(row, model, effort):
     read, written = (
         amount(use.get(name)) for name in ("cached_input_tokens", "cache_write_input_tokens")
     )
-    fresh = max(0, amount(use["input_tokens"]) - read - written)
+    fresh = amount(amount(use["input_tokens"]) - read - written)
     tokens, at = (
         Tokens(fresh, amount(use["output_tokens"]), read, written, 0),
         text(row["timestamp"]),
@@ -253,8 +253,8 @@ class Codex:
     def count(self, row, info):
         """Count a step. A row that says the same total again is no new step."""
         if info["total_token_usage"] != self.last:
-            self.last = info["total_token_usage"]
             self.steps[len(self.steps)] = codex_step(row, self.model, self.effort)
+            self.last = info["total_token_usage"]
 
 
 def codex_session(path, _):

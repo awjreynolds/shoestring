@@ -795,11 +795,22 @@ class Sessions(World):
             self.assertNotIn("job", row)
             self.assertNotIn("effort", row["used"][0])
 
-    def test_numbers_of_codex_that_go_below_zero_are_kept_as_zero(self):
-        self.codex("one", codex("c1", self.shop / "trees/job", (10, 14, 1)))
+    def test_less_input_of_codex_than_was_cached_is_a_wrong_count(self):
+        self.codex("one", codex("c1", self.shop / "trees/job", (2, 3, 1), (10, 4, 1)))
         self.report()
         (line,) = self.lines()
-        self.assertEqual(line["sessions"][0]["used"][0]["tokens"]["input"], 0)
+        tokens = {"input": 6, "output": 1, "cache_read": 4, "cache_write": 0, "cache_write_long": 0}
+        self.assertEqual(line["sessions"][0]["used"][0]["tokens"], tokens)
+        self.assertIn(sessions.TORN, self.kept.read_text())
+
+    def test_a_wrong_row_of_codex_does_not_hide_the_whole_one_with_its_total(self):
+        rows = codex("c1", self.shop / "trees/job", (100, 30, 10))
+        torn = json.loads(json.dumps(rows[-1]))
+        del torn["payload"]["info"]["last_token_usage"]["output_tokens"]
+        self.codex("one", [*rows[:-1], torn, rows[-1]])
+        self.report()
+        (line,) = self.lines()
+        self.assertEqual(line["sessions"][0]["used"][0]["tokens"]["output"], 10)
 
 
 class Morning(World):

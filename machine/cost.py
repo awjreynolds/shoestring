@@ -492,7 +492,7 @@ def morning(folder, name, text):
 
 
 def collected(one):
-    """Let the garbage collector remove the worktrees of merged pull requests in a project. Return its line."""
+    """Let the garbage collector remove what it may in a project. Return its line."""
     if one.why:
         return project_list.short(f"removed nothing: {one.why}", WIDTH)
     command = [sys.executable, "-B", GARBAGE, "--settings", one.settings, "remove"]
