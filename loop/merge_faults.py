@@ -343,8 +343,8 @@ FAULTS = [
     (
         "1: the merge of a train is noted in two steps",
         MERGE,
-        'scrap(base, "", **done | {"clean": more | done["clean"]})',
-        'note(**done | {"clean": more | done["clean"]})\n    scrap(base, "")',
+        'scrap(base, "", **landed(train["members"], base))',
+        ('note(**landed(train["members"], base))\n    scrap(base, "")'),
         "Together.test_a_program_that_ends_before_it_clears_the_train_goes_on",
     ),
     (
@@ -575,34 +575,6 @@ FAULTS = [
         'SUITE, LEAN, LONG = needs(MACHINES.get("needs", []))',
         'SUITE, LEAN, LONG = needs(MACHINES.get("needs", []))\nWORK, RELEASE = RELEASE, WORK',
         "Joins.test_a_clean_join_moves_the_approval_and_is_merged",
-    ),
-    (
-        "a merged request inside an approved one is forgotten",
-        MERGE,
-        ' | {"clean": more | done["clean"]}',
-        "",
-        "Clean.test_a_merged_request_inside_an_approved_one_is_cleaned_up_too",
-    ),
-    (
-        "each listed request counts as merged with the approved one",
-        MERGE,
-        '        if row["headRefOid"] in inside',
-        "",
-        "Clean.test_only_what_the_merge_holds_is_cleaned_up_with_it",
-    ),
-    (
-        "what an earlier merge carried is carried again",
-        MERGE,
-        """, f"^{train['tip']}").split()""",
-        ").split()",
-        "Clean.test_what_an_earlier_merge_carried_is_not_told_again",
-    ),
-    (
-        "a fork counts as merged with the approved one",
-        MERGE,
-        '        and not row["isCrossRepository"]\n',
-        "",
-        "Clean.test_only_what_the_merge_holds_is_cleaned_up_with_it",
     ),
     (
         "a dirty folder is removed",

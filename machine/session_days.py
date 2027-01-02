@@ -3,8 +3,7 @@
 cost.py calls this under its lock, for the days and projects that cost_days.py keeps too. Each line
 of session-days.jsonl is one day of one project, with a short row for each session: its project,
 the number of its job, vendor, model, effort, tokens by kind, first and last time. It holds no text
-of a session and no path, and no line is ever changed. `left_out` counts sessions whose numbers made
-no sense.
+of a session and no path, and no line is ever changed.
 
 Why it is kept: a later release shall add up what each line of a goal cost, and by then the sessions
 are gone. Nothing adds it up yet.
@@ -20,8 +19,8 @@ import safe_write
 
 NAME = "session-days.jsonl"
 WORK, RUNNING = "work", "running the factory"
-# A count of tokens can be above the limit that NUMBER has, so whole() judges it.
-USED = {"model": str, "effort?": str, "tokens": {str: object}}
+# A sum of tokens can be above the limit that NUMBER has, so good() judges `tokens`.
+USED = {"model": str, "effort?": str, factory_settings.OTHERS: str}
 ROW = {
     "session": str,
     "root": str,
@@ -32,7 +31,7 @@ ROW = {
     "last": str,
     "used": [USED],
 }
-FORM = {"day": str, "project": str, "sessions": [ROW], "left_out?": factory_settings.NUMBER}
+FORM = {"day": str, "project": str, "sessions": [ROW]}
 
 
 def added(every):
@@ -86,9 +85,11 @@ def good(line):
     """Return whether a line has its form, with a whole number for each kind of tokens."""
     if not isinstance(line, dict) or any(factory_settings.faults(line, FORM)):
         return False
-    every = [part["tokens"] for row in line["sessions"] for part in row["used"]]
+    every = [part.get("tokens") for row in line["sessions"] for part in row["used"]]
     return all(
-        set(one) == set(Tokens._fields) and all(type(n) is int and n >= 0 for n in one.values())
+        isinstance(one, dict)
+        and set(one) == set(Tokens._fields)
+        and all(type(n) is int and n >= 0 for n in one.values())
         for one in every
     )
 
@@ -110,9 +111,6 @@ def read(file):
 
 
 def add(file, rows):
-    """Add lines. Only what can be read again is written. After half a line a new one begins."""
+    """Add lines. After half a line a new one begins."""
     for row in rows:
-        sound = [one for one in row["sessions"] if good(row | {"sessions": [one]})]
-        lost = len(row["sessions"]) - len(sound)
-        row = row | {"sessions": sound} | ({"left_out": lost} if lost else {})
         safe_write.append(file, json.dumps(row))

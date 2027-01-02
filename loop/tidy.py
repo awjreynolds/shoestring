@@ -51,13 +51,12 @@ def default_branch(git):
 
 
 class Tree(NamedTuple):
-    """A worktree as git lists it. `link` is its file `.git`, which names its git directory."""
+    """A worktree as git lists it."""
 
     folder: Path
     head: str
     branch: str
     locked: str | None
-    link: str
 
 
 def worktrees(git):
@@ -65,11 +64,15 @@ def worktrees(git):
     found = []
     for block in git("worktree", "list", "--porcelain").split("\n\n")[1:]:
         said = {name: text for name, _, text in (one.partition(" ") for one in block.splitlines())}
-        link = Path(said["worktree"]) / ".git"
         branch = said.get("branch", "").removeprefix("refs/heads/")
-        text = link.read_text() if link.is_file() else ""
-        found.append(Tree(link.parent, said["HEAD"], branch, said.get("locked"), text))
+        found.append(Tree(Path(said["worktree"]), said["HEAD"], branch, said.get("locked")))
     return found
+
+
+def twice(branch, git):
+    """Return whether two folders have a branch checked out. The main checkout counts too."""
+    rows = git("worktree", "list", "--porcelain").splitlines()
+    return rows.count(f"branch refs/heads/{branch}") > 1
 
 
 def folder_of(branch, git):
@@ -256,7 +259,7 @@ def clean(branch, tip, used, git, t3, holds, act, checkout):
         return f"The branch {branch} stays"
     if used:
         return f"NOT CLEANED UP: {branch} is used by {', '.join(used)}"
-    if [tree.branch for tree in worktrees(git)].count(branch) > 1:
+    if twice(branch, git):
         return f"NOT CLEANED UP: {branch} is checked out in two folders"
     folder = folder_of(branch, git)
     threads = threads_of(branch, folder, t3)

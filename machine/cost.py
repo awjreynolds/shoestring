@@ -492,13 +492,18 @@ def morning(folder, name, text):
 
 
 def collected(one):
-    """Let the garbage collector remove what is past its time in a project. Return its line."""
+    """Let the garbage collector remove the worktrees of merged pull requests in a project. Return its line."""
     if one.why:
         return project_list.short(f"removed nothing: {one.why}", WIDTH)
     command = [sys.executable, "-B", GARBAGE, "--settings", one.settings, "remove"]
     try:
         done = subprocess.run(
-            command, capture_output=True, text=True, timeout=REMOVE_SECONDS, check=False
+            command,
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=REMOVE_SECONDS,
+            check=False,
         )
     except subprocess.TimeoutExpired:
         return f"it was stopped after {REMOVE_SECONDS // 60} minutes. The next report goes on"

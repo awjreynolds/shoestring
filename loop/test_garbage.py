@@ -1,6 +1,6 @@
 """Tests of the garbage collector: a private repository, and stand-ins for T3 and GitHub."""
 
-import datetime
+import concurrent.futures
 import json
 import os
 import re
@@ -28,7 +28,8 @@ rows = json.loads((top / "threads").read_text())
 if sys.argv[2] == "list":
     print(json.dumps(rows))
 elif sys.argv[2] == "show":
-    print(json.dumps({{"thread": next(row for row in rows if row["threadId"] == sys.argv[3])}}))
+    print(json.dumps({{"thread": next(row | {{"threadId": row.get("says", sys.argv[3])}}
+                                 for row in rows if row["threadId"] == sys.argv[3])}}))
 else:
     with open(top / "calls", "a") as file:
         print("t3", *sys.argv[2:4], file=file)
@@ -62,7 +63,7 @@ work = "trunk"
 
 
 class World(unittest.TestCase):
-    """One project. The user said yes to the times."""
+    """One project. The user said yes."""
 
     def setUp(self):
         self.top = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="gc-"))).resolve()
@@ -97,33 +98,20 @@ class World(unittest.TestCase):
         )  # fmt: skip
         return done.stdout.strip()
 
-    def thread(self, name, folder=None, age=20, **more):
-        at = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=age)
+    def thread(self, name, folder=None, **more):
         row = {"threadId": name, "projectId": "own", "title": name, "status": "completed"}
-        row |= {"settled": True, "updatedAt": at.isoformat(), "pinned": False, "snoozed": False}
+        row |= {"settled": True, "pinned": False, "snoozed": False}
         return row | {"worktreePath": folder and str(folder), "branch": None} | more
 
-    def tree(self, name="job", age=20, commit=True):
-        """Make a worktree whose files and log are so many days old, with a commit of its own."""
+    def tree(self, name="job"):
+        """Make a worktree with a commit of its own, and the merged pull request of it."""
         folder = self.top / "trees" / name
         self.git("worktree", "add", "-q", "-b", name, str(folder))
-        if commit:
-            (folder / f"{name}.txt").write_text("work\n")
-            self.git("add", "-A", where=folder)
-            self.git("commit", "-qm", name, where=folder)
-        self.age(folder, age)
+        (folder / f"{name}.txt").write_text("work\n")
+        self.git("add", "-A", where=folder)
+        self.git("commit", "-qm", name, where=folder)
+        self.merged = [self.request(folder)]
         return folder
-
-    def age(self, folder, days):
-        then = time.time() - days * DAY
-        admin = Path(self.git("rev-parse", "--absolute-git-dir", where=folder))
-        for path in (
-            *folder.rglob("*"),
-            folder / ".git",
-            folder / ".gitignore",
-            admin / "logs/HEAD",
-        ):
-            os.utime(path, (then, then))
 
     def request(self, folder, number=7, **more):
         """Return a pull request at the commit of a worktree, as GitHub lists it."""
@@ -172,12 +160,16 @@ class World(unittest.TestCase):
 
 
 class Worktrees(World):
-    def test_a_quiet_one_without_a_request_goes_and_its_branch_stays(self):
+    def test_a_merged_one_goes_and_its_branches_and_thread_stay(self):
         folder = self.tree()
+        self.git("push", "-q", "origin", "job")
+        self.threads = [self.thread("t", folder, branch="job")]
         commit = self.git("rev-parse", "HEAD", where=folder)
         self.goes(folder)
-        self.assertEqual(self.git("rev-parse", "job"), commit)
         self.assertNotIn(str(folder), self.git("worktree", "list"))
+        self.assertEqual(self.calls(), [])
+        for where in (self.origin, self.checkout):
+            self.assertEqual(self.git("rev-parse", "job", where=where), commit)
 
     def test_the_list_removes_nothing(self):
         folder = self.tree()
@@ -185,21 +177,12 @@ class Worktrees(World):
         self.assertTrue(folder.exists())
         self.assertEqual(self.calls(), [])
 
-    def test_a_merged_one_goes_at_once_and_its_branches_and_thread_stay(self):
-        folder = self.tree(age=0)
-        self.git("push", "-q", "origin", "job")
-        self.threads = [self.thread("t", folder, 0, branch="job")]
-        self.merged = [self.request(folder)]
-        self.goes(folder)
-        self.assertEqual(self.calls(), [])
-        for where in (self.origin, self.checkout):
-            self.assertIn("job", self.git("branch", "--list", "job", where=where))
-
-    def test_only_a_merge_of_this_commit_in_this_project_counts(self):
-        folder = self.tree(age=0)
+    def test_only_a_merge_of_exactly_this_commit_in_this_project_counts(self):
+        folder = self.tree()
+        self.git("commit", "-q", "--allow-empty", "-m", "later", where=folder)
         for more in (
-            {"headRefOid": self.git("rev-parse", "trunk")},
-            {"headRefOid": "b" * 40},
+            {"headRefOid": self.git("rev-parse", "job~1")},
+            {"headRefOid": self.git("commit-tree", "-p", "job", "-m", "x", "job^{tree}")},
             {"isCrossRepository": True},
             {"baseRefName": "elsewhere"},
             {"headRefName": "another"},
@@ -207,41 +190,32 @@ class Worktrees(World):
             with self.subTest(more):
                 self.merged = [self.request(folder, **more)]
                 self.stays(folder, "no merged pull request")
-
-    def test_one_day_too_early_it_stays(self):
-        self.stays(self.tree(age=6.9), "it has no merged pull request and is not 7 days quiet")
-
-    def test_each_late_sign_of_work_keeps_it(self):
-        folder = self.tree()
-        os.utime(folder / "source")
-        self.stays(folder, "not 7 days quiet")
-        self.age(folder, 20)
-        self.git("commit", "-q", "--allow-empty", "-m", "more", where=folder)
-        os.utime(folder / "source", (0, 0))
-        self.stays(folder, "not 7 days quiet")
-        self.age(folder, 20)
-        self.threads = [self.thread("t", folder, age=3)]
-        self.stays(folder, "not 7 days quiet")
+        self.merged = []
+        self.stays(folder, "no merged pull request")
 
     def test_work_that_is_nowhere_else_keeps_it(self):
         folder = self.tree()
         for name, why in (("note.txt", "uncommitted files"), ("note.local", "ignored file")):
             with self.subTest(name):
                 (folder / name).write_text("only copy")
-                self.age(folder, 20)
                 self.stays(folder, why)
                 self.assertEqual((folder / name).read_text(), "only copy")
                 (folder / name).unlink()
-        self.age(folder, 20)
         self.goes(folder)
 
-    def test_a_commit_that_no_branch_has_keeps_it(self):
+    def test_an_operation_of_git_that_is_not_finished_keeps_it(self):
         folder = self.tree()
-        self.git("checkout", "-q", "--detach", where=folder)
-        self.git("commit", "-q", "--allow-empty", "-m", "loose", where=folder)
-        self.age(folder, 20)
-        self.stays(folder, "no branch and no tag has its commit")
-        self.git("tag", "kept", where=folder)
+        self.git("checkout", "-q", "-b", "side")
+        self.git("commit", "-q", "--allow-empty", "-m", "side")
+        self.git("merge", "-q", "--no-commit", "--no-ff", "side", where=folder)
+        self.stays(folder, "git is not finished in it: MERGE_HEAD")
+        self.git("merge", "--abort", where=folder)
+        admin = Path(self.git("rev-parse", "--absolute-git-dir", where=folder))
+        for name in ("MERGE_HEAD", "CHERRY_PICK_HEAD", "rebase-merge", "rebase-apply"):
+            with self.subTest(name):
+                (admin / name).touch()
+                self.stays(folder, f"git is not finished in it: {name}")
+                (admin / name).unlink()
         self.goes(folder)
 
     def test_a_thread_that_is_not_finished_keeps_it(self):
@@ -258,17 +232,9 @@ class Worktrees(World):
                     self.threads = [self.thread("t", **where, **more)]
                     self.stays(folder, f"the thread 't' {why}")
 
-    def test_a_thread_keeps_a_merged_one_too(self):
-        folder = self.tree()
-        self.merged = [self.request(folder)]
-        for why, more in (("is pinned", {"pinned": True}), ("is not settled", {"settled": False})):
-            with self.subTest(why):
-                self.threads = [self.thread("t", folder / "deep", **more)]
-                self.stays(folder, f"the thread 't' {why}")
-
     def test_an_open_request_keeps_it(self):
         folder = self.tree()
-        for more in ({}, {"headRefName": "x"}, {"headRefOid": "", "baseRefName": "job"}):
+        for more in ({}, {"headRefName": "x"}, {"headRefOid": "b" * 40, "baseRefName": "job"}):
             with self.subTest(more):
                 self.opened = [self.request(folder, **more)]
                 self.stays(folder, "the pull request #7 is open")
@@ -280,30 +246,28 @@ class Worktrees(World):
         self.git("worktree", "unlock", str(folder))
         away = self.top / "by-hand"
         self.git("worktree", "move", str(folder), str(away))
-        self.age(away, 20)
         self.stays(away, "it is not in ")
 
-    def test_what_lies_inside_goes_first_and_an_open_request_of_it_keeps_both(self):
+    def test_what_lies_inside_keeps_it_also_when_its_link_is_gone(self):
         folder = self.tree()
-        inside = folder / "build/helper"
+        inside = folder / "target/helper"
         self.git("worktree", "add", "-q", "-b", "helper", str(inside))
-        for one in (inside, folder):
-            self.age(one, 20)
-        self.opened = [self.request(inside, headRefOid="")]
+        (folder / ".gitignore").write_text("target/\n")
+        self.git("commit", "-qam", "ignore", where=folder)
+        self.merged = [self.request(folder)]
         self.stays(folder, f"a worktree or a repository lies in it: {inside}")
-        self.stays(inside, "the pull request #7 is open")
-        self.opened = []
-        self.goes(inside)
-        self.age(folder, 20)
-        self.goes(folder)
+        (inside / ".git").unlink()
+        self.stays(folder, f"a worktree or a repository lies in it: {inside}")
+        self.assertTrue((inside / "source").exists())
 
-    def test_two_worktrees_with_one_branch_both_stay(self):
+    def test_a_branch_that_is_checked_out_twice_keeps_both(self):
         folder, other = self.tree(), self.top / "trees/twice"
         self.git("worktree", "add", "-q", "--force", str(other), "job")
-        self.age(other, 20)
-        self.merged = [self.request(folder)]
         for one in (folder, other):
             self.stays(one, "the branch job is checked out in two folders")
+        self.git("worktree", "remove", str(other))
+        self.git("checkout", "-q", "--ignore-other-worktrees", "job")
+        self.stays(folder, "the branch job is checked out in two folders")
 
     def test_a_file_whose_changes_git_hides_keeps_it(self):
         folder = self.tree()
@@ -311,7 +275,6 @@ class Worktrees(World):
             with self.subTest(word):
                 self.git("update-index", f"--{word}", "source", where=folder)
                 (folder / "source").write_text("only copy")
-                self.age(folder, 20)
                 self.stays(folder, "git does not show changes of .*/source")
                 self.assertEqual((folder / "source").read_text(), "only copy")
                 self.git("update-index", f"--no-{word}", "source", where=folder)
@@ -324,13 +287,23 @@ class Worktrees(World):
         (folder / ".git").unlink()
         self.stays(folder, "its folder or its link to git is gone")
 
+    def test_another_worktree_that_cannot_be_read_stops_nothing(self):
+        folder, other = self.tree(), self.tree("other")
+        for spoil in (
+            lambda: (other / ".git").write_bytes(b"\xff\xfe"),
+            lambda: (other / ".git").chmod(0),
+        ):
+            spoil()
+            self.assertRegex(self.say(), rf"(?m)^stays .* {other} ")
+        self.merged = [self.request(folder)]
+        self.goes(folder)
+
     def test_what_changes_between_the_list_and_the_removal_stays(self):
         folder = self.tree()
-        old = "touch -t 202001010000"
         other = f"git -C {self.checkout} worktree"
         changes = {
-            "uncommitted files": f"echo x > {folder}/new.txt; {old} {folder}/new.txt",
-            "ignored file": f"echo x > {folder}/new.local; {old} {folder}/new.local",
+            "uncommitted files": f"echo x > {folder}/new.txt",
+            "ignored file": f"echo x > {folder}/new.local",
             "the thread 't' works": f"cp {self.top}/later {self.top}/threads",
             "#7 is open": f"cp {self.top}/now {self.top}/open",
             "not the worktree of the list": f"{other} remove {folder}; {other} add -q -f {folder} x",
@@ -350,11 +323,15 @@ class Worktrees(World):
                     (folder / name).unlink(missing_ok=True)
 
     def test_an_answer_that_is_not_whole_removes_nothing(self):
-        folder, good = self.tree(), self.request(self.top / "trees/job")
-        row = self.thread("t", age=3)
+        folder = self.tree()
+        good, row = self.merged[0], self.thread("t", settled=False)
+        bare = {key: value for key, value in row.items() if key != "pinned"}
         for name, answers in (
-            ("threads", ({}, [], [row | {"title": None}], [row | {"worktreePath": 7}])),
+            ("threads", ({}, [], [row | {"title": None}], [row | {"worktreePath": 7}], [bare])),
+            ("threads", ([row | {"snoozed": None}], [row | {"branch": ""}])),
+            ("threads", ([row | {"says": "another"}],)),
             ("open", ({}, [good | {"headRefName": None}], [{"number": 7}], ["x"])),
+            ("open", ([good | {"number": True}], [good | {"headRefOid": ""}])),
             ("merged", ({}, [good | {"isCrossRepository": None}])),
         ):
             for answer in answers:
@@ -363,6 +340,7 @@ class Worktrees(World):
                     (self.top / name).write_text(json.dumps(answer))
                     done = self.run_it("remove")
                     self.assertEqual((done.returncode, done.stdout), (1, ""))
+                    self.assertRegex(done.stderr, "^Nothing was removed: ")
                     self.assertTrue(folder.exists())
         self.goes(folder)
 
@@ -385,14 +363,23 @@ class Yes(World):
         (self.top / "state/garbage.json").unlink()
         for name in ("gh", "t3"):
             (self.top / "bin" / name).write_text("#!/bin/sh\ntouch $TOP/calls\n")
-        for table in ("", '[tidy]\ndisposable = ["build"]\n'):
-            with (self.top / "project.toml").open("a") as file:
-                file.write(table)
+        file = self.top / "project.toml"
+        first, second = file.read_text(), file.read_text() + '[tidy]\ndisposable = ["build"]\n'
+        for text in (first, second):
+            file.write_text(text)
             self.assertIn("off. Show the user the list and ask once: python3", self.say("remove"))
-            for _ in range(2):
-                self.assertEqual(self.say("remove"), "off, nobody agreed to its times\n")
+        for text in (first, second, first):
+            file.write_text(text)
+            self.assertEqual(self.say("remove"), "off, nobody agreed to it\n")
         self.assertEqual(self.calls(), [])
         self.assertTrue(self.folder.exists())
+
+    def test_two_calls_at_the_same_moment_ask_once(self):
+        (self.top / "state/garbage.json").unlink()
+        self.write()
+        with concurrent.futures.ThreadPoolExecutor(4) as pool:
+            said = [done.stdout for done in pool.map(self.run_it, ["remove"] * 4)]
+        self.assertEqual(sum("ask once" in one for one in said), 1, said)
 
     def test_another_table_needs_a_new_yes(self):
         with (self.top / "project.toml").open("a") as file:
@@ -405,7 +392,7 @@ class Yes(World):
     def test_a_yes_to_another_list_is_refused(self):
         done = self.run_it("yes", "00000000")
         self.assertEqual(done.returncode, 1)
-        self.assertIn("is not the code of the times of now", done.stderr)
+        self.assertIn("is not the code of now", done.stderr)
 
     def test_the_list_counts_the_old_sessions_of_codex(self):
         logs = self.top / ".codex/sessions/2026"

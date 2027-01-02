@@ -139,7 +139,7 @@ A program that still lies elsewhere imports [rounds.py](rounds.py) from here, so
 | --- | --- |
 | [merge-when-green.py](merge-when-green.py) | Merges what the orchestrator approved at one exact commit into one base, once every check is green. Approved ones that are ready at the same time are tested and merged together. It joins the base into an approved branch that conflicts after a merge, and tidies up what a merged branch leaves |
 | [red_runs.py](red_runs.py) | Says why a hosted run is red. Repeats it once when only a time limit or a refused download stopped it |
-| [tidy.py](tidy.py) | Removes the folder of a merged pull request and its branch on GitHub, and settles its thread. Uncommitted or unmerged work stays, and so does the local branch. A pull request that was merged inside another one is tidied up too |
+| [tidy.py](tidy.py) | Removes the folder of a merged pull request and its branch on GitHub, and settles its thread. Uncommitted or unmerged work stays, and so does the local branch. |
 | [join-push.sh](join-push.sh) | Joins the base into one branch, checks it and pushes. It calls `handover.py` in this folder |
 
 ```sh
@@ -217,28 +217,26 @@ Without `always` it needs `check` under `[handover]`, since something must test 
 
 ## Garbage collector
 
-[garbage.py](garbage.py) lists the worktrees that one project left behind, and removes the old ones.
+[garbage.py](garbage.py) lists the worktrees that one project left behind, and removes those of merged pull requests.
 
 ```sh
 python3 -B CHECKOUT/loop/garbage.py --settings FILE
 python3 -B CHECKOUT/loop/garbage.py --settings FILE yes CODE
 ```
 
-Without a word it only lists: size, age and place of each worktree, and why it is garbage or why it stays. Below stand the totals and a code. Nothing is removed before the user has seen the list and said yes: `yes CODE` keeps that. Another number of days or another `[tidy]` has another code and needs a new yes.
+Without a word it only lists: size and place of each worktree, and why it is garbage or why it stays. Below stand the totals and a code. Nothing is removed before the user has seen the list and said yes: `yes CODE` keeps that. Another `[tidy]` has another code and needs a new yes.
 
-| Worktree | When it is garbage |
-| --- | --- |
-| Of a merged pull request | At once. The merge program tidies up once, and the collector tries again each day |
-| Without one | 7 days after the last sign of work: a file, a commit or its thread |
-
-It has no schedule of its own. The [cost report](../machine/README.md#what-a-merged-pull-request-costs) of each morning calls it as its last step, for each project, and not after a report that failed. It gives one line: what went, how much room that made at most, and what could not go. Before a yes it looks at nothing.
+A worktree goes when its branch is that of a merged pull request of this repository, not of a fork, into `work` or `release`, and its commit is exactly the head of that request. This also finds what the merge program left: a request that was merged inside another one, or a folder that had to stay then.
 
 These stay:
 
-- **Work that is nowhere else:** an uncommitted file, an ignored file that is no known build output, a file whose changes git was told to hide, a commit that no branch or tag has.
+- **Without a merged pull request**, or at another commit. The list says "no merged pull request", and a person decides.
+- **Work that is nowhere else:** an uncommitted file, an ignored file that is no known build output, a file whose changes git was told to hide, a merge, rebase or cherry-pick that is not finished.
 - **What somebody still needs:** a worktree that is locked or that the factory runs from, one that an open pull request has, and one whose thread works, is pinned, is snoozed or is not settled. A thread in a folder below counts too.
-- **What is not clear:** a worktree outside `worktrees`, with another repository inside, or whose branch is checked out twice. One with missing files, after a removal that broke off: a person looks at it.
+- **What is not clear:** a worktree outside `worktrees`, with another worktree or repository inside, or whose branch is checked out in a second folder, the main checkout too. One with missing files, after a removal that broke off: a person looks at it.
 - Every branch and every thread, here and on GitHub.
+
+It has no schedule of its own. The [cost report](../machine/README.md#what-a-merged-pull-request-costs) of each morning calls it as its last step, for each project, and not after a report that failed. It gives one line: what went, how much room that made at most, and what could not go. Before a yes it looks at no worktree.
 
 Directly before each removal it looks at git, T3 and GitHub again. An answer that is not whole removes nothing. What changes in the moment between that look and the removal by git can still be lost when git ignores the file.
 

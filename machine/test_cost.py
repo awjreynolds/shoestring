@@ -734,6 +734,7 @@ class Sessions(World):
             ("half a line without an end", good[:40]),
             ("no object", "7\n"),
             ("below zero", good.replace('"output": 5', '"output": -5')),
+            ("no number", good.replace('"output": 5', '"output": true')),
             ("another kind", good.replace('"output": 5', '"out": 5')),
             ("no number of a job", good.replace('"first"', '"job": null, "first"')),
         ):
@@ -753,16 +754,46 @@ class Sessions(World):
         self.assertEqual(line["sessions"][0]["session"], "one")
         self.assertNotIn("job", line["sessions"][0])
 
-    def test_a_wrong_row_is_left_out_and_counted(self):
-        self.claude("a/one", claude("m", self.shop / "trees/job", output_tokens=5))
+    def test_a_wrong_count_of_tokens_reaches_neither_file(self):
+        tree = self.shop / "trees/job"
+        self.claude("a/good", claude("m", tree, output_tokens=5))
+        self.report()
+        good = self.kept.read_text(), self.beside.read_text()
+        for wrong in (-2, "7", True, 1.5, 10**400):
+            for name in ("output_tokens", "input_tokens", "cache_read_input_tokens"):
+                with self.subTest(wrong=str(wrong)[:9], name=name):
+                    self.claude("a/wrong", claude("w", tree, **{name: wrong}))
+                    rows = codex("c", tree, (1, 0, 1))
+                    use = rows[-1]["payload"]["info"]["last_token_usage"]
+                    use[name.replace("cache_read", "cached")] = wrong
+                    self.codex("wrong", rows)
+                    self.beside.unlink()
+                    self.report()
+                    self.again()
+                    (row,), names = self.shares()
+                    self.assertEqual(row, json.loads(good[0].splitlines()[1]) | {"unread": names})
+                    self.assertEqual(self.beside.read_text(), good[1])
+
+    def shares(self):
+        rows = [json.loads(line) for line in self.kept.read_text().splitlines()]
+        rows = [row for row in rows if row.get("project") == "shop"]
+        self.assertIn("Claude wrong", rows[0]["unread"][sessions.TORN])
+        return rows, rows[0]["unread"]
+
+    def test_a_branch_or_an_effort_that_is_no_text_counts_as_absent(self):
+        tree = self.shop / "trees/job"
+        self.claude("a/one", claude("m", tree, output_tokens=5) | {"gitBranch": 42, "effort": 3})
+        for number, tail in (("c1", "trunk"), ("c2", {"branch": 7})):
+            rows = codex(number, tree, (1, 0, 1))
+            rows[0]["payload"]["git"] = tail
+            rows[1]["payload"]["effort"] = ["high"]
+            self.codex(number, rows)
         self.report()
         (line,) = self.lines()
-        (row,) = line["sessions"]
-        for wrong in (row | {"job": None}, row | {"first": 7}):
-            with self.subTest(wrong):
-                self.beside.unlink()
-                cost.session_days.add(self.beside, [line | {"sessions": [row, wrong]}])
-                self.assertEqual(self.lines(), [line | {"left_out": 1}])
+        self.assertEqual({row["session"] for row in line["sessions"]}, {"one", "c1", "c2"})
+        for row in line["sessions"]:
+            self.assertNotIn("job", row)
+            self.assertNotIn("effort", row["used"][0])
 
     def test_numbers_of_codex_that_go_below_zero_are_kept_as_zero(self):
         self.codex("one", codex("c1", self.shop / "trees/job", (10, 14, 1)))

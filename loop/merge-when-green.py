@@ -1151,30 +1151,6 @@ def tidied(view, number, commit, base):
         return f"NOT CLEANED UP: {error}"
 
 
-def carried(train, base):
-    """Return the other pull requests that this merge brought into the base, as rows to clean.
-
-    The head of a stacked one is a commit of the approved one, so GitHub calls both merged. Only
-    those with a folder here count. It is asked once for a merge, and only for its own commits.
-    """
-    folders = {tree.branch for tree in tidy.worktrees(git)}
-    fields = "number,state,headRefName,headRefOid,isCrossRepository"
-    asked_for = ("--state", "all", "--base", base, "--limit", "300", "--json", fields)
-    rows = [
-        row
-        for row in json.loads(gh("pr", "list", *asked_for))
-        if row["headRefName"] in folders - {""}
-        and not row["isCrossRepository"]
-        and row["state"] != "CLOSED"
-    ]
-    inside = set(git("rev-list", train["commit"], f"^{train['tip']}").split()) if rows else set()
-    return {
-        str(row["number"]): [row["headRefOid"], base, time.time()]
-        for row in rows
-        if row["headRefOid"] in inside
-    }
-
-
 def finish():
     """Tidy up after each merge and tell the lead in one line.
 
@@ -1618,9 +1594,7 @@ def arrive(base, train):
         return False
     if tree(new) != tree(train["result"]):
         halt(f"{base} at {new} differs from the tested result {train['result']} of {names(train)}")
-    more = carried(train, base)
-    done = landed(train["members"], base)
-    scrap(base, "", **done | {"clean": more | done["clean"]})
+    scrap(base, "", **landed(train["members"], base))
     return True
 
 
