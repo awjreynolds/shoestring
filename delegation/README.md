@@ -2,7 +2,7 @@
 
 Which model does which work, at what effort, and how the factory notices that this is old.
 
-This page holds the reasons. An orchestrator does not read it at the start: it runs `show` and follows [its rules](../orchestrator/rules.md#start).
+This page holds the reasons. An orchestrator does not read it at the start. It runs `show` and follows [its rules](../orchestrator/rules.md#start).
 
 | Layer | Where | Who changes it |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ This page holds the reasons. An orchestrator does not read it at the start: it r
 
 - `python3 delegation/delegation.py show`: the table that holds here, its limits, the plan; code 1: nothing may start
 - `python3 delegation/delegation.py check`: for the orchestrator: silent when all is well
-- `python3 delegation/fuel.py --json`: the gauge for this folder: who builds, who reviews, at what effort
+- `python3 delegation/fuel.py --json`: the quota check for this folder: who builds, who reviews, at what effort
 
 ## The policy
 
@@ -73,36 +73,38 @@ An even pace is the share of the week that is still to come. With half of the we
 | --- | --- | --- |
 | Balanced | No other row applies | The first candidate for coding builds, the other vendor reviews |
 | Burn down | At most 48 hours to the reset, and more left than an even pace needs. In the last 12 hours the even pace does not count: more left than the reserve of a burn down is enough | It builds, with its candidate for hard work. If several burn, the earlier reset goes first |
-| Dial down | Less left than half of an even pace, and no burn down: that goes first | Only hard, security and review work, if it leads the hard work. Else only reviews. The next candidate builds |
+| Dial down (throttle) | Less left than half of an even pace, and no burn down: that goes first | Only hard, security and review work, if it leads the hard work. Else only reviews. The next candidate builds. If none can, the first dialled down still builds. The advice is then: critical work only |
 | Reserve | 10 percent or less left. In a burn down 3 percent | No new thread. It is for the user and the running threads |
 
 - A mode changes who works and how hard. It never drops a review or a check, and it never invents work.
 - A running thread keeps its model and effort. At the reserve it commits its part and hands over.
 
-For an early reset, run `python3 -B delegation/delegation.py reset codex 2027-01-02T00:00:00Z`. This writes `announced = "2027-01-02T00:00:00Z"` under the subscription with lead `codex`. Until then, the gauge uses the earlier time for pacing and keeps a 1% reserve in every mode. Only the vendor refills the week. Remove the line with `python3 -B delegation/delegation.py reset codex --none`.
+For an early reset, run `python3 -B delegation/delegation.py reset codex 2027-01-02T00:00:00Z`. This writes `announced = "2027-01-02T00:00:00Z"` under the subscription with lead `codex`. Until then, the quota check uses the earlier time for pacing and keeps a 1% reserve in every mode. Only the vendor refills the week. Remove the line with `python3 -B delegation/delegation.py reset codex --none`.
 
-[fuel.py](fuel.py) is the gauge. [thread.py](thread.py) is the command that a lead uses to start a worker or to write to one. It takes the words of `t3 thread start` and `t3 thread send`, checks them, then runs `t3`:
+[fuel.py](fuel.py) is the quota check. With [thread.py](thread.py) a lead starts a worker or writes to one. It takes the words of `t3 thread start` and `t3 thread send`, checks them, then runs `t3`:
 
 ```
 python3 -B delegation/thread.py start FOLDER - --title 'Task 7: a title' --provider codexWorker --model MODEL --option reasoningEffort=low
 python3 -B delegation/thread.py send THREAD 'MESSAGE'
 ```
 
-- It refuses a start against the gauge or the policy, and a start with a model that names no effort.
+- It refuses a start against the quota check or the policy, and a start with a model that names no effort.
 - It refuses a message to a thread that ended more than 50 minutes ago, because its cache is gone.
-- `--order 'WORDS'` holds the order of the user. With it both pass, except a start that names no effort. The words go into `fuel-overrides.log` beside the local file, and refusals into `refusals.log`.
+- `--order 'WORDS'` holds the order of the user. With it both pass, except a start that names no effort. The words go into `fuel-overrides.log` beside the local file, refusals into `refusals.log`.
 
 The dispatcher asks the same rules for its own starts. Nothing checks a thread that starts in another way, in the app of T3 Code or with `t3` itself. It must follow what `show` prints and [the rules](../orchestrator/rules.md#work).
 
 ## A project that goes first
 
-`first = "NAME"` at the top of `~/.config/shoestring/machine.toml` names one of its `[[projects]]`. The gauge and `thread.py` read it for each decision. Without that line all projects decide alike.
+It has priority without preemption: a running thread is never stopped.
 
-- **The others are held only while the first project works**, which means that a program of its loop lives. `loop/rounds.py` with the `settings` of the project in the list says so, as for `start.py`. When nobody can say it, or Git does not say in 5 seconds whose a folder is, nobody is held, and the gauge says why.
-- **They are held only on a subscription below three quarters of its even pace, and never in a burn down.** So in the last 12 hours before a reset all may start there, with more left than the reserve of a burn down. The number is `pace` under `[first]` in [policy.toml](policy.toml). For them that subscription is then at the reserve: they build and review where the week allows it. The first project goes on until the gauge stops everybody.
-- The refusal names the project and the time from which the others may start again: when that part of the even pace is reached or the last 12 hours before the reset begin, whichever is earlier, at the latest at the reset. A running thread is never stopped.
+`first = "NAME"` at the top of `~/.config/shoestring/machine.toml` names one of its `[[projects]]`. The quota check and `thread.py` read it for each decision. Without it all projects decide alike.
+
+- **The others are held only while the first project works**, which means that a program of its loop lives. `loop/rounds.py` with the `settings` of the project in the list says so, as for `start.py`. When nobody can say it, or Git does not say in 5 seconds whose a folder is, nobody is held, and the quota check says why.
+- **They are held only on a subscription below three quarters of its even pace, and never in a burn down.** So in the last 12 hours before a reset all may start there, with more left than the reserve of a burn down. The number is `pace` under `[first]` in [policy.toml](policy.toml). For them that subscription is then at the reserve: they build and review where the week allows it. The first project goes on until the quota check stops everybody.
+- The refusal names the project and the time from which the others may start again: when that part of the even pace is reached or the last 12 hours before the reset begin, whichever is earlier, at the latest at the reset.
 - The project is that of the folder in `thread.py start FOLDER`. A worktree belongs to its checkout. A folder that belongs to no listed project counts as another project.
-- A program that asks the gauge for a project names it: `fuel.py --json --folder CHECKOUT`. Without `--folder` it is the present folder.
+- A program that asks the quota check for a project names it: `fuel.py --json --folder CHECKOUT`. Without `--folder` it is the present folder.
 - When `first` names no project of the list, or two with the same name, or one without a `checkout` that is a repository, there is no plan, and `thread.py` says why. The same holds for a damaged file.
 
 ## Subscriptions
@@ -115,11 +117,11 @@ lead = "claudeAgent"     # the provider instance in T3 Code for the lead
 worker = "claudeWorker"  # and for its workers
 ```
 
-- **One vendor:** a fresh thread of the same vendor reviews. The gauge and `show` say so, and so does each report about that review.
+- **One vendor:** a fresh thread of the same vendor reviews. The quota check, `show` and each report about that review say so.
 - **Several of one vendor:** the first in the file that is not dialled down builds.
-- **Where the use is read:** the week of Claude Code in `~/.claude/week-left.txt` and `week-reset.txt`, which its status line or [week.py](week.py) writes, and the session logs of Codex. These do not say whose they are. So when a vendor stands there twice, `t3 usage limits` is asked instead, once for each decision. T3 keeps the last value that it read, which can be hours old. The gauge says so after one hour.
+- **Where the use is read:** the week of Claude Code in `~/.claude/week-left.txt` and `week-reset.txt`, which its status line or [week.py](week.py) writes, and the session logs of Codex. These do not say whose they are. So when a vendor stands there twice, `t3 usage limits` is asked instead, once for each decision. T3 keeps the last value that it read, which can be hours old. The quota check says so after one hour.
 - **Without an open terminal** no status line runs. [week.py](week.py) asks Claude Code itself, with the `get_usage` request of its Agent SDK, which reaches no model. The setup lets launchd start it every 10 minutes when no status line writes the files. Without a sound answer both files stay as they are. Without a network Claude Code gives its last answer again, and the files get the time of that one.
-- **On a new machine** the program of a vendor may have written nothing yet: no week files, or no session log. Then T3 is asked for a single subscription too, and its answer counts only when it is at most an hour old. T3 reads the use when it starts and while somebody looks at its window. Else the use is unknown, and the gauge says what to do. A file that is there and cannot be read stays unknown, and T3 is not asked.
+- **On a new machine** the program of a vendor may have written nothing yet: no week files, or no session log. Then T3 is asked for a single subscription too, and its answer counts only when it is at most an hour old. T3 reads the use when it starts and while somebody looks at its window. Else the use is unknown, and the quota check says what to do. An existing file that cannot be read stays unknown, and T3 is not asked.
 - **A use that cannot be read** is said with its reason. That subscription takes no new thread. When a vendor has no subscription that can be read, there is no plan, and `thread.py` refuses each start.
 
 ## Changes of this machine
@@ -132,7 +134,7 @@ python3 delegation/delegation.py change none MODEL --reason "why"               
 python3 delegation/delegation.py change none MODEL --policy                         # this no is taken back
 ```
 
-**A no stands before every release.** The gauge and `thread.py` never use that model, from the first moment after an update. `check` says once when a release gives it work. A later `change` that gives the same model work takes away this no and no other. A no means that nothing changes there: the model that this vendor had for the work before the update goes on, in its former place, also when the other vendor has the work too. `check` and `show` say so. Which model that was is what the last `check` or `change` saw, kept in `delegation-worked.json` beside the local file. Without that memory only the other vendor has the work, and both say that too.
+**A no stands before every release.** The quota check and `thread.py` never use that model, from the first moment after an update. `check` says once when a release gives it work. A later `change` that gives the same model work takes away this no and no other. A no means that nothing changes there: the model that this vendor had for the work before the update goes on, in its former place, also when the other vendor has the work too. `check` and `show` say so. Which model that was is what the last `check` or `change` saw, kept in `delegation-worked.json` beside the local file. Without that memory only the other vendor has the work, and both say that too.
 
 `change` takes a model and an effort only when a program on this machine offers them. It writes `[[changes]]` with `work`, `model`, `effort`, `reason`, `date` and `vendor`. The vendor stands there because the policy cannot know it for a new model. By hand it may be left out for a model that the policy knows.
 
@@ -177,4 +179,4 @@ It carries prices that are at most 7 days old too, in [prices.toml](prices.toml)
 
 ## Tests
 
-`for test in delegation/test_*.py; do python3 "$test"; done` uses made-up homes and stand-ins for all programs, and no network.
+`for test in delegation/test_*.py; do python3 "$test"; done` uses made-up homes and test doubles, and no network.

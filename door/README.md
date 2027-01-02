@@ -1,6 +1,6 @@
 # Door
 
-One program, `door.py`, looks at each commit that is not old: every file and file name in it, its message, its author and committer. It also looks at each tag and at the name of the branch. A word that one commit adds and the next removes is found too.
+`door.py` scans each commit that is not old: every file and file name in it, its message, its author and committer. It also looks at each tag and at the name of the branch. A word that one commit adds and the next removes is found too.
 
 | Where | When | Looks for |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ git config user.email ID+LOGIN@users.noreply.github.com
 
 ## Old commits
 
-`old_commits` in [door.toml](door.toml) names the last commit that is not checked, for a repository that is older than its door. That commit and all before it stay as they are. When it is empty, every commit is checked. A commit that the clone does not have is refused. Each run says what it did not check.
+`old_commits` in [door.toml](door.toml) is the baseline: the last unchecked commit, for a repository that is older than its door. That commit and all before it stay as they are. When it is empty, every commit is checked. A commit that the clone does not have is refused. Each run says what it did not check.
 
 A merge with the button of GitHub writes a new commit with the address of the account, and then the check on `main` is red. Merge with `joined.py` instead. A red `main` blocks no push of a new branch, because that commit is out already. The hook asks the destination of the push which commits it has. When it gets no answer, it checks everything. When the destination is ahead of this clone, run `git fetch` first, or the hook also checks commits that are out.
 
@@ -69,13 +69,13 @@ Call it again after a kill or a refusal: a request that is merged already goes o
 | `folder` and `goal` under `[paths]` | The log, the lock and the open move, and the file that gets the line |
 | `[[lead.children]]` | The commands that it prints after a stop |
 
-## Faults
+## Mutation test
 
 ```
 uv run --no-project --python 3.13 python -B door/faults.py TABLE CHECKOUT
 ```
 
-[faults.py](faults.py) shows that the tests catch a fault. It plants each fault of a table in a copy and runs the test that must catch it. It refuses to start when a test is red without a fault. A fault counts as caught only when the named test ran and failed; "by an error" stands in the line when it was no failed assertion. A failed import, a run that ended early and a time limit inside the test are "not judged". That, the time limit and a missing line are failures. [faults.toml](faults.toml) is the table for `faults.py`, `joined.py`, `land.py` and the start anew in `loop/rounds.py`.
+[faults.py](faults.py) is a mutation test with a fixed list. It plants each fault of a table in a copy and runs the test that must catch it. It refuses to start when a test is red without a fault. A fault counts as caught only when the named test ran and failed; "by an error" stands in the line when it was no failed assertion. A failed import, a run that ended early and a time limit inside the test are "not judged". That, the time limit and a missing line are failures. [faults.toml](faults.toml) is the table for `faults.py`, `joined.py`, `land.py` and the start anew in `loop/rounds.py`.
 
 ## Limits
 

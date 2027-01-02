@@ -1,6 +1,6 @@
 # Guard of the workers
 
-[worker_guard.py](worker_guard.py) looks at each shell command of a worker before it runs. It is a rail against mistakes, no lock. Your own sessions and the lead do not have it. A refusal gives its reason and the right way in one line.
+[worker_guard.py](worker_guard.py) applies deny rules to each shell command of a worker before it runs. It prevents mistakes and is no security boundary. Your own sessions and the lead do not have it. A refusal gives its reason and the right way in one line.
 
 | Refused | Because | The right way |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ The scratch folders are `/tmp` and the temporary folder of the user. There a tar
 
 A variable counts as not empty after a test that fails when it is empty: `[ -n "$D" ]`, `[ "$D" ]`, `[[ -n $D ]]`, or `-d`, `-e` and `-f`. `-z` proves nothing, and a test of `${D:-/tmp}` proves nothing about `$D`. A default as in `${OUT:-build}` and each word of `{a,b}` are judged like a target. Before `..` a link leads to its real place.
 
-The guard needs no list of projects and asks no other program. A text that only mentions `pkill` passes.
+The guard needs no list of projects or other program. A text that only mentions `pkill` passes.
 
 ## Where it hangs
 
@@ -28,12 +28,12 @@ Both workers get this line, with a timeout of 10 seconds:
 [ ! -f "CHECKOUT/guard/worker_guard.py" ] || [ ! -r "CHECKOUT/guard/worker_guard.py" ] || python3 -B "CHECKOUT/guard/worker_guard.py"
 ```
 
-Python ends with code 2 when it cannot open a file, and code 2 refuses the command. So the shell looks first: without the file each command passes.
+Python ends with code 2 when it cannot open a file, and code 2 refuses the command. So the shell looks first: without the file commands pass.
 
 ## Limits
 
-- It reads the text of a command, not what a script or another program does. It does not judge `mv`, `git clean`, `find -delete` or `>`.
-- An error in the guard lets the command pass.
+- It reads the command text, not what a script or program does. It does not judge `mv`, `git clean`, `find -delete` or `>`.
+- The guard fails open: after an error the command passes.
 - A worker that you made yourself has no hook until you add it. `setup.py check` says so.
 - The log is `~/.config/shoestring/refusals.log`: time, rule and folder, never the command.
 
