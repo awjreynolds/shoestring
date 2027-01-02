@@ -79,7 +79,7 @@ A project may lack each of these. Then the watcher does not look for it:
 
 | Table | Used for |
 | --- | --- |
-| `[[lead.children]]` | A dispatcher, merge queue or `hosted.py run` that is named here and does not run is a problem. A project with `[hosted]` must name `hosted.py run` here. An event gives the command of the merge queue with `approve` while `grants.md` allows merges, else it says to ask for the merge by the inbox. With a dispatcher its `queue.json` must exist, else no session is archived |
+| `[[lead.children]]` | A dispatcher, merge queue or `hosted.py run` that is named here and does not run is a problem. A project with `[hosted]` must name `hosted.py run` here. An event gives the command of the merge queue with `approve` while `grants.md` allows merges, else it says to ask by the inbox, as "Merges" in [the rules](../orchestrator/rules.md#limits) says. With a dispatcher its `queue.json` must exist, else no session is archived |
 | `[train]` with `work` and perhaps `release` | A merge into `work` is quiet when no step waits for it. After one into `release` the step is to take it back |
 | `[machines]` with `workflow` | The workflow runs |
 | `[[programs]]` with the name `memory alarm` and its `mark` | The alarm of the machine must be alive |

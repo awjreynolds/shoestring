@@ -82,7 +82,7 @@ READY = re.compile(r"PR #(\d+) into \w+, head ([0-9a-f]{40}), required checks gr
 # The command that starts the merge program, with `approve` for `run`.
 STARTS = watch.child("merge-when-green.py")
 MERGE = shlex.join([word for word in STARTS if word != "run"] + ["approve"])
-WAITS = "make it one `merge` ask of the inbox: grants.md allows no merge"
+WAITS = 'ask by the inbox, see "Merges" in rules.md: grants.md allows no merge'
 MERGED = f"merged into {watch.WORK_BRANCH}, and no named next step waits for it"
 EMPTY = {
     "lines": [],

@@ -368,7 +368,7 @@ class Yes(World):
         for text in (first, second):
             file.write_text(text)
             self.assertIn(
-                "off. Make the list one `delete` ask of the inbox, ask once: python3",
+                "off. Make one `delete` ask of the inbox as improve.md says, ask once: python3",
                 self.say("remove"),
             )
         for text in (first, second, first):

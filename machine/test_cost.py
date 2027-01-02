@@ -933,8 +933,8 @@ class Morning(World):
         kept = {path: path.read_text() for path in answers.values()}
         for path in kept:
             path.unlink()
-        code, _, error = self.call(*self.morning(self.shop))
-        self.assertEqual(code, 1)
+        code, out, error = self.call(*self.morning(self.shop))
+        self.assertEqual((code, out), (1, ""))
         self.assertIn("no project could be reported", error)
         self.assertFalse(self.mark.exists())
         for path, text in kept.items():
@@ -1049,6 +1049,12 @@ class Morning(World):
             ],
         )
         self.assertNotIn("Questions", self.again())
+        self.asks("answer", "shop-5", "1", "no", "--via", "page")
+        self.asks("read", "shop-5", "1")
+        self.asks("talk", "shop-5", "1", "--words", "Drop all of it", "--via", "page")
+        said = " ".join(self.digest())
+        self.assertIn("In discussion: 2.", said)
+        self.assertIn("no session has read: 2.", said)
 
     def test_an_inbox_that_cannot_be_read_is_unknown_and_the_numbers_stand(self):
         record = self.list.with_name("inbox.json")
@@ -1058,6 +1064,16 @@ class Morning(World):
                 (line,) = self.digest()
                 self.assertIn("Questions for you, and your answers: unknown. ", line)
                 self.assertIn(str(record), line)
+
+    def test_a_time_that_cannot_be_converted_is_unknown_and_the_numbers_stand(self):
+        self.question(1)
+        self.asks("answer", "shop-1", "1", "Red", "--via", "page")
+        record = self.list.with_name("inbox.json")
+        kept = json.loads(record.read_text())
+        kept["asks"][0]["revisions"][0]["reply"]["at"] = "0001-01-01T00:00:00+12:00"
+        record.write_text(json.dumps(kept))
+        (line,) = self.digest()
+        self.assertIn(f"unknown. {record} is damaged", line)
 
 
 if __name__ == "__main__":
