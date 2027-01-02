@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 974" font-family="Arial, sans-serif" font-size="16" fill="#e6edf6">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1086" font-family="Arial, sans-serif" font-size="16" fill="#e6edf6">
   <title>How each Shoestring session delivers one repository roadmap</title>
   <style>
     .paper {fill:#111c2b}
@@ -9,6 +9,7 @@
     .service {fill:#75ead1}
     .wire {fill:none;stroke:#92a6bd;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
     .frame {fill:none;stroke:#e6edf6;stroke-width:2.5}
+    .rule {stroke:#e6edf6;stroke-width:2;stroke-dasharray:7 5}
     .device {fill:none;stroke:#e6edf6;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
     .back {stroke:#b6a5ff}
     .head {font-size:21px;font-weight:bold}
@@ -16,20 +17,25 @@
     .number {fill:#e6edf6}
     .digit {fill:#111c2b;text-anchor:middle;font-weight:bold}
   </style>
-  <rect class="paper" width="720" height="974" rx="18"/>
-  <rect class="person" width="720" height="66" rx="18"/>
+  <rect class="paper" width="720" height="1086" rx="18"/>
+  <rect class="person" width="720" height="84" rx="18"/>
   <circle class="number" cx="32" cy="33" r="15"/><text class="digit" x="32" y="39">1</text>
-  <text class="head" x="58" y="40">You</text>
-  <text x="114" y="39">Approve each roadmap. Answer questions. Examine the evidence.</text>
+  <text class="head" x="58" y="40">You, the human over the loop</text>
+  <text x="58" y="67">Approve each roadmap. Answer questions. Examine the evidence.</text>
   <path class="device" d="M625 22h32q3 0 3 3v17h-38V25q0-3 3-3M616 46h50"/>
   <path class="device" d="M679 19h10q3 0 3 3v22q0 3-3 3h-10q-3 0-3-3V22q0-3 3-3m3 23h4"/>
 
-  <path class="wire" d="M654 66v28m-5-6 5 6 5-6"/>
-  <text text-anchor="end" x="640" y="87">Talk to a session</text>
-  <rect class="frame" x="7" y="96" width="706" height="500" rx="14"/>
-  <text class="head" x="18" y="125">T3 Code, the control plane</text>
-  <text x="18" y="149">It runs the AI agents. The orchestrator and programs can also run in a terminal.</text>
-  <g transform="translate(0 78)">
+  <path class="wire" d="M260 87v18m-5-13 5-5 5 5m-10 8 5 5 5-5"/>
+  <rect class="person rule" x="18" y="109" width="490" height="76" rx="9"/>
+  <text class="head" x="32" y="134">Attention firewall</text>
+  <text x="32" y="156">Only decisions, manual tasks and urgent damage should<tspan x="32" dy="20">reach you. The factory handles all else and keeps a log.</tspan></text>
+  <path class="wire" d="M260 188v18m-5-13 5-5 5 5m-10 8 5 5 5-5"/>
+  <path class="wire" d="M654 84v122m-5-6 5 6 5-6"/>
+  <text text-anchor="end" x="642" y="152">Talk to a session</text>
+  <rect class="frame" x="7" y="208" width="706" height="500" rx="14"/>
+  <text class="head" x="18" y="237">T3 Code, the control plane</text>
+  <text x="18" y="261">It runs the AI agents. The orchestrator and programs can also run in a terminal.</text>
+  <g transform="translate(0 190)">
   <circle class="number" cx="32" cy="100" r="15"/><text class="digit" x="32" y="106">2</text>
   <text class="head" x="58" y="107">Each session delivers the roadmap for one repository</text>
   <g text-anchor="middle" class="bold">
@@ -79,7 +85,7 @@
   </g>
   </g>
 
-  <g transform="translate(0 70)">
+  <g transform="translate(0 182)">
   <circle class="number" cx="32" cy="552" r="15"/><text class="digit" x="32" y="558">4</text>
   <text class="head" x="58" y="559">Shared resources</text>
   <text x="258" y="558">Separate programs control when work starts.</text>

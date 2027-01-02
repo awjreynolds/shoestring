@@ -11,11 +11,13 @@ Shoestring is a software factory for your Claude and Codex subscriptions. You ne
     <source media="(max-width: 739px) and (prefers-color-scheme: dark)" srcset="assets/map-phone-dark.svg">
     <source media="(max-width: 739px)" srcset="assets/map-phone-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="assets/map-dark.svg">
-    <img src="assets/map-light.svg" width="800" alt="1. You approve roadmaps, answer questions and examine evidence. On Mac or phone, you talk to a session. A frame, T3 Code, the control plane, holds parts 2 and 3. It runs the AI agents. The orchestrator and programs can also run in a terminal. 2. Sessions A, B and C each deliver one repository roadmap. 3. Optional design review: one agent writes, another checks, you decide. The orchestrator writes a brief. The job queue holds waiting jobs. A worker writes code. The test suite runs before the push. The other vendor does the code review if available, otherwise a new thread. Tests and review send faults back to the worker. With your permission and orchestrator approval for one commit, the merge queue tests the joined tree. For a repeated fault, the orchestrator adds an earlier check. 4. The job scheduler of each project keeps a weekly quota reserve. It falls back to the other vendor, or waits. The Mac build queue has a concurrency limit and admission control by free memory. The CI job scheduler shares GitHub-hosted runners for long checks on public repositories only. The usual account limit is 20. Optional Dot sends patches for review. 5. The event monitor wakes the orchestrator. The mutation test must detect a deliberate fault. The cost report comes each day. For model routing, you approve changes. The preflight check loads new code before a restart.">
+    <img src="assets/map-light.svg" width="800" alt="1. You, the human over the loop, approve roadmaps, answer questions and examine evidence. A dashed box below you is the attention firewall. Only decisions, manual tasks and urgent damage should reach you. The factory handles all else and keeps a log. On Mac or phone, you talk to a session directly, past the box. A frame, T3 Code, the control plane, holds parts 2 and 3. It runs the AI agents. The orchestrator and programs can also run in a terminal. 2. Sessions A, B and C each deliver one repository roadmap. 3. Optional design review: one agent writes, another checks, you decide. The orchestrator writes a brief. The job queue holds waiting jobs. A worker writes code. The test suite runs before the push. The other vendor does the code review if available, otherwise a new thread. Tests and review send faults back to the worker. With your permission and orchestrator approval for one commit, the merge queue tests the joined tree. For a repeated fault, the orchestrator adds an earlier check. 4. The job scheduler of each project keeps a weekly quota reserve. It falls back to the other vendor, or waits. The Mac build queue has a concurrency limit and admission control by free memory. The CI job scheduler shares GitHub-hosted runners for long checks on public repositories only. The usual account limit is 20. Optional Dot sends patches for review. 5. The event monitor wakes the orchestrator. The mutation test must detect a deliberate fault. The cost report comes each day. For model routing, you approve changes. The preflight check loads new code before a restart.">
   </picture>
 </p>
 
 [T3 Code](https://t3.codes), another company's product, is the control plane. It starts, holds and shows each session and worker on your Mac. After `t3 up`, your phone can show and steer them. The orchestrator can also run in a terminal.
+
+The **attention firewall** limits what reaches you: today it is a [rule for the orchestrator](orchestrator/rules.md#notes), not a program or a security boundary. The idea comes from an article by Steve Yegge.
 
 ## Terms
 
@@ -50,7 +52,7 @@ Shoestring is a software factory for your Claude and Codex subscriptions. You ne
 
 A monorepo is one repository, so one [session](orchestrator/README.md#start) leads all its work. Each project has its own [settings and notes](orchestrator/README.md#what-belongs-to-a-project), job scheduler, event monitor and merge queue. Each worker has its own Git worktree.
 
-All sessions share the [weekly quotas](#subscriptions-and-builds) and the memory alarm. To give a project [priority](machine/capacity.py), enter `NAME goes first`. Current builds continue.
+All sessions share the [weekly quotas](#subscriptions-and-builds) and the memory alarm. To give a project [priority](machine/capacity.py), enter `NAME goes first`.
 
 ## Verification
 
@@ -77,7 +79,7 @@ Your [test command](loop/project-check.py) supplies the other checks. If the com
 
 **The job.** The orchestrator writes a [short brief](loop/brief.py) with one outcome. The [job scheduler](loop/dispatch.py) waits for the base commit and an available subscription. The weekly quota limits worker starts, with no fixed worker count. If a check fails, the [hand-over](loop/handover.py) stops before the push and the worker repairs the code. After the checks pass, it opens a pull request.
 
-**The [event monitor](loop/stream.py)** tells the orchestrator when a job ends or a merge has a next step. A duplicate report uses no AI tokens. The orchestrator also does a [short check each hour](orchestrator/templates/hourly.md).
+**The [event monitor](loop/stream.py)** tells the orchestrator when a job ends or a merge has a next step. The orchestrator also does a [short check each hour](orchestrator/templates/hourly.md).
 
 ### The review and the merge
 
@@ -93,7 +95,7 @@ After the merge, the [merge queue](loop/merge-when-green.py) compares the result
 
 **Weekly limits.** The [quota check](delegation/fuel.py) compares the percentages of the quota and the week left. If one vendor has less than half the quota for an even pace, the check looks for another available vendor.
 
-The usual [reserve](docs/factory.md#weekly-allowance) is 10%. At the reserve, no new worker starts on that subscription. Before a reset, a subscription with extra quota has priority.
+The usual [reserve](docs/factory.md#weekly-allowance) is 10%. At the reserve, no new worker starts on that subscription.
 
 **Worker settings.** [Setup](setup_kit/apply.py) disables your plugins for new Claude workers and your MCP servers for new Codex workers.
 
@@ -119,13 +121,9 @@ On 1 January 2027, the Shoestring tests found **116 of 116 [deliberate faults](d
 
 **Move the check earlier.** The orchestrator records each fault that a check missed. If the cause occurs again or causes damage, the orchestrator selects the [earliest effective check](orchestrator/improve.md#the-loop). The order is type check, lint rule, test.
 
-The orchestrator counts faults by hand and compares rates for equal amounts of work. Programs for this are [planned](ROADMAP.md#how-we-improve-it).
-
 ### Costs and program changes
 
 **Cost.** The daily [cost report](machine/cost.py) shows the cost per merged pull request at API list prices.
-
-The [daily procedure](orchestrator/improve.md#the-daily-look) uses the fault list to select repeated tasks of the orchestrator for a program.
 
 The [model routing](delegation/policy.toml) assigns a cheaper model to small jobs with an automatic check.
 
