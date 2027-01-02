@@ -20,7 +20,8 @@ Shoestring is a software factory for your Claude and Codex subscriptions. You ne
 The **attention firewall** is the aim that only decisions, manual tasks and urgent damage reach you. A [rule](orchestrator/rules.md#ask-the-user) puts all projects' questions in one queue. Sessions show it and still report routine progress. It is no security boundary. An [article by Steve Yegge](https://steve-yegge.medium.com/meet-the-yes-no-machine-62c8fa57ea01) gave us the idea.
 
 **HotL (human over the loop)** shows one question at a time for all projects on your Mac.
-Run `python3 -B inbox_page.py` once. Open `http://127.0.0.1:8765/` in a Mac browser or through T3 Code on your phone.
+In a terminal in the Shoestring folder, run `python3 -B inbox_page.py`. Start the page again after each Mac restart.
+Open `http://127.0.0.1:8765/` in a Mac browser or through T3 Code on your phone.
 Choose an option, give feedback or say no. To give permission, type your answer in the session named on the card.
 If T3 Code stops, the Mac browser still works. If the Mac sleeps, both screens lose access. Questions wait in the queue.
 

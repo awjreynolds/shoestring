@@ -1,3 +1,4 @@
+const readyAt = performance.now() + 1000;
 const heading = document.querySelector('h1');
 heading.focus({preventScroll: true});
 const view = zoomable(document.querySelector('#zoom'));
@@ -172,7 +173,7 @@ function tell(message, focus = reading) {
 for (const button of document.querySelectorAll('[data-verb]')) button.onclick = async () => {
   const {verb} = button.dataset;
   if (verb === 'copy') return discuss();
-  if (sending) return;
+  if (sending || (verb !== 'undo' && performance.now() < readyAt)) return;
   const {id, rev} = (button.closest('li') || document.body).dataset;
   const words = verb === 'talk' ? field.value : button.value;
   sending = true;

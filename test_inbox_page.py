@@ -2,11 +2,14 @@
 
 import json
 import os
+import re
+import shutil
 import signal
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from contextlib import closing
 from html.parser import HTMLParser
@@ -120,13 +123,141 @@ class Page(unittest.TestCase):
                 self.assertNotIn("Shop signs", page)
                 card = Card(page)
                 self.assertEqual(self.headers["X-Content-Type-Options"], "nosniff")
-                self.assertTrue(self.request(card.images[0]).startswith(b"\x89PNG"))
+                picture = self.request(card.images[0])
+                self.assertTrue(picture.startswith(b"\x89PNG"))
+                self.assertLess(len(picture), 200_000)
+                self.assertGreaterEqual(int.from_bytes(picture[16:20]), 2000)
                 self.click(card, card.answers()[0])
                 self.assertIn(b"Saved", self.request())
             finally:
                 child.send_signal(signal.SIGINT)
                 child.communicate(timeout=10)
         self.assertEqual(inbox.place().read_bytes(), before)
+
+    def test_exact_chat_words_answer_only_the_named_question(self):
+        def answer(name, words):
+            command = [
+                sys.executable,
+                "-B",
+                inbox.__file__,
+                "answer",
+                name,
+                "1",
+                words,
+                "--via",
+                "own chat",
+            ]
+            return subprocess.check_output(command, text=True)
+
+        for action, word in (("publish", "yes"), ("hands", "done"), ("merge", "no")):
+            with self.subTest(action=action):
+                card = self.ask(action)
+                name = card.form["id"]
+                if word != "no":
+                    html = self.request().decode()
+                    words = re.search(r"To confirm, type <b>([^<]+)</b>", html)[1]
+                    self.assertEqual(words, f"{word} {name}")
+                else:
+                    words = f"no {name}"
+                self.assertIn("NO ANSWER", answer(name, f"{word} shop-99"))
+                self.assertIn("Saved:", answer(name, words))
+                reply = inbox.asks_of()[-1]["revisions"][-1]["reply"]
+                self.assertEqual((reply["answer"], reply["words"]), (word, words))
+
+    def test_existing_no_with_another_id_stays_readable(self):
+        card = self.ask()
+        self.click(card, "no")
+        with inbox.changed() as asks:
+            asks[0]["revisions"][0]["reply"]["words"] = "no shop-2"
+        self.assertEqual(inbox.asks_of()[0]["state"], "answered")
+
+    def test_an_exact_choice_still_counts_if_it_ends_with_a_number(self):
+        card = self.ask("choose", choices=["No shop-2", "Blue"])
+        self.click(card, "No shop-2")
+        self.assertEqual(inbox.asks_of()[0]["state"], "answered")
+
+    def test_suggestions_on_choices_are_only_comments(self):
+        for action in inbox.CLICK:
+            card = self.ask(action, choices=["Green", "Blue"])
+            for words in ("No, neither. Try red", "Stop sign red would be better", "no", "Green"):
+                self.click(card, words, "talk")
+                one = inbox.asks_of()[-1]
+                self.assertEqual((one["state"], one["talk"]), ("open", True))
+                self.assertEqual(one["revisions"][-1]["comments"][-1]["words"], words)
+            self.assertIn(b"None of these", self.request())
+            self.click(card, "no")
+            self.assertEqual(inbox.asks_of()[-1]["revisions"][-1]["reply"]["answer"], "no")
+
+    def test_new_session_keeps_the_revision_and_comments(self):
+        card = self.ask("publish")
+        self.click(card, "Please check", "talk")
+        before = inbox.asks_of()[0]
+        self.ask("publish", owner="Claude: Spring")
+        self.assertEqual(inbox.asks_of()[0], before | {"owner": "Claude: Spring"})
+        self.assertIn(b"session Spring", self.request())
+
+    def test_evidence_names_the_files_in_a_pair(self):
+        self.ask(evidence=["ideas/round.png", "square & frame.jpg"])
+        page = self.request().decode()
+        for name in ("round.png", "square &amp; frame.jpg"):
+            self.assertIn(f"<span>{name} ·", page)
+        self.assertNotIn("Before", page)
+        self.assertNotIn("After", page)
+
+    def test_a_copy_restarts_once_after_the_last_edit(self):
+        self.ask()
+        copy = self.home / "copy"
+        copy.mkdir()
+        source = Path(inbox_page.__file__).parent
+        for name in (
+            "inbox_page.py",
+            "inbox.py",
+            "checkout.py",
+            "safe_write.py",
+            "project_list.py",
+            "factory_settings.py",
+            "loop/own_code.py",
+            "loop/state_owner.py",
+            "inbox_ui/page.css",
+            "inbox_ui/page.js",
+        ):
+            (copy / name).parent.mkdir(exist_ok=True)
+            shutil.copy(source / name, copy / name)
+        command = [sys.executable, "-B", copy / "inbox_page.py", "--port", "0"]
+        with subprocess.Popen(
+            command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+        ) as child:
+            try:
+                self.origin = child.stdout.readline().split()[-1].rstrip("/")
+                self.host = self.origin.split("//")[1]
+                old = Card(self.request().decode())
+                run = json.loads(self.request("/state"))["run"]
+                js = copy / "inbox_ui/page.js"
+                js.write_text("// revised")
+                time.sleep(1)
+                code = copy / "inbox_page.py"
+                code.write_text(code.read_text().replace("<title>HotL", "<title>Updated HotL"))
+                edited = time.monotonic()
+                time.sleep(1.4)
+                self.assertEqual(json.loads(self.request("/state"))["run"], run)
+                self.assertNotEqual(self.request("/page.js"), b"// revised")
+                end = time.monotonic() + 8
+                while True:
+                    self.assertLess(time.monotonic(), end, "no restart")
+                    time.sleep(0.1)
+                    try:
+                        if json.loads(self.request("/state"))["run"] != run:
+                            break
+                    except ConnectionError:
+                        pass
+                self.assertGreaterEqual(time.monotonic() - edited, 2)
+                self.assertIn(b"<title>Updated HotL", self.request())
+                self.assertEqual(self.request("/page.js"), b"// revised")
+                self.assertIn(b"This page is old. Reload", self.click(old, "yes", status=403))
+                self.assertEqual(inbox.asks_of()[0]["state"], "open")
+            finally:
+                child.send_signal(signal.SIGINT)
+                child.communicate(timeout=10)
 
     def test_discussion_context_is_no_answer_and_names_the_session(self):
         card = self.ask("publish")
@@ -186,7 +317,7 @@ class Page(unittest.TestCase):
                         self.click(card, verb="seen")
                     continue
                 if action in inbox.CLICK:
-                    self.assertEqual(card.answers(), options or ["yes", "no"])
+                    self.assertEqual(card.answers(), [*(options or ["yes"]), "no"])
                 else:
                     self.assertEqual(card.answers(), ["no"])
                     self.assertTrue(any(b.get("data-open") == "chat" for b in card.buttons))
@@ -264,7 +395,7 @@ class Page(unittest.TestCase):
             **dict.fromkeys(inbox.TEXTS, text),
             **{name: [text] for name in inbox.LISTS},
         )
-        self.assertEqual(card.answers(), [text])
+        self.assertEqual(card.answers(), [text, "no"])
         self.click(card, text)
         for view in (card, Card(self.request().decode())):
             self.assertEqual(view.tags.count("script"), 1)

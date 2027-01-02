@@ -1,6 +1,5 @@
 """Examples for the --demo process only. Never open the machine's queue."""
 
-import atexit
 import os
 import tempfile
 from pathlib import Path
@@ -11,7 +10,6 @@ import project_list
 
 def start():
     home = tempfile.TemporaryDirectory()
-    atexit.register(home.cleanup)
     os.environ.pop(project_list.VARIABLE, None)
     project_list.PLACE = str(Path(home.name) / "machine.toml")
 
@@ -62,3 +60,4 @@ def start():
             steps=["Print one proof.", "Check the left edge."],
             checked="the real screen",
         )
+    return home

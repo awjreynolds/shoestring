@@ -6,6 +6,8 @@ import os
 import re
 import secrets
 import stat
+import sys
+import time
 import webbrowser
 from collections import Counter
 from datetime import datetime, timedelta
@@ -15,7 +17,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 import inbox
-from loop import state_owner
+from loop import own_code, state_owner
 
 PORT = 8765
 UI = Path(__file__).with_name("inbox_ui")
@@ -69,8 +71,7 @@ def picture(one, index, demo):
             child = os.open(part, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
             os.close(fd)
             fd = child
-        info = os.fstat(fd)
-        if not stat.S_ISREG(info.st_mode):
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
             raise ValueError
         with os.fdopen(fd, "rb", closefd=False) as file:
             data = file.read()
@@ -88,7 +89,7 @@ def evidence(one):
     names = pictures(terms)
     for n, name in enumerate(names):
         query = urlencode({"id": one["id"], "rev": one["revision"], "n": n})
-        label = ("Before", "After")[n] if len(names) == 2 else "Enlarge picture"
+        label = e(Path(name).name) if len(names) == 2 else "Enlarge picture"
         images += f"""<button class="picture" data-open="zoom">
           <img src="/picture?{e(query)}" alt="{e(Path(name).name)}">
           <span>{label} · Asked {inbox.clock(one["asked_at"])}{icon("zoom")}</span></button>"""
@@ -156,8 +157,8 @@ def actions(one):
         )
         warning = f'<p class="gate">{icon("chat")}{warning}</p>'
         buttons = button("Y", label, "chat", glyph="chat")
-    if not terms["choices"]:
-        buttons += button("N", "No", "answer", "no", glyph="cross")
+    no = "None of these" if terms["choices"] else "No"
+    buttons += button("N", no, "answer", "no", glyph="cross")
     change = "The screen differs" if action == "hands" else "Suggest a change"
     other = button("B", change, "words", style="quiet", glyph="pen")
     copy = button("D", "Copy for discussion", "copy", style="quiet", glyph="chat")
@@ -385,7 +386,7 @@ class Handler(BaseHTTPRequestHandler):
             args = {k: v[0] for k, v in parse_qs(url.query).items()}
             if url.path in ("/page.js", "/page.css"):
                 kind = "text/javascript" if url.path.endswith(".js") else "text/css"
-                return self.send((UI / url.path[1:]).read_bytes(), kind)
+                return self.send(self.server.files[UI / url.path[1:]], kind)
             asks = inbox.asks_of()
             if url.path == "/":
                 return self.send(page(self.server, asks, args).encode())
@@ -439,10 +440,33 @@ class Handler(BaseHTTPRequestHandler):
         self.send(b"", "text/plain", 204)
 
 
+def sources():
+    """Keep the browser files with the Python version which serves them."""
+    files = own_code.files(__file__, UI.parent)
+    return files | {path: own_code.content(path) for path in (UI / "page.js", UI / "page.css")}
+
+
+def serve(http):
+    """Return for a restart after two seconds without another change."""
+    http.timeout = 0.5
+    previous, check, since = http.files, 0, 0
+    while True:
+        http.handle_request()
+        now = time.monotonic()
+        if now < check:
+            continue
+        check = now + http.timeout
+        current = sources()
+        if current != previous:
+            previous, since = current, now
+        elif current != http.files and now - since >= 2:
+            return
+
+
 def server(port, demo=False):
     http = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     http.token, http.run = secrets.token_urlsafe(), secrets.token_urlsafe(12)
-    http.demo = demo
+    http.demo, http.files = demo, sources()
     return http
 
 
@@ -450,21 +474,24 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--demo", action="store_true")
     parser.add_argument("--port", type=int, default=PORT)
-    parser.add_argument(
-        "--open", dest="browser", action="store_true", help="open the page on this Mac"
-    )
+    parser.add_argument("--open", dest="browser", action="store_true", help="open a browser tab")
     options = parser.parse_args()
     try:
         with server(options.port, options.demo) as http:
             if options.demo:
                 import inbox_demo
 
-                inbox_demo.start()
+                demo = inbox_demo.start()
             address = f"http://127.0.0.1:{http.server_port}/"
             print(f"HotL at {address}", flush=True)
             if options.browser:
                 webbrowser.open_new_tab(address)
-            http.serve_forever()
+            serve(http)
+        args = [sys.executable, "-B", __file__, "--port", str(http.server_port)]
+        if options.demo:
+            demo.cleanup()
+            args.append("--demo")
+        os.execv(sys.executable, args)
     except KeyboardInterrupt:
         pass
     except OSError as error:

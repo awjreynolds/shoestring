@@ -103,7 +103,10 @@ def entry_fault(one):
         type(one.get("talk")) is bool,
         len(parts) == one["revision"],
         one["state"] in CLOSED or ("reply" in parts[-1]) == (one["state"] in REPLIED),
-        all(row["answer"] == meant(one, terms, row["words"]) for terms, row in replies),
+        all(
+            row["answer"] == meant(one, terms, row["words"], recorded=True)
+            for terms, row in replies
+        ),
         all(counts(one, row["answer"], row["via"]) for _, row in replies),
     )
     return None if all(good) else f"the ask {one['id']} has a field that is missing or wrong"
@@ -185,11 +188,21 @@ def said_in(part):
     return rows + [("A comment", row) for row in part["comments"]]
 
 
-def meant(one, terms, words):
-    """Return the plain answer in some words, or None. What begins with "no" or "stop" is a no."""
-    usual, word = ("done" if one["action"] == "hands" else "yes", "no"), same(words)
-    found = next((text for text in terms["choices"] or usual if same(text) == word), None)
-    return found or ("no" if re.match(r"(no|stop)\b", word) else None)
+def meant(one, terms, words, *, recorded=False):
+    """A plain reply with an ID belongs only to that question."""
+    word = same(words)
+    for choice in terms["choices"]:
+        if same(choice) == word:
+            return choice
+    if named := re.fullmatch(r"(yes|done|no|stop) ([\w.-]+-\d+)", word):
+        if named[2] == same(one["id"]):
+            word = named[1]
+        # Earlier records counted every "no ID" as a no, even for another ID.
+        elif not recorded:
+            return None
+    if not terms["choices"] and word == ("done" if one["action"] == "hands" else "yes"):
+        return word
+    return "no" if re.match(r"(no|stop)\b", word) else None
 
 
 def counts(one, choice, via):
@@ -223,6 +236,7 @@ def put(asks, project, key, terms, owner):
         one |= {"state": "open", "asked_at": now(), "revisions": [], "talk": False}
         asks.append(one)
     if one["revisions"] and one["revisions"][-1]["terms"] == terms:
+        one["owner"] = owner
         return one, False
     refuse(unread(one))
     revise(one, terms, [])
@@ -518,8 +532,11 @@ def from_page(name, revision, verb, words=""):
         elif verb == "talk":
             refuse(
                 (not plain(words) or len(words) > 1200, "Write a comment of 1 to 1200 signs"),
-                (same(meant(one, terms, words) or "") == "no", "Use the No button to say no"),
             )
+            if terms["choices"]:
+                comment(one, {"words": plain(words), "via": "page", "at": now()}, "It stays open")
+                return
+            refuse((same(meant(one, terms, words) or "") == "no", "Use the No button to say no"))
         else:
             raise Refused("Unknown button")
         hear(one, argparse.Namespace(verb=verb, via="page", words=words))
@@ -566,8 +583,9 @@ number, no file and no word of the factory. For example:
     "mine": """Print what the lead of PROJECT must act on. Run it at every start, in the hourly
 check and before work that builds on an open ask.""",
     "answer": """Record what the user said. ANSWER holds all their words. Plain is yes, no, one of
-the choices, or for `hands` done. All else, such as "yes, but smaller", is a comment, and the ask
-stays open. What begins with "no" or "stop" is a no from every channel, whatever comes behind it.
+the choices, or for `hands` done. Yes, no and done also take the matching ID. A different ID
+leaves a comment. Other words such as "yes, but smaller" are comments too. A comment leaves the
+ask open. Apart from named choices and IDs, words starting with "no" or "stop" mean no.
 Any other words after an answer, such as "wait", open the next revision: the answer counts no more,
 the code is 1, and the lead asks once more. After a no only another plain answer does that. A bare
 yes while two asks wait that only your chat may allow: ask which.""",
