@@ -8,7 +8,7 @@ A change is worth it when it saves tokens, raises output or protects quality, an
 
 In this order:
 
-- Run `python3 -B FACTORY/machine/cost.py --morning FILE` and show the user what it prints, whole and unchanged. Give it an hour: after the report the garbage collector removes what the user agreed to. When it says "ask once", run the command that it names, show the user the list and ask. That comes once for each new code. Only the user says yes.
+- Run `python3 -B FACTORY/machine/cost.py --morning FILE`. First count each number a second time, from its source and with its own definition of what counts. Then show the report whole and unchanged, and below it each number that did not hold, with what the source says. Give it an hour: after the report the garbage collector removes what the user agreed to. When it says "ask once", run the command that it names, show the user the list and ask. That comes once for each new code. Only the user says yes.
 - Read LEAD/`faults.md` and yesterday in GOAL. Do step 1 of [the loop](#the-loop) for each fault and chore of yesterday that has no line yet.
 - Do step 5 for the fixes that stand, then steps 2 to 4.
 - Ask yourself the first three [questions](#questions-of-the-person).
