@@ -40,7 +40,6 @@ FILES = {
     "lead/place.md": "place.md",
     "lead/holds.md": "holds.md",
     "lead/grants.md": "grants.md",
-    "lead/decisions.md": "decisions.md",
     "lead/faults.md": "faults.md",
     "lead/prompts/hourly.md": "hourly.md",
     "lead/prompts/daily.md": "daily.md",
@@ -233,6 +232,7 @@ def values(top, own, shared):
         "closed_for_work": queue / "CLOSED-FOR-WORK",
         "alarm mark": queue.with_name("memory-round"),
         "heavy.py": kit.QUEUE,
+        "inbox.py": FACTORY / "inbox.py",
     }
     return {name: str(value) for name, value in found.items()}
 

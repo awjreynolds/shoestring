@@ -1,8 +1,9 @@
 """Show what waits for the user and what every project of this machine works on. No model is asked.
 
 usage: python3 -B overview.py
-First the open questions of each lead, oldest first, then each project: its workstreams, which are the
-numbered items of the order in its roadmap, with the jobs that run, wait for a merge or come next.
+First what waits for the user, by the inbox (inbox.py), then each project: its workstreams, which
+are the numbered items of the order in its roadmap, with the jobs that run, wait for a merge or come
+next.
 What cannot be read is named, and the rest still prints. The settings of a project name its roadmap:
   [roadmap]
   file = "ROADMAP.md"           in the repository, read from the release branch
@@ -20,6 +21,7 @@ from pathlib import Path
 
 import checkout
 import factory_settings
+import inbox
 import project_list
 import safe_write
 import start
@@ -30,7 +32,7 @@ sys.path.append(str(Path(__file__).resolve().parent / "loop"))
 import job_rows
 
 WIDTH, SECONDS, CALLS = 60, 10, "overview-calls"
-# So many questions, and so many rows of each kind that stand under no workstream.
+# So many rows of each kind that stand under no workstream.
 MOST = 5
 NOW, HANDED, NEXT, HELD, LOOSE = "now", "handed over", "next", "next, held:", "no job found:"
 FORM = {
@@ -44,7 +46,6 @@ FORM = {
 JOB = {"title": str, "branch": str, "base": str}
 REQUEST = {"number": int, "title": str, "headRefName": str, "isDraft": bool}
 REQUEST["isCrossRepository"] = bool
-DAY = re.compile(r"(\d{1,2} [A-Z][a-z]{2})(?:,? (\d\d:\d\d))?\b")
 # The name of an item: its bold beginning, or else its first sentence.
 NAME = re.compile(r"\*\*(.+?)\*\*|(.*?)(?:\. |$)")
 FAULTS = (OSError, ValueError, TypeError, KeyError, factory_settings.Refused, kit.Silent)
@@ -126,30 +127,6 @@ def requests(settings, bad):
     return good(rows, REQUEST, "a request on GitHub", bad)
 
 
-def questions(folder, now):
-    """Return the day and the text of each open question. One without a day keeps the last day."""
-    found, day = [], datetime.datetime.min
-    for line in project_list.whole(folder / "decisions.md").splitlines():
-        if (text := line.strip().removeprefix("- ")) and not text.startswith("#"):
-            day = written(text, now) or day
-            found.append((day, text))
-    return found
-
-
-def written(text, now):
-    """Return the day at the beginning of a question. It names no year and lies in the past."""
-    found = DAY.match(text)
-    for year in (now.year, now.year - 1) if found else ():
-        try:
-            words = f"{found[1]} {year} {found[2] or '00:00'}"
-            day = datetime.datetime.strptime(words, "%d %b %Y %H:%M")
-        except ValueError:
-            continue
-        if day.date() <= now.date():
-            return day
-    return None
-
-
 READERS = {
     "workstreams": (workstreams, "workstreams"),
     "started": (started, "next is not known"),
@@ -159,19 +136,13 @@ READERS = {
 }
 
 
-def facts(project, now):
+def facts(project):
     """Read one project. What fails is named in `missing`, and the rest is there."""
     one = {"name": project.name, "state": start.facts(project), "unknown": set(READERS)}
-    one |= {"asks": "", "word": "", "started": {}, "queue": {}}
-    one |= {name: [] for name in ("questions", "missing", "workstreams", "threads", "requests")}
+    one |= {"word": "", "started": {}, "queue": {}}
+    one |= {name: [] for name in ("missing", "workstreams", "threads", "requests")}
     if project.why:
-        return one | {"asks": "its list is not read, the settings are broken"}
-    try:
-        one["questions"] = questions(project.folder, now)
-    except FileNotFoundError:
-        one["asks"] = "no list on file"
-    except FAULTS as error:
-        one["asks"] = f"decisions.md cannot be read: {project_list.reason(error)}"
+        return one
     try:
         settings = factory_settings.read(project.settings, FORM)
     except factory_settings.Refused as error:
@@ -260,17 +231,23 @@ def work(found, most):
 
 
 def waiting(projects):
-    """Give the open questions of all projects, oldest first."""
-    asked = [(day, one["name"], text) for one in projects for day, text in one["questions"]]
-    count, lost = len(asked), sum(bool(one["asks"]) for one in projects)
-    count = f"{count}, and {lost} of {len(projects)} lists not read" if lost else count
-    yield f"WAITS FOR YOU: {count or 'nothing'}"
-    for _, name, text in sorted(asked, key=lambda row: row[0])[:MOST]:
-        yield from wrapped(f"{name}: {text}")
-    if len(asked) > MOST:
-        yield cut(f"and {len(asked) - MOST} more")
-    for text in [f"{one['name']}: {one['asks']}" for one in projects if one["asks"]]:
-        yield from wrapped(text)
+    """Give what the inbox says, and each old list that nobody reads any more."""
+    try:
+        count, *rest = inbox.listed(most=1)
+        yield count
+        for line in rest:
+            yield from wrapped(line)
+    except (factory_settings.Refused, OSError) as error:
+        yield "WAITS FOR YOU: unknown"
+        yield from wrapped(project_list.reason(error))
+        return
+    for one in projects:
+        try:
+            found = [] if one.why else inbox.leftover(one)
+        except OSError as error:
+            found = [f"decisions.md cannot be read: {project_list.reason(error)}"]
+        for text in found:
+            yield from wrapped(f"{one.name}: {text}")
 
 
 def shown(one):
@@ -304,10 +281,10 @@ def main():
         sys.exit(f"not set up yet: {start.SETUP}")
     projects = project_list.read(file)
     with concurrent.futures.ThreadPoolExecutor(max(1, len(projects))) as side:
-        told = list(side.map(facts, projects, [now] * len(projects)))
+        told = list(side.map(facts, projects))
     first = next((f" {one.name} goes first." for one in projects if one.first), "")
     lines = [cut(f"Overview, {now:%a} {now.day} {now:%b %H:%M}.{first}", 0), ""]
-    lines += waiting(told)
+    lines += waiting(projects)
     for one in told:
         lines += shown(one)
     try:

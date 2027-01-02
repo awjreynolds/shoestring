@@ -282,10 +282,18 @@ class NewProject(New):
             f"You are the orchestrator of the repository made-up/shop.\nIts folder: {checkout}\n"
             f"Read these first, in full:\n- the settings: {state}/project.toml\n"
             f"- the state page: {state}/lead/place.md\n"
-            f"- the rules: {self.factory}/orchestrator/rules.md\n{EMPTY}\n"
+            f"- the rules: {self.factory}/orchestrator/rules.md\n"
+            "Run this at every start and act on what it prints: "
+            f"python3 -B {self.factory}/inbox.py mine {state}/project.toml\n{EMPTY}\n"
         )
         self.assertIn(f"\n{'-' * 30} copy from here\n{prompt}{'-' * 30} to here\n", said)
         self.assertEqual((state / "lead/continue.md").read_text(), prompt)
+
+    def test_the_first_prompt_of_a_new_project_tells_a_damaged_inbox(self):
+        (self.list.parent / "inbox.json").write_text("{")
+        _, said = self.new(self.repository())
+        self.assertIn("What waits in it is unknown, and nothing in it is a yes", said)
+        self.assertNotIn(EMPTY, said)
 
     def test_only_a_public_repository_may_have_long_checks_on_github(self):
         """An answer that is missing, broken or unknown counts as private."""

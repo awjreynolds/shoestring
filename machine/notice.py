@@ -121,9 +121,9 @@ def outside(folder):
     return time.strftime("%H:%M"), sizes
 
 
-def send(text):
+def send(text, title="Build queue"):
     """Show one notice of macOS. The text is an argument, so no name in it is read as a script."""
-    words = ["osascript", "-e", SCRIPT, text, "Build queue"]
+    words = ["osascript", "-e", SCRIPT, text, title]
     subprocess.run(words, capture_output=True, timeout=TOP_ANSWER, check=True)
 
 

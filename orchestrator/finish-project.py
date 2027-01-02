@@ -217,8 +217,8 @@ def refuse_open(settings, when):
     return Look(threads, waits)
 
 
-def judge_page(settings, before=None):
-    """Refuse a page that is missing, older than the log or against the open decisions."""
+def judge_page(settings, file, before=None):
+    """Refuse a page that is missing, older than the log or against the open questions."""
     lead = Path(settings["lead"]["folder"])
     path, goal = lead / PAGE, Path(settings["paths"]["goal"])
     if not path.is_file():
@@ -240,10 +240,10 @@ def judge_page(settings, before=None):
             f"REFUSED: {path} does not confirm the last line in {goal}. "
             "Read the log and rewrite the page without the old count. Then repeat Finish"
         )
-    asked = kit.lines(lead / "decisions.md")
+    asked = kit.inbox.still_open(file)
     if asked and parts[WAITS] == NOTHING:
         raise Refused(
-            f"REFUSED: decisions.md holds {len(asked)} open questions, and {path} says that "
+            f"REFUSED: the inbox holds {len(asked)} open questions, and {path} says that "
             "nothing waits for the user"
         )
     return stamp
@@ -283,14 +283,14 @@ def pulls(settings):
     return kit.rows(PULL, *asked, "--json", ",".join(PULL))
 
 
-def counted(settings, look, requests):
+def counted(settings, file, look, requests):
     """Return what the page gets from the programs themselves, one line each.
 
     A run stands there without its title: on GitHub a stranger can choose it, and the prompt repeats
     this line.
     """
     page = f"https://github.com/{settings['repository']}/actions/runs"
-    asked = kit.lines(Path(settings["lead"]["folder"]) / "decisions.md")
+    asked = kit.inbox.still_open(file)
     return [
         f"- Threads of jobs, all ended: {len(look.threads)}",
         *(
@@ -302,8 +302,8 @@ def counted(settings, look, requests):
             for number in look.waits
         ),
         *(f"- On hold: {kit.why_held(job)}" for job in kit.held(settings)),
-        *(f"- Open question: {line}" for line in asked),
-        kit.checkpoint(settings),
+        *(f"- Open question: {line.removeprefix('- ')}" for line in asked),
+        kit.checkpoint(settings, asked),
     ]
 
 
@@ -354,16 +354,16 @@ def finish(settings, file, locks):
     """Look, stop, look again and write. Return the page, the tasks and the prompt."""
     refuse_open(settings, "before the stop")
     schedules = kit.schedules(settings)
-    stamp = judge_page(settings)
+    stamp = judge_page(settings, file)
     stop(settings, file, locks)
     refuse_open(settings, "after the stop, and no program runs now")
     trees, requests = list(folders(settings)), pulls(settings)
     asks = permits(settings, requests)
     # All that is written and said comes from this last look.
     look = refuse_open(settings, "at the last look, and no program runs now")
-    judge_page(settings, stamp)
+    judge_page(settings, file, stamp)
     look = look._replace(waits=sorted({*look.waits, *asks}))
-    path = add(settings, [*counted(settings, look, requests), stamp])
+    path = add(settings, [*counted(settings, file, look, requests), stamp])
     text = kit.present(settings, file)
     kit.leave(settings, text)
     return path, [*tasks(schedules, look.threads), *trees], text

@@ -161,6 +161,7 @@ class Mac(unittest.TestCase):
         for name in (
             "factory_settings.py",
             "disk.py",
+            "inbox.py",
             "safe_write.py",
             "project_list.py",
             "checkout.py",
