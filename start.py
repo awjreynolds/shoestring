@@ -66,7 +66,12 @@ def begun(numbers):
     """Return when the oldest of some processes began, or nothing when all have ended."""
     asked = ["ps", "-o", "lstart=", "-p", ",".join(numbers)]
     done = subprocess.run(
-        asked, env=os.environ | {"LC_ALL": "C"}, capture_output=True, text=True, check=False
+        asked,
+        env=os.environ | {"LC_ALL": "C"},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=project_list.SECONDS,
     )
     form = "%a %b %d %H:%M:%S %Y"
     times = [datetime.datetime.strptime(row.strip(), form) for row in done.stdout.splitlines()]
@@ -81,16 +86,16 @@ def last_sign(project):
     return None
 
 
-def facts(project):
+def facts(project, standing=None):
     """Return what is known of a project now. A broken one has the state "broken" and a reason."""
     row = {"name": project.name, "checkout": project.checkout, "settings": project.settings}
     row["first"] = project.first
     try:
         if project.why:
             raise factory_settings.Refused(project.why)
-        programs = project_list.live(project)
+        programs = project_list.live(project, standing)
         since = begun(programs) if programs else last_sign(project)
-    except (factory_settings.Refused, OSError) as error:
+    except (factory_settings.Refused, OSError, subprocess.TimeoutExpired, ValueError) as error:
         return row | {"state": "broken", "why": project_list.reason(error)}
     return row | {
         "state": "working" if programs else "stopped",

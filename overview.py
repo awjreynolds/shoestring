@@ -138,7 +138,13 @@ READERS = {
 
 def facts(project):
     """Read one project. What fails is named in `missing`, and the rest is there."""
-    one = {"name": project.name, "state": start.facts(project), "unknown": set(READERS)}
+    standing = {}
+    one = {
+        "name": project.name,
+        "state": start.facts(project, standing),
+        "unknown": set(READERS),
+        "standing": standing,
+    }
     one |= {"word": "", "started": {}, "queue": {}}
     one |= {name: [] for name in ("missing", "workstreams", "threads", "requests")}
     if project.why:
@@ -147,6 +153,7 @@ def facts(project):
         settings = factory_settings.read(project.settings, FORM)
     except factory_settings.Refused as error:
         return one | {"missing": [project_list.reason(error)]}
+    one["repository"] = settings["repository"]
     one["word"] = settings["threads"]["word"]
     for name, (read, without) in READERS.items():
         bad = []
@@ -160,15 +167,14 @@ def facts(project):
     return one
 
 
-def of_branch(pulls, branch):
+def of_branch(own):
     """Return the numbers of the open requests from a branch of the project."""
-    own = [row for row in pulls if row["headRefName"] == branch and not row["isCrossRepository"]]
     names = ", ".join(f"#{row['number']}{' draft' * row['isDraft']}" for row in own)
     return f"({names}) " * bool(own)
 
 
-def jobs(one):
-    """Return the kind, text and workstream of all that is not over, the held jobs last."""
+def entries(one):
+    """Keep job identity, title, workstream and matching requests together for both views."""
     word, rows = one["word"], one["queue"]
     numbers = {row["threadId"]: job_rows.job_of(row["title"], word) for row in one["threads"]}
     numbers |= {thread: number for number, thread in one["started"].items() if thread in numbers}
@@ -178,20 +184,41 @@ def jobs(one):
     found = []
     for number in [*rows, *(number for number in runs if number not in rows)]:
         row = rows.get(number, {"title": runs.get(number), "branch": None})
-        pulls = of_branch(one["requests"], row["branch"])
+        pulls = [
+            pr
+            for pr in one["requests"]
+            if pr["headRefName"] == row["branch"] and not pr["isCrossRepository"]
+        ]
         kind = NOW if number in runs else HANDED if pulls else ""
         if not kind and number not in begun and "started" not in one["unknown"]:
             kind = HELD if job_rows.held(row) else NEXT
-        text = f"{number} {pulls}{row['title'].removeprefix(f'{word} {number}: ')}"
-        found.append((kind, text, key(row.get("workstream", ""))))
-    found += [(LOOSE, f"thread {row['title']}", "") for row in live if not numbers[row["threadId"]]]
+        title = row["title"].removeprefix(f"{word} {number}: ")
+        found.append((kind, number, title, key(row.get("workstream", "")), pulls))
     found += [
-        (LOOSE, f"{'draft ' * row['isDraft']}request #{row['number']} {row['title']}", "")
-        for row in one["requests"]
-        if row["isCrossRepository"]
-        or row["headRefName"] not in {job["branch"] for job in rows.values()}
+        (LOOSE, "", f"thread {row['title']}", "", [])
+        for row in live
+        if not numbers[row["threadId"]]
     ]
-    return sorted((job for job in found if job[0]), key=lambda job: job[0] == HELD)
+    branches = {job["branch"] for job in rows.values()}
+    found += [
+        (LOOSE, "", "", "", [row])
+        for row in one["requests"]
+        if row["isCrossRepository"] or row["headRefName"] not in branches
+    ]
+    return [entry for entry in found if entry[0]]
+
+
+def jobs(one):
+    """Return the kind, text and workstream of all that is not over, the held jobs last."""
+    found = []
+    for kind, number, title, stream, pulls in entries(one):
+        if number:
+            title = f"{number} {of_branch(pulls)}{title}"
+        elif pulls:
+            row = pulls[0]
+            title = f"{'draft ' * row['isDraft']}request #{row['number']} {row['title']}"
+        found.append((kind, title, stream))
+    return sorted(found, key=lambda job: job[0] == HELD)
 
 
 def cut(text, indent=1):

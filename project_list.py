@@ -192,7 +192,7 @@ def read(file, checks=None):
     return [one._replace(first=one.name == machine.get("first")) for one in projects]
 
 
-def live(one):
+def live(one, standing=None):
     """Return the number and name of each live loop program of a project, as rounds.py sees them."""
     command = [sys.executable, "-B", HERE / "loop/rounds.py", "--settings", one.settings]
     try:
@@ -202,4 +202,11 @@ def live(one):
     if done.returncode:
         last = (done.stderr.strip() or "it said nothing").splitlines()[-1]
         raise factory_settings.Refused(f"REFUSED: rounds.py: {reason(last)}")
-    return {pid: name for name, pid in re.findall(r"([\w.-]+), process (\d+)", done.stdout)}
+    if standing is None:
+        return {pid: name for name, pid in re.findall(r"([\w.-]+), process (\d+)", done.stdout)}
+    line = done.stdout.partition("\n")[0]
+    rows = re.findall(r"([\w.-]+), process (\d+): (current|old|unknown)\b", line)
+    if not rows and line != "No program of the loop lives":
+        raise factory_settings.Refused("REFUSED: rounds.py gave no program list")
+    standing.update({pid: status for _, pid, status in rows})
+    return {pid: name for name, pid, _ in rows}

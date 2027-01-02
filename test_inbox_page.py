@@ -106,6 +106,44 @@ class Page(unittest.TestCase):
     def click(self, card, words="", verb="answer", status=204, **more):
         return self.request(status=status, form=card.form | {"verb": verb, "words": words} | more)
 
+    def test_status_does_not_block_the_queue_or_start_a_second_reader(self):
+        self.ask()
+        before = inbox.place().read_bytes()
+        started, stop = threading.Event(), threading.Event()
+
+        def hang(publish):
+            started.set()
+            stop.wait(5)
+
+        with patch("inbox_status.collect", side_effect=hang) as reader:
+            try:
+                self.assertIn(b'<a href="/status">', self.request())
+                self.request("/status", 403, Host="elsewhere")
+                self.request("/status", 403, Origin="elsewhere")
+                self.request("/status", 400, form={"verb": "undo"})
+                self.http.demo = True
+                self.assertIn(b"Demo", self.request("/status"))
+                self.http.demo = False
+                reader.assert_not_called()
+                self.assertIn(b"Reading", self.request("/status"))
+                self.assertIn("frame-ancestors 'none'", self.headers["Content-Security-Policy"])
+                self.assertTrue(started.wait(1))
+                start = time.monotonic()
+                self.request("/status")
+                self.assertIn(b"Is the sign clear?", self.request())
+                self.assertLess(time.monotonic() - start, 1)
+                reader.assert_called_once()
+                self.assertEqual(inbox.place().read_bytes(), before)
+            finally:
+                stop.set()
+
+    def test_status_links_to_a_card_beyond_the_first_page(self):
+        for n in range(inbox.LIMIT + 1):
+            self.ask(key=str(n), title=f"Sign {n}")
+        card = inbox.asks_of()[-1]
+        url = inbox_page.inbox_status.link(card).split('"')[1].replace("&amp;", "&")
+        self.assertEqual(Card(self.request(url).decode()).form["id"], card["id"])
+
     def test_demo_command_only_sees_examples(self):
         self.ask()
         before = inbox.place().read_bytes()
@@ -209,20 +247,10 @@ class Page(unittest.TestCase):
         copy = self.home / "copy"
         copy.mkdir()
         source = Path(inbox_page.__file__).parent
-        for name in (
-            "inbox_page.py",
-            "inbox.py",
-            "checkout.py",
-            "safe_write.py",
-            "project_list.py",
-            "factory_settings.py",
-            "loop/own_code.py",
-            "loop/state_owner.py",
-            "inbox_ui/page.css",
-            "inbox_ui/page.js",
-        ):
-            (copy / name).parent.mkdir(exist_ok=True)
-            shutil.copy(source / name, copy / name)
+        for path in inbox_page.sources():
+            target = copy / path.relative_to(source)
+            target.parent.mkdir(exist_ok=True)
+            shutil.copy(path, target)
         command = [sys.executable, "-B", copy / "inbox_page.py", "--port", "0"]
         with subprocess.Popen(
             command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
