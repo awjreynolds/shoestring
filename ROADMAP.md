@@ -10,7 +10,7 @@
 - [Build queue and memory alarm](machine/README.md): a command starts at 30% or more on the memory gauge, and the memory gate opens by itself
 - [Cost of a merged pull request, one report each morning](machine/README.md#what-a-merged-pull-request-costs)
 - [Model policy, fuel gauge and a start command that checks both](delegation/README.md), and a [guard for the shell commands of workers](guard/README.md)
-- [Garbage collector](loop/README.md#garbage-collector): what a project left behind goes after a yes, once its numbers are kept
+- [Garbage collector](loop/README.md#garbage-collector): old worktrees go after one yes of the user
 - [Check for lanes that stand still](pulse/README.md)
 - A public repository, with [what agents may do on the Mac](SECURITY.md), [private words and the joined check](door/README.md)
 - [Setup of a Mac](setup.md), [settings and an orchestrator for each project, and a start that lists them](orchestrator/README.md)

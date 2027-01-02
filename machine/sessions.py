@@ -125,7 +125,7 @@ def claude_step(row):
     if use.get("speed") == "fast":
         model += " in fast mode"
     at = row.get("timestamp", "")
-    step = Step(at[:10], model, tokens, at, row.get("effort") or "")
+    step = Step(at[:10], model, tokens, at, str(row.get("effort") or ""))
     return message.get("id") or row.get("uuid"), step
 
 
@@ -185,7 +185,8 @@ def codex_step(row, model, effort):
     """Return the step of one count of tokens. Codex counts cached tokens as input too."""
     use = row["payload"]["info"]["last_token_usage"]
     read, written = use.get("cached_input_tokens") or 0, use.get("cache_write_input_tokens") or 0
-    tokens = Tokens(use["input_tokens"] - read - written, use["output_tokens"], read, written, 0)
+    fresh = max(0, use["input_tokens"] - read - written)
+    tokens = Tokens(fresh, use["output_tokens"], read, written, 0)
     return Step(row["timestamp"][:10], model, tokens, row["timestamp"], effort)
 
 
@@ -215,7 +216,7 @@ class Codex:
             self.head = self.head or data
         elif kind == "turn_context":
             self.model = data.get("model") or self.model
-            self.effort = data.get("effort") or ""
+            self.effort = str(data.get("effort") or "")
         elif row.get("ordinal", self.start) < self.start:
             return
         elif data.get("type") == "token_count" and data.get("info"):

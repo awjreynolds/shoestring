@@ -512,7 +512,7 @@ class Kept(World):
         # bounded.py copied the environment when it was loaded, and gives that copy to gh.
         with mock.patch.dict(os.environ, here), mock.patch.dict(cost.bounded.ENV, here):
             listed = cost.project_list.read(self.list)
-            return cost.report(self.kept, 1, listed, yesterday)[0]
+            return cost.report(self.kept, 1, listed, yesterday)
 
     def test_a_second_run_opens_no_session_and_asks_nobody(self):
         first, text = self.again(), self.kept.read_text()
@@ -725,23 +725,50 @@ class Sessions(World):
         self.again()
         self.assertEqual(self.beside.read_text(), line)
 
-    def test_a_file_that_cannot_be_read_is_refused_and_stays(self):
+    def test_a_line_that_is_wrong_stops_no_later_report_and_is_counted_again(self):
         self.claude("a/one", claude("m", self.shop / "trees/job", output_tokens=5))
         self.report()
         good = self.beside.read_text()
-        for text, said in (
-            (good + "{\n", "line 2"),
-            (good * 2, "line 2: the same day"),
-            (good.replace('"output": 5', '"output": -5'), "line 1: tokens must be whole"),
-            (good.replace('"output": 5', '"out": 5'), "line 1: tokens must be whole"),
-            (good.replace(DAY, "someday", 1), "line 1: .*someday"),
+        for name, text in (
+            ("not JSON", "{\n"),
+            ("half a line without an end", good[:40]),
+            ("no object", "7\n"),
+            ("below zero", good.replace('"output": 5', '"output": -5')),
+            ("another kind", good.replace('"output": 5', '"out": 5')),
+            ("no number of a job", good.replace('"first"', '"job": null, "first"')),
         ):
-            with self.subTest(said):
+            with self.subTest(name):
+                self.assertNotEqual(text, good)
                 self.beside.write_text(text)
-                code, _, error = self.call()
-                self.assertEqual(code, 1)
-                self.assertRegex(error, f"REFUSED: the kept sessions in .*{said}")
-                self.assertEqual(self.beside.read_text(), text)
+                self.again()
+                self.assertEqual(self.beside.read_text(), text.removesuffix("\n") + "\n" + good)
+
+    def test_a_pattern_that_finds_no_number_leaves_the_job_out(self):
+        settings = self.shop / "project.toml"
+        settings.write_text(settings.read_text().replace("job-(\\d+)", "job(-\\d+)?"))
+        one = claude("m1", self.shop / "trees/job", output_tokens=5) | {"gitBranch": "job-x"}
+        self.claude("a/one", one)
+        self.report()
+        (line,) = self.lines()
+        self.assertEqual(line["sessions"][0]["session"], "one")
+        self.assertNotIn("job", line["sessions"][0])
+
+    def test_a_wrong_row_is_left_out_and_counted(self):
+        self.claude("a/one", claude("m", self.shop / "trees/job", output_tokens=5))
+        self.report()
+        (line,) = self.lines()
+        (row,) = line["sessions"]
+        for wrong in (row | {"job": None}, row | {"first": 7}):
+            with self.subTest(wrong):
+                self.beside.unlink()
+                cost.session_days.add(self.beside, [line | {"sessions": [row, wrong]}])
+                self.assertEqual(self.lines(), [line | {"left_out": 1}])
+
+    def test_numbers_of_codex_that_go_below_zero_are_kept_as_zero(self):
+        self.codex("one", codex("c1", self.shop / "trees/job", (10, 14, 1)))
+        self.report()
+        (line,) = self.lines()
+        self.assertEqual(line["sessions"][0]["used"][0]["tokens"]["input"], 0)
 
 
 class Morning(World):
@@ -830,34 +857,13 @@ class Morning(World):
         self.inside(*self.morning(self.other))
         self.assertEqual(len(self.asked(said)), 2)
 
-    def test_what_cannot_be_counted_or_reported_removes_nothing(self):
-        said, other = self.remover(), self.home / "gh/other"
-        kept = other.read_text()
-        other.unlink()
-        out, _ = self.inside(*self.morning(self.shop))
-        self.assertEqual(self.asked(said), [f"--settings {self.shop}/project.toml remove"])
-        self.assertRegex(out, r"(?m)^ *other: nothing was removed: .*GitHub did not answer")
-        self.mark.unlink()
-        said.unlink()
+    def test_a_report_that_failed_removes_nothing(self):
+        said = self.remover()
+        self.report()
         self.kept.write_text("torn")
         _, error = self.inside(*self.morning(self.shop))
-        self.assertIn("the report failed. The garbage collector removed nothing", error)
+        self.assertIn("REFUSED", error)
         self.assertEqual(self.asked(said), [])
-        other.write_text(kept)
-
-    def test_numbers_that_read_back_otherwise_remove_nothing_of_that_project(self):
-        said, real = self.remover(), cost.session_days.add
-        tree = self.shop / "trees/job"
-        day = str(datetime.datetime.now(datetime.UTC).date() - datetime.timedelta(days=1))
-        self.claude("a/one", claude("m", tree, day=day, output_tokens=5))
-
-        def torn(file, rows):
-            real(file, json.loads(json.dumps(list(rows)).replace('"output": 5', '"output": 4')))
-
-        with mock.patch.object(cost.session_days, "add", torn):
-            out, _ = self.inside(*self.morning(self.shop))
-        self.assertRegex(out, r"(?m)^ *shop: nothing was removed: what was written is not what was")
-        self.assertEqual(self.asked(said), [f"--settings {self.other}/project.toml remove"])
 
     def test_a_collector_that_fails_is_told_and_the_report_stands(self):
         self.remover()

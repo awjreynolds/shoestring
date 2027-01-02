@@ -9,8 +9,7 @@ usage: python3 -B machine/cost.py [--morning SETTINGS] [DAYS]
 Each whole day of UTC is counted once and kept in the folder of the build queue, see cost_days.py.
 The report only adds up what is kept. The first run counts yesterday, and nothing before it is ever
 counted. A later run counts the days since the last one, and what an earlier run could not count.
-session_days.py keeps what each session used on these days. What a run has written it reads back,
-and for a project whose numbers differ then nothing is removed.
+session_days.py keeps what each session used on these days.
 
 The list of projects is that of start.py. sessions.py says which session belongs to which project,
 and delegation/prices.toml what a model costs. With --morning it leaves a mark beside the days.
@@ -82,9 +81,7 @@ LIST_PRICE = (
 )
 TOO_LOW = ">"
 GARBAGE = ROOT / "loop/garbage.py"
-# A cache of builds can be many thousand files.
 REMOVE_SECONDS = 3600
-DIFFER = "what was written is not what was counted. Look at the kept days before you trust a number"
 MILLION = 1_000_000
 
 
@@ -299,26 +296,6 @@ def rows_of(ready, looked, priced, found, places):
         yield {"day": day, "project": name, "dollars": dollars, **looked[name].facts[day], **rest}
 
 
-def differing(file, rows, lines, found, places):
-    """Read the kept files back. Return the projects whose numbers are not those just counted."""
-    kept, back = cost_days.read(file), session_days.read(file.with_name(session_days.NAME))
-    wrong = {
-        row["project"]
-        for row in json.loads(json.dumps(rows))
-        if "project" in row and kept.rows.get(cost_days.place(row)) != row
-    }
-    counted = collections.Counter()
-    for session, place in zip(found, places, strict=True):
-        for step in session.steps.values():
-            counted[step.day, place.project] += sum(step.tokens)
-    for key in lines:
-        every = [session_days.tokens(row) for row in back[key]["sessions"]] if key in back else []
-        said = sum(sum(tokens) for models in every for tokens in models.values())
-        if key not in back or said != counted[key]:
-            wrong.add(key[1])
-    return wrong
-
-
 def owed(kept, lines, names):
     """Return the kept days of the listed projects that have no line of their sessions yet."""
     return {key for key in kept.rows if key[1] in names and key not in lines}
@@ -361,8 +338,7 @@ def keep(file, listed, yesterday):
     fresh = session_days.lines(found, places, wanted, jobs)
     cost_days.add(file, rows)
     session_days.add(beside, fresh.values())
-    wrong = differing(file, rows, fresh, found, places)
-    return {name: DIFFER if name in wrong else one.why for name, one in looked.items()}
+    return {name: one.why for name, one in looked.items()}
 
 
 def recorded(rows, *parts):
@@ -456,7 +432,7 @@ def factory_folders():
 
 
 def report(file, number, listed, yesterday):
-    """Count what is not kept yet. Return the text of the last kept days, and what went wrong.
+    """Count what is not kept yet. Return the text of the last kept days.
 
     Without one project in the last day, it failed.
     """
@@ -475,7 +451,7 @@ def report(file, number, listed, yesterday):
     then = [one.name for one in listed if one.name in kept.opened[days[-1]]]
     if then and not any((days[-1], name) in kept.rows for name in then):
         raise factory_settings.Refused(f"{text}\nREFUSED: no project could be reported")
-    return text, whys
+    return text
 
 
 @contextlib.contextmanager
@@ -496,10 +472,9 @@ def asker(settings, listed):
 
 
 def morning(folder, name, text):
-    """Print a report once a day. Return what went wrong by project, or None for a later call.
+    """Print a report once a day. Return whether this call printed it. The caller holds the lock.
 
-    The caller holds the lock. The mark is written after the print, so a call that failed leaves
-    none.
+    The mark is written after the print, so a call that failed leaves none.
     """
     mark = folder / "cost-shown.json"
     now = datetime.datetime.now()
@@ -509,22 +484,17 @@ def morning(folder, name, text):
         shown = {}
     if shown.get("day") == str(now.date()):
         print(f"The cost report of today was shown at {shown['at']} by {shown['by']}.")
-        return None
-    try:
-        said, whys = text()
-    except factory_settings.Refused as error:
-        why = "the report failed. The garbage collector removed nothing"
-        raise factory_settings.Refused(f"{error}\nREFUSED: {why}") from error
-    print(said, flush=True)
+        return False
+    print(text(), flush=True)
     row = {"day": str(now.date()), "at": f"{now:%H:%M}", "by": name}
     safe_write.replace(mark, json.dumps(row) + "\n")
-    return whys
+    return True
 
 
-def collected(one, why):
+def collected(one):
     """Let the garbage collector remove what is past its time in a project. Return its line."""
-    if why:
-        return project_list.short(f"nothing was removed: {why}", WIDTH)
+    if one.why:
+        return project_list.short(f"removed nothing: {one.why}", WIDTH)
     command = [sys.executable, "-B", GARBAGE, "--settings", one.settings, "remove"]
     try:
         done = subprocess.run(
@@ -559,13 +529,13 @@ def main():
         yesterday = datetime.datetime.now(datetime.UTC).date() - datetime.timedelta(days=1)
         text = functools.partial(report, folder / cost_days.NAME, words.days, listed, yesterday)
         if not name:
-            print(text()[0])
+            print(text())
             return
-        whys = morning(folder, name, text)
-    if whys is not None:
+        fresh = morning(folder, name, text)
+    if fresh:
         print("\nGarbage collector:")
         for one in listed:
-            print(f"  {one.name}: {collected(one, one.why or whys.get(one.name))}", flush=True)
+            print(f"  {one.name}: {collected(one)}", flush=True)
 
 
 if __name__ == "__main__":

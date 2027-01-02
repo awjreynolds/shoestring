@@ -557,6 +557,30 @@ class Clean(Train):
         self.assertTrue(lower.exists())
         self.assertIn(f"NOT CLEANED UP: {lower} stays, uncommitted files", self.told())
 
+    def test_what_an_earlier_merge_carried_is_not_told_again(self):
+        lower = self.stacked()
+        self.git("merge", "-q", "--ff-only", self.heads["2"])
+        self.look(4)
+        self.assertEqual((self.merged, self.settled), (["1"], ["1"]))
+        self.assertTrue(lower.exists())
+        self.assertNotIn("PR 2", self.told())
+
+    def test_a_branch_in_two_folders_keeps_both(self):
+        def twice(place):
+            self.here("worktree", "add", "-q", "--force", str(self.top / "twice"), "work-1")
+
+        place = self.merge(twice)
+        self.assertTrue(place.exists() and (self.top / "twice").exists())
+        self.assertEqual(self.settled, [])
+        self.assertIn("NOT CLEANED UP: work-1 is checked out in two folders", self.told())
+
+    def test_a_file_whose_changes_git_hides_stays(self):
+        def hide(place):
+            self.here("update-index", "--skip-worktree", "source", where=place)
+            (place / "source").write_text("only copy")
+
+        self.stays(self.merge(hide), "git does not show changes of")
+
     def test_mixed_projects_never_settle_a_branch(self):
         def mixed(place):
             self.threads.append(self.threads[0] | {"threadId": "other", "projectId": "other"})

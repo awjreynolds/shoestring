@@ -1,23 +1,20 @@
-"""The garbage collector: list what one project left behind, and remove what is past its time.
+"""The garbage collector: list the worktrees that one project left behind, and remove old ones.
 
 usage: garbage.py --settings FILE [--paths | yes CODE | remove]
-Without a word it only lists: one line for each thing with its kind, place, size, age, and why it is
-garbage or why it stays. At the end stand the totals and the CODE of the times in DAYS and of
-`[tidy]` in the settings.
-  yes CODE  the user agrees to these times. Another table has another code and needs a new yes
-  remove    remove what the list calls garbage. cost.py calls it after the report of each morning,
-            when every day of the project is counted. Without a yes it says what would go
+Without a word it only lists: size, age and place of each worktree, and why it is garbage or why it
+stays. At the end stand the totals and the CODE of the time in DAYS and of `[tidy]` in the settings.
+  yes CODE  the user agrees to these. Other ones have another code and need a new yes
+  remove    remove what the list calls garbage. cost.py calls it after the report of each morning.
+            Without a yes it looks at nothing, and asks for one once for each code
 
-Three kinds: worktrees, sessions of Codex (garbage_sessions.py), and the caches of builds that
-`[tidy] caches` names with a limit. It looks at each thing again just before it removes it. What it
-cannot assign to this project stays. A local branch always stays, so no commit is lost.
+What it cannot judge stays. It looks at each worktree, at T3 and at GitHub again directly before it
+removes one. Branches and threads always stay, here and on GitHub, so no commit is lost.
 """
 
+import collections
 import concurrent.futures
 import contextlib
 import datetime
-import fcntl
-import functools
 import hashlib
 import json
 import os
@@ -25,17 +22,12 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import NamedTuple
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path[:0] = [str(HERE), str(ROOT), str(ROOT / "machine")]
-import cost
-import cost_days
-import garbage_sessions
 import job_rows
-import session_days
-import shares
+import sessions
 import tidy
 from own_repository import strangers
 from state_owner import stranger
@@ -45,50 +37,24 @@ import project_list
 import safe_write
 from factory_settings import OTHERS, PLACE
 
-# The one table of times, in days. A worktree of a merged pull request goes at once.
-DAYS = {"worktree": 7, "Codex session": garbage_sessions.DAYS}
-# What a build read or wrote so lately stays, also above the limit of its cache.
-CACHE_DAYS = 1
+# A worktree without a merged pull request waits so many days. That of a merged one goes at once.
+DAYS = 7
 DAY = 86_400
 GIGABYTE = 10**9
 LOOKS = 4
 # GitHub gives no more rows than this for one question.
 MOST = 1000
 FORM = {"repository": str, "checkout": PLACE, "paths": {"worktrees": PLACE, OTHERS: str}}
+# What a whole row of an answer has.
+COMMITS = ("headRefName", "headRefOid", "baseRefName")
+REQUEST = {"number": int, "isCrossRepository": bool} | dict.fromkeys(COMMITS, str)
+THREAD = {"settled": bool} | dict.fromkeys(("threadId", "title", "status", "updatedAt"), str)
+PLACED = dict.fromkeys(("worktreePath", "branch"), str | None)
 SETTINGS = factory_settings.read(tidy.FILE, tidy.FORM | FORM)
 CHECKOUT, TREES = Path(SETTINGS["checkout"]), Path(SETTINGS["paths"]["worktrees"]).resolve()
 STATE = tidy.FOLDER / "garbage.json"
-LOCK = tidy.FOLDER / "garbage.lock"
-CACHES = SETTINGS.get("tidy", {}).get("caches", [])
-
-
-class Item(NamedTuple):
-    """One thing of a kind. `goes`: it is garbage and past its time. `why` says so, or why not."""
-
-    kind: str
-    place: str
-    size: int
-    age: float
-    why: str
-    goes: bool = False
-
-
-class Thread(NamedTuple):
-    """A thread of T3 that can hold a folder. `holds` says why, or nothing when it is finished."""
-
-    title: str
-    holds: str
-    settled: bool
-    folder: Path | None
-    branch: str
-    updated: float
-
-
-class Requests(NamedTuple):
-    """The pull requests of the project, as GitHub lists them now."""
-
-    opened: list
-    merged: list
+FAULTS = (RuntimeError, OSError, ValueError, TypeError, subprocess.TimeoutExpired)
+World = collections.namedtuple("World", "trees threads opened merged")
 
 
 def output(*command, where=CHECKOUT):
@@ -96,17 +62,13 @@ def output(*command, where=CHECKOUT):
         command, cwd=where, capture_output=True, check=False, timeout=600, stdin=subprocess.DEVNULL
     )
     if done.returncode:
-        said = os.fsdecode(done.stderr or done.stdout).strip()
-        raise RuntimeError(f"{' '.join(command[:3])}: {said[-300:]}")
+        raise RuntimeError(f"{' '.join(command[:3])}: {os.fsdecode(done.stderr).strip()[-300:]}")
     return os.fsdecode(done.stdout)
 
 
 def git(*args, where=None):
     """Return what git says in the checkout, or in another folder. It takes no lock to look."""
-    folder = where or CHECKOUT
-    if "origin" in args and (others := strangers(folder, SETTINGS["repository"])):
-        raise RuntimeError(f"origin of {folder} is {', '.join(others)}")
-    said = output("git", "--no-optional-locks", *args, where=folder)
+    said = output("git", "--no-optional-locks", *args, where=where or CHECKOUT)
     return said if "-z" in args else said.strip()
 
 
@@ -116,8 +78,20 @@ def holds(commit, tip):
     return not subprocess.run(command, cwd=CHECKOUT, capture_output=True, check=False).returncode
 
 
-def t3(*args):
-    return json.loads(output("t3", "thread", *args, "--json"))
+def whole(rows, form, who):
+    """Return the rows of an answer, or refuse when it is no list of whole rows."""
+    if not isinstance(rows, list) or not all(
+        isinstance(row, dict)
+        and all(key in row and isinstance(row[key], kind) for key, kind in form.items())
+        for row in rows
+    ):
+        raise RuntimeError(f"{who} gave no list of whole rows")
+    return rows
+
+
+def each(look, rows):
+    with concurrent.futures.ThreadPoolExecutor(LOOKS) as pool:
+        return list(pool.map(look, rows))
 
 
 def stamp(text):
@@ -125,52 +99,45 @@ def stamp(text):
 
 
 def why_held(row):
-    """Say why a thread is not finished, or nothing."""
-    words = ("pinned", "snoozed")
-    return (
-        "works" if job_rows.works(row) else next((f"is {one}" for one in words if row.get(one)), "")
-    )
+    """Say why a thread still needs its folder, or nothing."""
+    if job_rows.works(row):
+        return "works"
+    word = next((word for word in ("pinned", "snoozed") if row.get(word)), "")
+    return f"is {word}" if word else "" if row["settled"] else "is not settled"
 
 
 def threads():
     """Return the threads that can hold a folder. T3 names the folder only for one at a time."""
-    rows = job_rows.project_threads(SETTINGS, t3, learn=False)
+    t3 = lambda *words: json.loads(output("t3", "thread", *words, "--json"))
+    rows = whole(job_rows.project_threads(SETTINGS, t3, learn=False), THREAD, "T3")
     if not rows:
         raise RuntimeError("T3 returned no threads. Nothing can be judged without them")
-    late = time.time() - DAYS["worktree"] * DAY
-    near = [
-        row for row in rows if why_held(row) or not row["settled"] or stamp(row["updatedAt"]) > late
-    ]
 
     def look(row):
-        told = t3("show", row["threadId"], "--messages", "1")["thread"]
-        folder = Path(told["worktreePath"]).resolve() if told["worktreePath"] else None
-        times = row["settled"], folder, told["branch"] or "", stamp(row["updatedAt"])
-        return Thread(row["title"], why_held(row), *times)
+        told = t3("show", row["threadId"], "--messages", "1")
+        (place,) = whole([told.get("thread") if isinstance(told, dict) else None], PLACED, "T3")
+        folder = place["worktreePath"]
+        found = {"folder": Path(folder).resolve() if folder else None, "branch": place["branch"]}
+        return row | found
 
-    with concurrent.futures.ThreadPoolExecutor(LOOKS) as pool:
-        return list(pool.map(look, near))
+    late = time.time() - DAYS * DAY
+    near = [row for row in rows if why_held(row) or stamp(row["updatedAt"]) > late]
+    return each(look, near)
 
 
-def listed(state):
+def requests(state):
     """Return the newest pull requests in a state."""
-    fields = "number,headRefName,headRefOid,baseRefName,isCrossRepository"
-    words = ["--state", state, "--limit", str(MOST), "--json", fields]
-    return json.loads(output("gh", "pr", "list", "-R", SETTINGS["repository"], *words))
+    words = ["--state", state, "--limit", str(MOST), "--json", ",".join(REQUEST)]
+    rows = json.loads(output("gh", "pr", "list", "-R", SETTINGS["repository"], *words))
+    return whole(rows, REQUEST, "GitHub")
 
 
-@functools.cache
-def merged():
-    """Return the last merged pull requests. None of them is ever open again."""
-    return listed("merged")
-
-
-def requests():
-    """Return the pull requests that are open now, and the last merged ones."""
-    opened = listed("open")
+def world():
+    """Look at git, T3 and GitHub."""
+    opened = requests("open")
     if len(opened) >= MOST:
         raise RuntimeError(f"GitHub shows at most {MOST} open pull requests, and all are needed")
-    return Requests(opened, merged())
+    return World(tidy.worktrees(git), threads(), opened, requests("merged"))
 
 
 def measure(folder):
@@ -188,329 +155,102 @@ def measure(folder):
     return size, newest
 
 
-def merged_by(branch, head, asked):
-    """Return the merged pull request of a worktree, when GitHub merged the commit that it has."""
-    for row in asked.merged:
-        own = row["headRefName"] == branch and not row["isCrossRepository"]
-        if own and row["baseRefName"] in tidy.KEPT and holds(row["headRefOid"], head):
-            return row
+def fixed(tree, now):
+    """Say what about the place of a worktree keeps it, or nothing."""
+    if tree.locked is not None:
+        return f"it is locked in git: {tree.locked or 'no reason given'}"
+    if not tree.link:
+        return "its folder or its link to git is gone, and git still lists it"
+    if not tree.folder.resolve().is_relative_to(TREES):
+        return f"it is not in {TREES}"
+    if ROOT.is_relative_to(tree.folder.resolve()):
+        return "the factory runs from it"
+    if tree.branch and [one.branch for one in now.trees].count(tree.branch) > 1:
+        return f"the branch {tree.branch} is checked out in two folders"
+    inside = tidy.inner(tree.folder)
+    return f"a worktree or a repository lies in it: {inside[0]}" if inside else ""
+
+
+def claimed(tree, now):
+    """Say which open pull request or thread needs a worktree, or nothing. Then when one last did."""
+    for row in now.opened:
+        if {tree.head, tree.branch} & {row[name] for name in COMMITS}:
+            return f"the pull request #{row['number']} is open", 0
+    last = 0
+    for row in now.threads:
+        inside = row["folder"] and row["folder"].is_relative_to(tree.folder.resolve())
+        if inside or tree.branch and row["branch"] == tree.branch:
+            if why := why_held(row):
+                return f"the thread '{row['title']}' {why}", 0
+            last = max(last, stamp(row["updatedAt"]))
+    return "", last
+
+
+def merged_by(tree, now):
+    """Return the number of the merged pull request that has the commit of a worktree, or None."""
+    for row in now.merged:
+        own = row["headRefName"] == tree.branch and not row["isCrossRepository"]
+        if own and row["baseRefName"] in tidy.KEPT and holds(row["headRefOid"], tree.head):
+            return row["number"]
     return None
 
 
-def fixed(row, folder):
-    """Say why a worktree never is garbage, or nothing."""
-    if "locked" in row:
-        return f"it is locked in git: {row['locked'] or 'no reason given'}"
-    if not folder.is_dir():
-        return "its folder is gone, and git still lists it"
-    if not folder.is_relative_to(TREES):
-        return f"it is not in {TREES}"
-    if any((one / ".git").exists() for one in folder.parents if one.is_relative_to(TREES)):
-        return "it goes with the worktree around it"
-    return "the factory runs from it" if ROOT.is_relative_to(folder) else ""
-
-
-def claimed(branch, head, folder, seen, asked):
-    """Say which thread or open pull request still needs a worktree, or nothing."""
-    for one in seen:
-        inside = one.folder and one.folder.is_relative_to(folder)
-        if one.holds and (inside or branch and one.branch == branch):
-            return f"the thread '{one.title}' {one.holds}"
-    for row in asked.opened:
-        if head == row["headRefOid"] or branch in (row["headRefName"], row["baseRefName"]):
-            return f"the pull request #{row['number']} is open"
-    return ""
-
-
-def waits(branch, head, folder, seen, since):
+def waits(tree, last):
     """Say why a worktree without a merged pull request has to wait, or nothing."""
-    for one in seen:
-        if (one.folder == folder or branch and one.branch == branch) and not one.settled:
-            return f"the thread '{one.title}' is not settled"
-        if one.folder == folder:
-            since = max(since, one.updated)
-    if not tidy.kept(folder, git):
-        return f"no branch and no tag has its commit {head[:12]}"
-    if time.time() - since < DAYS["worktree"] * DAY:
-        return f"it has no pull request and is not {DAYS['worktree']} days old"
-    return ""
+    log = Path(git("rev-parse", "--absolute-git-dir", where=tree.folder)) / "logs/HEAD"
+    if time.time() - max(last, log.stat().st_mtime if log.exists() else 0) < DAYS * DAY:
+        return f"it has no merged pull request and is not {DAYS} days quiet"
+    kept = tidy.kept(tree.folder, git)
+    return "" if kept else f"no branch and no tag has its commit {tree.head[:12]}"
 
 
-def judge_tree(row, seen, asked, again=False):
-    """Return a worktree as an item.
+def judge(tree, now):
+    """Return whether a worktree goes, its bytes, its age in days, its folder, and why.
 
-    `again`: a removal of it broke off, and bringing it back wrote its files anew. So only the log
-    of git says how old it is.
+    The look at its files is the last one.
     """
-    folder, head = Path(row["worktree"]).resolve(), row["HEAD"]
-    branch = row.get("branch", "").removeprefix("refs/heads/")
-    size, newest = measure(folder)
-    make = functools.partial(
-        Item, "worktree", str(folder), size, (time.time() - newest) / DAY if newest else 0
-    )
-    if why := fixed(row, folder) or claimed(branch, head, folder, seen, asked):
-        return make(why)
-    request = merged_by(branch, head, asked)
+    size, newest = measure(tree.folder)
+    request, last = None, 0
     try:
-        tip = request["headRefOid"] if request else head
-        if why := tidy.obstacle(folder, tip, git, holds, CHECKOUT):
-            return make(why)
-        if request:
-            return make(f"merged in #{request['number']}", goes=True)
-        since = max(0 if again else newest, log_time(folder))
-        if why := waits(branch, head, folder, seen, since):
-            return make(why)
-    except (RuntimeError, OSError, subprocess.TimeoutExpired) as error:
-        return make(f"it could not be judged: {error}")
-    return make(f"no pull request, quiet for {DAYS['worktree']} days", goes=True)
+        why = fixed(tree, now)
+        if not why:
+            why, last = claimed(tree, now)
+        if not why and not (request := merged_by(tree, now)):
+            why = waits(tree, max(last, newest))
+        why = why or tidy.obstacle(tree.folder, tree.head, git, holds, CHECKOUT)
+    except FAULTS as error:
+        why = f"it could not be judged: {error}"
+    good = f"merged in #{request}" if request else f"quiet for {DAYS} days"
+    return not why, size, (time.time() - newest) / DAY if newest else 0, tree, why or good
 
 
-def log_time(folder):
-    """Return when the HEAD of a worktree last moved."""
-    log = Path(git("rev-parse", "--absolute-git-dir", where=folder)) / "logs/HEAD"
-    return log.stat().st_mtime if log.exists() else 0
-
-
-def judge_trees():
-    rows, seen, asked = tidy.worktrees(git), threads(), requests()
-    began = state().get("removing", {})
-
-    def look(row):
-        again = str(Path(row["worktree"]).resolve()) in began
-        return judge_tree(row, seen, asked, again)
-
-    with concurrent.futures.ThreadPoolExecutor(LOOKS) as pool:
-        return list(pool.map(look, rows))
-
-
-def state():
-    return json.loads(STATE.read_text()) if STATE.exists() else {}
-
-
-def note(**changes):
-    with safe_write.change(STATE) as file:
-        file.text = json.dumps((json.loads(file.text) if file.text else {}) | changes) + "\n"
-
-
-def mend(path, began):
-    """Bring a worktree back whose removal broke off, so that it can be judged like any other.
-
-    Git deletes the files first and its own entry last. Nothing but deletions of files that are in
-    the commit is undone. Everything else stays for the eyes of the judge.
-    """
-    folder = Path(path)
-    if not folder.is_dir():
-        git("worktree", "remove", "--force", path)
-        return
-    if not (folder / ".git").exists() and Path(began["git"]).is_dir():
-        safe_write.replace(folder / ".git", f"gitdir: {began['git']}\n")
-    changes = output(
-        "git", "--no-optional-locks", "status", "--porcelain", "-z", where=folder
-    ).split("\0")
-    gone = all(line.startswith(" D ") for line in changes if line)
-    if gone and any(changes) and git("rev-parse", "HEAD", where=folder) == began["head"]:
-        git("checkout", "--", ".", where=folder)
-
-
-def remove_tree(item):
-    """Look at a worktree again and remove it. Return why it stays, or nothing."""
-    places = {str(Path(row["worktree"]).resolve()): row for row in tidy.worktrees(git)}
-    row, began, asked = places.get(item.place), state().get("removing", {}), requests()
-    if not row:
-        return "git does not list it any more"
-    now = judge_tree(row, threads(), asked, again=item.place in began)
-    if not now.goes:
-        return now.why
-    folder = Path(item.place)
-    entry = {"head": row["HEAD"], "git": git("rev-parse", "--absolute-git-dir", where=folder)}
-    note(removing=began | {item.place: entry})
-    branch = row.get("branch", "").removeprefix("refs/heads/")
-    act = lambda _, do: do()
-    said = ""
-    if now.why.startswith("merged"):
-        tip = merged_by(branch, row["HEAD"], asked)["headRefOid"]
-        said = tidy.clean(branch, tip, [], git, t3, holds, act, CHECKOUT)
-    else:
-        tidy.drop_folder(folder, git, act)
-    note(removing={path: one for path, one in began.items() if path != item.place})
-    return said if folder.exists() else ""
-
-
-def cache_files(folder):
-    """Return the files of a cache, the least recently used first: time, bytes and path.
-
-    A Mac notes a read only now and then, so the last write or a noted read counts.
-    """
-    found = []
-    for place, _, files in os.walk(folder):
-        for name in files:
-            path = os.path.join(place, name)
-            with contextlib.suppress(FileNotFoundError):
-                seen = os.lstat(path)
-                found.append((max(seen.st_atime, seen.st_mtime), seen.st_blocks * 512, path))
-    return sorted(found)
-
-
-def over(files, limit):
-    """Return the files that go so that a cache fits its limit."""
-    left, gone = sum(size for _, size, _ in files), []
-    for used, size, path in files:
-        if left <= limit or time.time() - used < CACHE_DAYS * DAY:
-            break
-        gone.append((used, size, path))
-        left -= size
-    return gone
-
-
-def cache_fault(folder):
-    """Say why a folder is no cache of this project, or nothing."""
-    if not folder.is_dir():
-        return "there is no such folder"
-    if CHECKOUT.resolve() not in folder.parents:
-        return f"it is not below {CHECKOUT}"
-    if git("ls-files", "--", str(folder)):
-        return "git keeps files of it"
-    if not git("ls-files", "-oi", "--exclude-standard", "--directory", "--", str(folder)):
-        return "git does not ignore it"
-    return "a repository lies in it" if tidy.inner(folder) else ""
-
-
-def judge_cache(row):
-    """Return a cache of builds as an item with what is above its limit."""
-    folder, limit = Path(row["folder"]).resolve(), row["most_gb"] * GIGABYTE
-    if why := cache_fault(folder):
-        return Item("build cache", str(folder), 0, 0, why)
-    files = cache_files(folder)
-    gone, size = over(files, limit), sum(size for _, size, _ in files)
-    age = (time.time() - files[0][0]) / DAY if files else 0
-    if not gone:
-        return Item(
-            "build cache", str(folder), size, age, f"at most {row['most_gb']} GB, or in use"
-        )
-    why = f"above {row['most_gb']} GB: its {len(gone)} oldest files go"
-    return Item("build cache", str(folder), sum(one[1] for one in gone), age, why, goes=True)
-
-
-@contextlib.contextmanager
-def no_build():
-    """Hold the turn of the build queue, so that no build starts, and refuse while one runs."""
-    machine = shares.read(project_list.place(None))
-    folder = Path(machine["queue"]["folder"])
-    with (folder / "turn").open("a") as turn:  # direct write: a lock, nothing is written
-        try:
-            fcntl.flock(turn, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as error:
-            raise RuntimeError("a build starts just now") from error
-        held = shares.holders(folder, shares.shares(machine)).values()
-        # A slot that does not say yet whose it is can be the slot of this project.
-        if any(row.get("project") in (None, project().name) for row in held):
-            raise RuntimeError("a build of this project runs")
-        yield
-
-
-def remove_cache(item):
-    """Make a cache fit its limit while no build of the project runs."""
-    row = next(one for one in CACHES if str(Path(one["folder"]).resolve()) == item.place)
-    with no_build():
-        if why := cache_fault(Path(item.place)):
-            return why
-        for _, _, path in over(cache_files(item.place), row["most_gb"] * GIGABYTE):
-            Path(path).unlink(missing_ok=True)
-    return ""
-
-
-@functools.cache
-def project():
-    """Return this project as the list of the machine names it."""
-    listed = project_list.read(project_list.place(None))
-    name = cost.asker(tidy.FILE, listed)
-    return next(one for one in listed if one.name == name)
-
-
-def kept_days():
-    """Return the kept days of all projects, and the lines of their sessions."""
-    machine = factory_settings.read(project_list.place(None), cost.QUEUE)
-    folder = Path(machine["queue"]["folder"])
-    return cost_days.read(folder / cost_days.NAME), session_days.read(folder / session_days.NAME)
-
-
-def not_counted():
-    """Say which day of the project is not counted, or nothing. Then nothing may go."""
-    (kept, lines), name = kept_days(), project().name
-    yesterday = datetime.datetime.now(datetime.UTC).date() - datetime.timedelta(days=1)
-    if name not in kept.opened.get(str(yesterday), []):
-        return f"{yesterday} is not counted yet"
-    for day, names in kept.opened.items():
-        if name in names and not ((day, name) in kept.rows and (day, name) in lines):
-            return f"{day} is not counted yet"
-    return ""
-
-
-def sessions_now():
-    """Return the sessions of Codex in this project, judged by what is kept and live now."""
-    one, own = project(), factory_settings.read(tidy.FILE, cost.OWN)
-    held = [(seen.folder, seen.title) for seen in threads() if seen.holds or not seen.settled]
-    return garbage_sessions.Sessions(Path.home(), cost.ground(one, own), kept_days()[1], held)
-
-
-def judge_sessions():
-    now = sessions_now()
-    return [Item("Codex session", root, *now.judge(root)) for root in now.families]
-
-
-def remove_session(item):
-    """Look at a session again and let Codex delete it with its helpers."""
-    now = sessions_now()
-    if item.place not in now.families:
-        return "it is not kept as one of this project"
-    *_, why, goes = now.judge(item.place)
+def remove_one(tree):
+    """Look at everything again and remove the one worktree that was judged. Say why it stays."""
+    now = world()
+    if tree not in now.trees:
+        return "it is not the worktree of the list any more"
+    goes, *_, why = judge(tree, now)
     if goes:
-        now.delete(item.place)
+        git("worktree", "remove", str(tree.folder))
     return "" if goes else why
 
 
-KINDS = {
-    "worktree": (judge_trees, remove_tree),
-    "Codex session": (judge_sessions, remove_session),
-    "build cache": (lambda: [judge_cache(row) for row in CACHES], remove_cache),
-}
-FAULTS = (
-    RuntimeError,
-    OSError,
-    ValueError,
-    KeyError,
-    TypeError,
-    subprocess.SubprocessError,
-    factory_settings.Refused,
-)
-
-
-def found():
-    """Return every item, and why a kind could not be judged. One kind stops no other."""
-    items, wrong = [], []
-    for kind, (judge, _) in KINDS.items():
-        try:
-            items += judge()
-        except FAULTS as error:
-            wrong.append(f"{kind}: {project_list.reason(error)}")
-    return items, wrong
+def state(**changes):
+    """Return the kept codes: `yes`, and `asked` for the last question. Change them first."""
+    with safe_write.change(STATE) as file:
+        said = (json.loads(file.text) if file.text else {}) | changes
+        file.text = json.dumps(said) + "\n" if changes else file.text
+    return said
 
 
 def code():
-    """Return the code of the times and of what the settings give up."""
-    table = json.dumps([DAYS, CACHE_DAYS, SETTINGS.get("tidy", {})], sort_keys=True)
-    return hashlib.sha256(table.encode()).hexdigest()[:8]
+    """Return the code of the time and of what the settings give up."""
+    return hashlib.sha256(json.dumps([DAYS, tidy.SETTINGS.get("tidy")]).encode()).hexdigest()[:8]
 
 
-def gigabytes(size):
-    return f"{size / GIGABYTE:.2f} GB"
-
-
-def count(items):
-    """Return how many of each kind, and their size. Shared blocks make it a most, not a sum."""
-    number = [(kind, sum(one.kind == kind for one in items)) for kind in KINDS]
-    parts = [f"{many} {kind}{'s' * (many != 1)}" for kind, many in number if many]
-    return f"{', '.join(parts) or 'nothing'}, up to {gigabytes(sum(one.size for one in items))}"
+def count(sizes):
+    """Return how many, and their size. Shared blocks make it a most, not a sum."""
+    return f"{len(sizes)} worktree{'s' * (len(sizes) != 1)}, up to {sum(sizes) / GIGABYTE:.2f} GB"
 
 
 def command(*words):
@@ -518,104 +258,66 @@ def command(*words):
 
 
 def show():
-    """Print the list with its totals."""
-    items, wrong = found()
-    for one in sorted(items, key=lambda one: (one.kind, not one.goes, -one.size)):
-        word = "GOES " if one.goes else "stays"
-        size, age = gigabytes(one.size), f"{one.age:.0f} d"
-        print(f"{word}  {one.kind:<13} {size:>9} {age:>6}  {one.place}  {one.why}")
-    for why in wrong:
-        print(f"NOT JUDGED  {why}")
-    goes, stays = ([one for one in items if one.goes is word] for word in (True, False))
-    print(f"\nGarbage: {count(goes)}\nStays: {count(stays)}")
-    if opened := kept_days()[0].opened:
-        print(garbage_sessions.early(Path.home(), min(opened)))
-    agreed = state().get("yes") == code()
-    print(
-        "You agreed to these times. The next report of a morning removes what goes"
-        if agreed
-        else f"Nothing is removed before you agree to these times: {command('yes', code())}"
-    )
-
-
-def agree(given):
-    """Keep the yes of the user to the times of the list that they saw."""
-    if given != code():
-        raise factory_settings.Refused(
-            f"REFUSED: {given} is not the code of the times of now. See the list: {command()}"
-        )
-    note(yes=given)
-    print("The next report of a morning removes what the list calls garbage")
-
-
-def mended():
-    """Bring back what an earlier removal left half done. Return what could not be."""
-    began, wrong = state().get("removing", {}), []
-    for path, one in began.items():
-        try:
-            if path in {str(Path(row["worktree"]).resolve()) for row in tidy.worktrees(git)}:
-                mend(path, one)
-        except FAULTS as error:
-            wrong.append(f"{path}: {project_list.reason(error)}")
-    still = {path: one for path, one in began.items() if Path(path).is_dir()}
-    if still != began:
-        note(removing=still)
-    return wrong
+    """Print the list with its totals, and the old sessions of Codex, which nothing removes yet."""
+    now = world()
+    items = each(lambda tree: judge(tree, now), now.trees)
+    items.sort(key=lambda item: (not item[0], -item[1]))
+    for goes, size, age, tree, why in items:
+        word = "GOES " if goes else "stays"
+        print(f"{word} {size / GIGABYTE:>7.2f} GB {age:>4.0f} d  {tree.folder}  {why}")
+    for word, wanted in (("\nGarbage", True), ("Stays", False)):
+        print(f"{word}: {count([size for goes, size, *_ in items if goes is wanted])}")
+    logs = (path for one in sessions.CODEX for path in (Path.home() / one).rglob("rollout-*"))
+    seen = [path.stat() for path in logs]
+    old = [one.st_size / GIGABYTE for one in seen if time.time() - one.st_mtime > 30 * DAY]
+    print(f"Sessions of Codex older than 30 days, all projects: {len(old)}, {sum(old):.1f} GB")
+    agreed = "You agreed to these times. The next report of a morning removes what goes"
+    ask = f"Nothing is removed before you agree to these times: {command('yes', code())}"
+    print(agreed if state().get("yes") == code() else ask)
 
 
 def remove():
     """Remove what is garbage and return the one line that says what went."""
-    if why := not_counted():
-        return f"nothing was removed: {why}"
-    agreed = state().get("yes") == code()
-    wrong = mended() if agreed else []
-    items, more = found()
-    wrong, goes = wrong + more, [one for one in items if one.goes]
-    if not agreed:
-        ask = f"Show the user the list and ask: {command()}"
-        return f"nothing was removed, nobody agreed to these times. {count(goes)} would go. {ask}"
-    gone = []
-    for one in goes:
+    if state().get("yes") != code():
+        if state().get("asked") == code():
+            return "off, nobody agreed to its times"
+        state(asked=code())
+        return f"off. Show the user the list and ask once: {command()}"
+    gone, wrong, now = [], [], world()
+    for goes, size, _, tree, _ in each(lambda tree: judge(tree, now), now.trees):
         try:
-            why = KINDS[one.kind][1](one)
+            why = remove_one(tree) if goes else ""
         except FAULTS as error:
             why = project_list.reason(error)
         if why:
-            wrong.append(f"{one.place} stays: {why}")
-        else:
-            gone.append(one)
-    tail = f". {len(wrong)} could not go or be judged: {'; '.join(wrong)}" if wrong else ""
+            wrong.append(f"{tree.folder}: {why}")
+        elif goes:
+            gone.append(size)
+    tail = f". {len(wrong)} stayed: {'; '.join(wrong)}" if wrong else ""
     return project_list.short(f"removed {count(gone)}{tail}", 600)
-
-
-@contextlib.contextmanager
-def alone():
-    """Let one call at a time remove things."""
-    with LOCK.open("a") as lock:  # direct write: a lock, it stays empty
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as error:
-            raise factory_settings.Refused("REFUSED: another call removes things now") from error
-        yield
 
 
 def main():
     words = sys.argv[1:]
     if factory_settings.wants_paths():
-        places = [CHECKOUT, TREES, *(row["folder"] for row in CACHES), STATE, LOCK]
-        factory_settings.show([tidy.PIN, *places], places)
-    elif why := stranger(SETTINGS):
+        factory_settings.show([tidy.PIN, CHECKOUT, TREES, STATE], [CHECKOUT, TREES, STATE])
+    elif why := stranger(SETTINGS) or ", ".join(strangers(CHECKOUT, SETTINGS["repository"])):
         sys.exit(f"REFUSED: {why}. Nothing was removed")
     elif not words:
         show()
-    elif words[0] == "yes" and len(words) == 2:
-        agree(words[1])
     elif words == ["remove"]:
-        with alone():
-            print(remove())
+        print(remove())
+    elif words == ["yes", code()]:
+        state(yes=code())
+        print("The next report of a morning removes what the list calls garbage")
+    elif words[0] == "yes":
+        sys.exit(f"REFUSED: this is not the code of the times of now. See the list: {command()}")
     else:
         sys.exit(__doc__)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except FAULTS as error:
+        sys.exit(f"Nothing was removed: {error}")

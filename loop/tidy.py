@@ -3,6 +3,7 @@
 import os
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 import job_rows
 from job_rows import works
@@ -10,13 +11,13 @@ from own_repository import common, is_own
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import factory_settings
-from factory_settings import LIMIT, OTHERS, PLACE
+from factory_settings import OTHERS, PLACE
 
 FORM = {
     "checkout": PLACE,
     "paths": {"folder": PLACE, "worktrees": PLACE, OTHERS: str},
     "train": {"work": str, "release?": str, OTHERS: str},
-    "tidy?": {"disposable?": [str], "caches?": [{"folder": PLACE, "most_gb": LIMIT}]},
+    "tidy?": {"disposable": [str]},
 }
 FILE = factory_settings.chosen()
 SETTINGS = factory_settings.read(FILE, FORM)
@@ -49,24 +50,31 @@ def default_branch(git):
     return found[1].removeprefix("refs/heads/") if found[:1] == ["ref:"] else ""
 
 
-def worktrees(git):
-    """Return what git says of each worktree: its path, HEAD, branch and locks. Never the main one.
+class Tree(NamedTuple):
+    """A worktree as git lists it. `link` is its file `.git`, which names its git directory."""
 
-    A word without a value, such as `detached`, stands for itself with an empty text.
-    """
-    rows = []
+    folder: Path
+    head: str
+    branch: str
+    locked: str | None
+    link: str
+
+
+def worktrees(git):
+    """Return the worktrees of the checkout, never the main one."""
+    found = []
     for block in git("worktree", "list", "--porcelain").split("\n\n")[1:]:
-        words = (line.partition(" ") for line in block.splitlines())
-        rows.append({name: value for name, _, value in words})
-    return rows
+        said = {name: text for name, _, text in (one.partition(" ") for one in block.splitlines())}
+        link = Path(said["worktree"]) / ".git"
+        branch = said.get("branch", "").removeprefix("refs/heads/")
+        text = link.read_text() if link.is_file() else ""
+        found.append(Tree(link.parent, said["HEAD"], branch, said.get("locked"), text))
+    return found
 
 
 def folder_of(branch, git):
     """Return the worktree that has a branch checked out, never the main checkout, or None."""
-    for row in worktrees(git):
-        if row.get("branch") == f"refs/heads/{branch}":
-            return Path(row["worktree"])
-    return None
+    return next((tree.folder for tree in worktrees(git) if tree.branch == branch), None)
 
 
 def threads_of(branch, folder, t3):
@@ -169,6 +177,8 @@ def obstacle(folder, tip, git, holds, checkout):
         return f"it is no worktree of {checkout}"
     if git("status", "--porcelain", "--untracked-files=normal", where=folder):
         return f"uncommitted files in {folder}"
+    if path := hidden(folder, git):
+        return f"git does not show changes of {path} (assume-unchanged or skip-worktree)"
     for place in inner(folder):
         bare = not (place / ".git").exists()
         if not bare and git("status", "--porcelain", "--untracked-files=normal", where=place):
@@ -179,6 +189,8 @@ def obstacle(folder, tip, git, holds, checkout):
             return f"{place} belongs to a repository outside {checkout}"
         if not kept(place, git):
             return f"{place} has a commit that is nowhere else"
+        if path := hidden(place, git):
+            return f"git does not show changes of {path} (assume-unchanged or skip-worktree)"
         if path := ignored(place, git):
             return f"ignored file {path}. Save it before removing the folder"
     if path := ignored(folder, git, DISPOSABLE):
@@ -188,14 +200,13 @@ def obstacle(folder, tip, git, holds, checkout):
     return None
 
 
-def drop_folder(folder, git, act):
-    """Remove a worktree and those inside it. Git refuses each one with work in it."""
-    for place in inner(folder):
-        act(
-            f"remove the folder {place}",
-            lambda place=place: git("worktree", "remove", str(place), where=place),
-        )
-    act(f"remove the folder {folder}", lambda: git("worktree", "remove", str(folder)))
+def hidden(folder, git):
+    """Return a file whose changes git was told not to show, or None."""
+    for line in git("ls-files", "-v", where=folder).splitlines():
+        # A small letter is assume-unchanged, and S is skip-worktree.
+        if line[0].islower() or line[0] == "S":
+            return folder / line[2:]
+    return None
 
 
 def drop_remote(ref, commit, git):
@@ -245,6 +256,8 @@ def clean(branch, tip, used, git, t3, holds, act, checkout):
         return f"The branch {branch} stays"
     if used:
         return f"NOT CLEANED UP: {branch} is used by {', '.join(used)}"
+    if [tree.branch for tree in worktrees(git)].count(branch) > 1:
+        return f"NOT CLEANED UP: {branch} is checked out in two folders"
     folder = folder_of(branch, git)
     threads = threads_of(branch, folder, t3)
     if busy := [row["title"] for row in threads if works(row)]:
@@ -252,7 +265,12 @@ def clean(branch, tip, used, git, t3, holds, act, checkout):
     if folder:
         if reason := obstacle(folder, tip, git, holds, checkout):
             return f"NOT CLEANED UP: {folder} stays, {reason}"
-        drop_folder(folder, git, act)
+        for place in inner(folder):
+            act(
+                f"remove the folder {place}",
+                lambda place=place: git("worktree", "remove", str(place), where=place),
+            )
+        act(f"remove the folder {folder}", lambda: git("worktree", "remove", str(folder)))
     stays = drop_branch(branch, tip, git, holds, act)
     for row in threads:
         act(f"settle the thread '{row['title']}'", lambda row=row: t3("settle", row["threadId"]))
