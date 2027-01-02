@@ -23,7 +23,7 @@ These words also occur in file or setting names.
 | --- | --- | --- |
 | lead, orchestrator | Orchestrator agent | AI session that plans work and approves merges |
 | slot | Concurrency limit | At most 10 builds on the Mac |
-| share, first | Guaranteed minimum, priority | Build slots for each project |
+| share, first | Fair share, priority | Build slots for each project |
 | gate | Admission control | Holds new builds when memory is low |
 | mark | Heartbeat | File that a program touches each round |
 | pulse, lane | Health check, component | Finds work that does not move. Repairs nothing |
@@ -91,9 +91,9 @@ The usual [reserve](docs/factory.md#weekly-allowance) is 10%. At the reserve, no
 
 **Worker settings.** [Setup](setup_kit/apply.py) disables your plugins for new Claude workers and your MCP servers for new Codex workers. This decreases the tokens per worker at startup.
 
-**The Mac.** Projects share [build slots](machine/heavy.py). A project can use free slots of other projects. The [memory alarm](machine/watch-memory.py) controls admission.
+**The Mac.** Projects share [build slots](machine/heavy.py). A project can use free slots of other projects. Each start needs 30% free memory.
 
-- Below 25% free memory, the alarm closes the gate to new builds.
+- Below 25% free memory, the [memory alarm](machine/watch-memory.py) closes the build gate.
 - Below 15%, the build queue stops all its builds.
 - When the memory checks pass for two minutes at 30% or more, the alarm opens the gate.
 

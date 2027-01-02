@@ -45,12 +45,12 @@ At most 10. A job gets 3 threads of Lean or 4 jobs of Cargo, so about four comma
 
 ## A share
 
-A share is a guaranteed minimum, not a limit.
+A share is a fair share, not a guarantee or a limit.
 
 - What a project does not use, the others may borrow.
-- A project that holds less than its share and waits gets the next free slot. There is no preemption, so behind long jobs this can take hours.
+- Waiting projects below their share go before the others, the oldest job first. [Priority](#one-project-goes-first) changes this order. There is no preemption, so behind long jobs this can take hours.
 - Inside a project the folders named in the file `FIRST` go first, then the oldest job.
-- A share can be 0, for example when there are more projects than slots. All projects with share 0 together then count as one project with a share of 1: their oldest job takes its turn by age. This prevents starvation, and a guaranteed project can have one slot less for the length of one job. To avoid that, let the shares together stay one below the slots.
+- A share can be 0, for example when there are more projects than slots. All projects with share 0 together then count as one project with a share of 1: their oldest job takes its turn by age. This prevents starvation, and a project with a share can have one slot less for the length of one job. To avoid that, let the shares together stay one below the slots.
 - The program finds the project from the folder of the call. A worktree belongs to its checkout. Nobody states a project. When git gives no answer three times, the job counts as of no project, and the queue says so.
 - All folders of no listed project together get one slot, when no project waits. The queue says so in one line.
 

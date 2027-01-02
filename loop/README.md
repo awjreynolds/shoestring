@@ -139,7 +139,7 @@ A program that still lies elsewhere imports [rounds.py](rounds.py) from here, so
 
 | Program | What it does |
 | --- | --- |
-| [merge-when-green.py](merge-when-green.py) | Merges what the orchestrator approved at one exact commit into one base, once every check is green. Approved ones that are ready at the same time are tested and merged as a batch (`train`). It joins the base into an approved branch that conflicts after a merge, and tidies up what a merged branch leaves |
+| [merge-when-green.py](merge-when-green.py) | Merges what the orchestrator approved at one exact commit into one base, once every check is green. Those ready for `work` merge as one tested batch (`train`), except changes to check files. It joins the base into an approved branch that conflicts after a merge, and tidies up what a merged branch leaves |
 | [red_runs.py](red_runs.py) | Says why a workflow run is red. Repeats it once when only a time limit or a refused download stopped it |
 | [tidy.py](tidy.py) | Removes the folder of a merged pull request and its branch on GitHub, and settles its thread. Uncommitted or unmerged work stays, and so does the local branch |
 | [join-push.sh](join-push.sh) | Joins the base into one branch, checks it and pushes. It calls `handover.py` in this folder |
