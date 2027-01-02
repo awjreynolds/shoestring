@@ -89,7 +89,7 @@
   <text class="head" x="58" y="809">Support for each session</text>
   <path class="wire" d="M322 802h378"/>
   <g class="bold service">
-    <text x="18" y="841">Watcher</text><text x="154" y="841">Fault test</text><text x="295" y="841">Cost</text>
+    <text x="18" y="841">Watcher</text><text x="154" y="841">Mutation test</text><text x="295" y="841">Cost</text>
     <text class="ai" x="417" y="841">Model policy</text><text x="571" y="841">Restart</text>
   </g>
   <text x="18" y="865">Calls the lead<tspan x="18" dy="20">when needed</tspan></text>

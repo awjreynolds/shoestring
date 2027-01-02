@@ -1,15 +1,15 @@
 # Loop
 
-The programs that the orchestrator keeps running beside itself: a watcher, a dispatcher, a merge program and the watcher of Dot, with the part that all four share. Dot is an outside agent with a workspace of its own and no write access: it reads tickets and delivers patches as files. A project without Dot leaves the table `[dot]` out.
+The programs that the orchestrator keeps running: a watcher, a dispatcher, a merge queue and the watcher of Dot, with the part that all share. Dot is an outside agent with a workspace of its own and no write access: it reads tickets and delivers patches as files. A project without Dot leaves the table `[dot]` out.
 
 | Program | What it does |
 | --- | --- |
-| [stream.py](stream.py) | The watcher. Wakes the orchestrator only when it has to decide or act: a finished worker, a merge with a next step, a red hosted run, an alarm. `--once` prints what is new and ends; start it again after each event. `--after NUMBER STEP` names a step that waits for a merge or a run. With `[hosted]` the oldest three long checks that have not ended stand below the events, each with its waiting time or its progress |
-| [watch.py](watch.py) | What the watcher looks at: threads, log, hosted runs, programs, disk and allowance |
-| [archive.py](archive.py), [usage.py](usage.py) | The watcher calls them: one archives finished Codex sessions of the project, one reads the Codex allowance |
+| [stream.py](stream.py) | The watcher. Wakes the orchestrator only when it has to decide or act: a finished worker, a merge with a next step, a red workflow run, an alarm. `--once` prints what is new and ends; start it again after each event. `--after NUMBER STEP` names a step that waits for a merge or a run. With `[hosted]` the oldest three long checks that have not ended stand below the events, each with its waiting time or its progress |
+| [watch.py](watch.py) | What the watcher reads: threads, log, workflow runs, programs, disk and quota |
+| [archive.py](archive.py), [usage.py](usage.py) | The watcher calls them: one archives finished Codex sessions of the project, one reads the Codex quota |
 | [watch-dot.py](watch-dot.py) | Waits until Dot delivers a file or asks something, then until Dot is quiet for five minutes. Prints the new files in one line and ends. Only the orchestrator starts it again, after each delivery |
-| [rounds.py](rounds.py) | Names the live programs of the loop. `rounds.py stop` asks each to end after its round, and kills nothing. Without a word it only reads: it says whether each runs [the code on disk](#new-code-on-disk), and which texts changed since `rounds.py read`. The next program that starts cleans what ended ones left. As a module it gives each program its lock and the pause between two rounds |
-| [own_code.py](own_code.py) | Says which files of this checkout are the code of a program, whether they are at rest, and whether that code starts |
+| [rounds.py](rounds.py) | Names the live programs of the loop. `rounds.py stop` asks each for a graceful shutdown after its round. Without a word it only says whether each runs [the code on disk](#new-code-on-disk), and which texts changed since `rounds.py read`. The next program that starts cleans what ended ones left. As a module it gives each program its lock and the pause between two rounds |
+| [own_code.py](own_code.py) | Says which files here are the code of a program, whether they are at rest, and whether it starts |
 
 Start a program by its path in this checkout:
 
@@ -23,9 +23,9 @@ python3 -B CHECKOUT/loop/watch-dot.py --settings FILE
 
 | Program | What it does |
 | --- | --- |
-| [dispatch.py](dispatch.py) | Starts each job of `queue.json` in T3 when its base is ready and the gauge has fuel. It starts no job twice, and tells the lead of a start that T3 does not confirm |
+| [dispatch.py](dispatch.py) | Starts each job of `queue.json` in T3 when its base is ready and the quota check allows it. It starts no job twice, and tells the lead of a start that T3 does not confirm |
 | [brief.py](brief.py) | Prints a brief as a worker gets it: the task, the command of the hand-over with these settings, and `briefs/rules.md` |
-| [handover.py](handover.py) | Joins the base, runs the required checks, pushes, opens the pull request and tells the lead. With `--join FOLDER` it does the first three for the merge program |
+| [handover.py](handover.py) | Joins the base, runs the required checks, pushes, opens the pull request and tells the lead. With `--join FOLDER` it does the first three for the merge queue |
 | [busy-folder.py](busy-folder.py) | Names the thread of this project that still works in a folder |
 | [own_repository.py](own_repository.py) | Tells a folder of the project from a folder of another repository, and an `origin` that is `repository` from one that leads elsewhere. A program asks it before it joins, checks or pushes in a folder |
 | [receive-dot.py](receive-dot.py) | Puts a delivery of Dot on its own branch when it is exactly what Dot tested. It runs none of it |
@@ -46,7 +46,7 @@ What holds a start back: a file `PAUSE`, a base that starts with `HOLD` (write `
 | Key | Used for |
 | --- | --- |
 | `order` and `folders` under `[dot]` | The page that Dot reads, and the folders where its files arrive |
-| `folder` under `[paths]` | What was told (`dot-seen.json`, replaced as a whole through `dot-seen.json.new`), the mark of each round (`dot-round`) and the lock |
+| `folder` under `[paths]` | What was told (`dot-seen.json`, replaced as a whole through `dot-seen.json.new`), the heartbeat (`dot-round`) and the lock |
 | `folder` under `[lead]` | `rounds/PID.txt`, one file for each live program, and `read.json`, the texts as the orchestrator last read them |
 | `checkout` | The checkout of the project: its threads in T3, its repository and its branches |
 | `repository` | The repository on GitHub, as `owner/name` |
@@ -79,12 +79,12 @@ A project may lack each of these. Then the watcher does not look for it:
 
 | Table | Used for |
 | --- | --- |
-| `[[lead.children]]` | A dispatcher, merge program or `hosted.py run` that is named here and does not run is a problem. A project with `[hosted]` must name `hosted.py run` here. An event gives the command of the merge program with `approve` while `grants.md` allows merges, else it says to tell the user. With a dispatcher its `queue.json` must exist, else no session is archived |
+| `[[lead.children]]` | A dispatcher, merge queue or `hosted.py run` that is named here and does not run is a problem. A project with `[hosted]` must name `hosted.py run` here. An event gives the command of the merge queue with `approve` while `grants.md` allows merges, else it says to tell the user. With a dispatcher its `queue.json` must exist, else no session is archived |
 | `[train]` with `work` and perhaps `release` | A merge into `work` is quiet when no step waits for it. After one into `release` the step is to take it back |
-| `[machines]` with `workflow` | The hosted runs |
+| `[machines]` with `workflow` | The workflow runs |
 | `[[programs]]` with the name `memory alarm` and its `mark` | The alarm of the machine must be alive |
 
-It also calls the [pulse](../pulse/README.md) of this checkout with the same settings. That no thread runs, or that the pulse finds a lane EMPTY, goes out below the next event. Alone it wakes the orchestrator only after 30 minutes without a break, and restarts do not begin them anew.
+It also calls the [health check](../pulse/README.md) with the same settings. That no thread runs, or that it finds a component EMPTY, goes out below the next event. Alone it wakes the orchestrator only after 30 minutes without a break, and restarts do not begin them anew.
 
 A finished worker with a pull request gets one event. The watcher reads the GitHub URL and head from the log line or worker report. A bare PR number uses the project repository. The watcher compares the reported head with the newest head before reading checks.
 
@@ -101,7 +101,7 @@ Each orchestrator starts its own watcher with the settings file of its project. 
 python3 -B CHECKOUT/loop/stream.py --settings FILE --once
 ```
 
-The folders `paths.folder` and `lead.folder` and the file `paths.goal` must exist. At the first start the lines in the log and the hosted runs count as told; this is kept before the first look, so what comes later is new even when the watcher is killed. Threads with the word and a number that ended before are told once.
+The folders `paths.folder` and `lead.folder` and the file `paths.goal` must exist. At the first start the lines in the log and the workflow runs count as told; this is kept before the first look, so what comes later is new even when the watcher is killed. Threads with the word and a number that ended before are told once.
 
 ## Where it lies
 
@@ -135,12 +135,12 @@ What the program cannot do it writes once into the log, as a `NEEDS LEAD` line, 
 
 A program that still lies elsewhere imports [rounds.py](rounds.py) from here, so that all share one lock, one list and one stop.
 
-## Merge program
+## Merge queue
 
 | Program | What it does |
 | --- | --- |
-| [merge-when-green.py](merge-when-green.py) | Merges what the orchestrator approved at one exact commit into one base, once every check is green. Approved ones that are ready at the same time are tested and merged together. It joins the base into an approved branch that conflicts after a merge, and tidies up what a merged branch leaves |
-| [red_runs.py](red_runs.py) | Says why a hosted run is red. Repeats it once when only a time limit or a refused download stopped it |
+| [merge-when-green.py](merge-when-green.py) | Merges what the orchestrator approved at one exact commit into one base, once every check is green. Approved ones that are ready at the same time are tested and merged as a batch (`train`). It joins the base into an approved branch that conflicts after a merge, and tidies up what a merged branch leaves |
+| [red_runs.py](red_runs.py) | Says why a workflow run is red. Repeats it once when only a time limit or a refused download stopped it |
 | [tidy.py](tidy.py) | Removes the folder of a merged pull request and its branch on GitHub, and settles its thread. Uncommitted or unmerged work stays, and so does the local branch |
 | [join-push.sh](join-push.sh) | Joins the base into one branch, checks it and pushes. It calls `handover.py` in this folder |
 
@@ -149,19 +149,19 @@ python3 -B CHECKOUT/loop/merge-when-green.py --settings FILE approve PR COMMIT -
 python3 -B CHECKOUT/loop/merge-when-green.py --settings FILE run
 ```
 
-`approve` refuses a pull request that changes a file of the checks, until you add `--read-checks`. It refuses one from a fork. It refuses all while `grants.md` allows no merges, and in the state of another project. `dry` prints what `run` would do now, and behind the verdict of a pull request that cannot join a train it says why.
+`approve` refuses a pull request that changes a file of the checks, until you add `--read-checks`. It refuses one from a fork. It refuses all while `grants.md` allows no merges, and in the state of another project. `dry` prints what `run` would do now, and behind the verdict of a pull request that cannot join a batch it says why.
 
 ### What it merges
 
 Give `--reviewer` the review thread ID or the quoted words `"lead read it"`. Without a reviewer no new approval is written. An approval records the reviewer alongside the repository, base and commit. Earlier approvals still work. Another base or another head ends it, with one line for the orchestrator. It does not come back: approve again. All three are compared before each join, before a pushed join is taken over after a crash, before each merge and before anything is tidied up.
 
-An approved draft keeps its approval and waits. The program joins, starts and merges nothing for it, tells the orchestrator once, and goes on by itself when it is ready for review. When a member of a train becomes a draft, a hosted run that has begun still ends. Then the train ends, and the others get a new one. `approve` on a draft says that it is one.
+An approved draft keeps its approval and waits. The program joins, starts and merges nothing for it, tells the orchestrator once, and goes on by itself when it is ready for review. When a member of a batch becomes a draft, a workflow run that has begun still ends. Then the batch ends, and the others get a new one. `approve` on a draft says that it is one.
 
 After `rounds.py stop` no new join begins, also within a round. The next start does the joins that are left.
 
 On the work branch, a project with `train.digests`, `handover.join` and `handover.statements` also groups conflicts confined to the listed digests. The join command runs once per head in approval order in a temporary worktree. Its last argument is the incoming commit. The comparison runs once at the end and writes only the configured statement file. A conflict elsewhere leaves the pull request out and names the file. A red run sends the members through one at a time. Worker branches stay unchanged during the group check.
 
-Directly before a merge it looks once more at the base, the head and the required checks, for a train at those of each member. When no check on GitHub covers the head, `check` under `[handover]` must be green on the result.
+Directly before a merge it looks once more at the base, the head and the required checks, for a batch at those of each member. When no check on GitHub covers the head, `check` under `[handover]` must be green on the result.
 
 One gap is left. GitHub refuses a merge when the head is another one, but it cannot be told which base is meant. A base that somebody changes between the last look and the merge, less than a second, is seen only afterwards. So the program looks after each merge whether the commit lies in the approved base. If not, it writes `merge-halt.txt`, tells the orchestrator, and joins and merges nothing until you call `go-on`. It does not take the merge back. When GitHub names the right base but the branch does not show the merge, it waits five minutes before it stops.
 
@@ -181,7 +181,7 @@ The local branch is always kept, and the line names it: `Kept here: the branch N
 
 ### After a crash
 
-A line may come twice, but none is lost. A join that was pushed is found again by the head of its branch. A hosted run is asked for once for a commit and found again by the number of its request. The program asks for it by its number first, also after its end. It is never asked for again by itself: see [A start without an answer](#a-start-without-an-answer). The failed jobs of a run are repeated once for each run and attempt. A program that starts while `merge-halt.txt` exists says so.
+A line may come twice, but none is lost. A join that was pushed is found again by the head of its branch. A workflow run is asked for once for a commit and found again by the number of its request. The program asks for it by its number first, also after its end. It is never asked for again by itself: see [A start without an answer](#a-start-without-an-answer). The failed jobs of a run are repeated once for each run and attempt. A program that starts while `merge-halt.txt` exists says so.
 
 | Key | Used for |
 | --- | --- |
@@ -192,7 +192,7 @@ A line may come twice, but none is lost. A join that was pushed is found again b
 | `check_files` under `[train]` | A pattern of the files that decide what the checks do |
 | `digests` under `[train]`, may be absent | The files that a join may write anew |
 | `[handover]`, may be absent | `check` runs on what a merge would give. Its last line is `REQUIRED CHECKS GREEN COMMIT` |
-| `[machines]`, may be absent | The long hosted runs: `workflow`, `title`, and under `needs` the suites of each base. `title` is the form of the name of a run, with groups for the suite and the commit, and it must allow the request at the end: `'NAME (\S+) ([0-9a-f]{40})(?: \S+)?'`. The program refuses another one when it starts |
+| `[machines]`, may be absent | The long workflow runs: `workflow`, `title`, and under `needs` the suites of each base. `title` is the form of the name of a run, with groups for the suite and the commit, and it must allow the request at the end: `'NAME (\S+) ([0-9a-f]{40})(?: \S+)?'`. The program refuses another one when it starts |
 | `[red_runs]`, may be absent | `summaries` are checks that only repeat others. `missing_build` finds a missing build in a log |
 | `[tidy]`, may be absent | `disposable` lists folders from the top of a worktree whose ignored files may go with it after a merge |
 
@@ -215,7 +215,7 @@ check_files = '\.github/.*'
 
 Without `always` it needs `check` under `[handover]`, since something must test a merge.
 
-[merge_faults.py](merge_faults.py) plants faults in a copy, one at a time, and names the test that catches each.
+[merge_faults.py](merge_faults.py) is a mutation test. It plants listed faults in a copy, one at a time, and names the test that catches each.
 
 ## Garbage collector
 
@@ -228,7 +228,7 @@ python3 -B CHECKOUT/loop/garbage.py --settings FILE yes CODE
 
 Without a word it only lists: size and place of each worktree, and why it is garbage or why it stays. Below stand the totals and a code. Nothing is removed before the user has seen the list and said yes: `yes CODE` keeps that. Another `[tidy]` has another code and needs a new yes.
 
-A worktree goes when its branch is that of a merged pull request of this repository, not of a fork, into `work` or `release`, and its commit is exactly the head of that request. This also finds what the merge program left: a request that was merged inside another one, or a folder that had to stay then. GitHub is asked for the newest 1000 merged requests, so the worktree of an older one stays.
+A worktree goes when its branch is that of a merged pull request of this repository, not of a fork, into `work` or `release`, and its commit is exactly the head of that request. This also finds what the merge queue left: a request that was merged inside another one, or a folder that had to stay then. GitHub is asked for the newest 1000 merged requests, so the worktree of an older one stays.
 
 These stay:
 
@@ -242,7 +242,7 @@ It has no schedule of its own. The [cost report](../machine/README.md#what-a-mer
 
 Directly before each removal it looks at git, T3 and GitHub again. An answer that is not whole removes nothing. What changes in the moment between that look and the removal by git can still be lost when git ignores the file. A commit that only the log of the worktree still knows, as after an amend or on a detached HEAD, is not seen as work. Git deletes it some time later.
 
-It uses the same settings as the merge program. The yes lies in `garbage.json`, in `folder` under `[paths]`. T3 Code can remove worktrees too, in Settings under Worktrees. Leave that off: it does not ask which ignored files are build output.
+It uses the same settings as the merge queue. The yes lies in `garbage.json`, in `folder` under `[paths]`. T3 Code can remove worktrees too, in Settings under Worktrees. Leave that off: it does not ask which ignored files are build output.
 
 The sessions of Codex are not removed. The list ends with how many are older than 30 days.
 
@@ -250,8 +250,8 @@ The sessions of Codex are not removed. The list ends with how many are older tha
 
 | Program | What it does |
 | --- | --- |
-| [hosted.py](hosted.py) | Takes a request for a long check, starts it on GitHub's machines when there is room, judges each part and brings the result to whoever asked |
-| [runners.py](runners.py) | The rules for sharing those machines between the listed projects. A module, no command |
+| [hosted.py](hosted.py) | Takes a request for a long check, starts it on GitHub-hosted runners when there is room, judges each part and brings the result to whoever asked |
+| [runners.py](runners.py) | The rules for sharing those runners between the listed projects. A module, no command |
 
 ```sh
 python3 -B CHECKOUT/loop/hosted.py --settings FILE ask COMMIT SUITE FOR
@@ -273,7 +273,7 @@ The log of a public repository is public. Never ask for a check that shows an un
 
 Dot asks with a file `run-TICKET.json` in its folder, with exactly `ticket`, `suite` and either `commit` or `patchSha256`. It starts nothing: the orchestrator reads the patch and asks. The answer is `dot-result-TICKET-RUN.md` in the same folder, or `-not-started`.
 
-### Shared machines
+### Shared runners
 
 GitHub limits by account how many jobs run at the same time. So all listed projects with the same owner share one number. The list is that of the [machine](../ROADMAP.md): `~/.config/shoestring/machine.toml`, or the file in the variable `FACTORY_MACHINE`.
 
@@ -288,36 +288,36 @@ settings = "/FULL/PATH/factory.toml"
 
 - `machines` is the number of jobs that the plan of the account runs at the same time. Without the table it is 20.
 - `first = "NAME"` above the tables names one project that goes first. It keeps free what it waits for now, and the others use the rest. So the others wait as long as it always has work. Nothing that runs is stopped.
-- Directly before each start the program asks GitHub what runs and waits in every listed project of that owner. All jobs count: long checks, whoever started them, and the ordinary checks of pull requests. A project without long checks counts too. A job that waits for a person holds no machine.
-- A long check starts when all its parts fit into what is free at that moment, less one machine for ordinary checks. So long checks take at most 19 of 20. A run that has begun counts with its jobs that have not ended, as soon as GitHub lists all its parts. The names of the parts say how many there are. Until then, and when GitHub gives no usable answer, it counts with the number under `suites`, and with all machines when the settings do not name its suite.
+- Directly before each start the program asks GitHub what runs and waits in every listed project of that owner. All jobs count: long checks, whoever started them, and the ordinary checks of pull requests. A project without long checks counts too. A job that waits for a person holds no runner.
+- A long check starts when all its parts fit into what is free at that moment, less one runner for ordinary checks. So long checks take at most 19 of 20. A run that has begun counts with its jobs that have not ended, as soon as GitHub lists all its parts. The names of the parts say how many there are. Until then, and when GitHub gives no usable answer, it counts with the number under `suites`, and with all runners when the settings do not name its suite.
 - One project counts and starts at a time. The lock for it is `github.lock` beside the list. Never delete that file: a new one would be a second lock.
 - When an answer of GitHub is missing, or has fewer rows than GitHub itself names, nothing starts in that round.
 - A start that GitHub does not show yet counts until its run ended.
-- A project whose settings or repository are gone counts with its last known runs, its long checks with the number under `suites`, or with all machines when none are known. The program says who does not answer, and tells the orchestrator after ten times in a row. The merge program does so too.
-- After the project named with `first`, the one goes first whose last run is the longest ago. A run that fits may pass one that waits for room, as long as enough machines stay free for that one. Nothing passes a critical run of the same project.
-- `runs_at_once` says how many long checks a project may have at the same time, and 1 without it. Runs of the merge program are among them.
-- The merge program starts the runs of its trains itself. They wait for room in the same way, obey `runs_at_once`, and go before the requests of their project. Failed jobs that run again wait like a start. On a machine without a list only `runs_at_once` holds them back.
+- A project whose settings or repository are gone counts with its last known runs, its long checks with the number under `suites`, or with all runners when none are known. The program says who does not answer, and tells the orchestrator after ten times in a row. The merge queue does so too.
+- After the project named with `first`, the one goes first whose last run is the longest ago. A run that fits may pass one that waits for room, as long as enough runners stay free for that one. Nothing passes a critical run of the same project.
+- `runs_at_once` says how many long checks a project may have at the same time, and 1 without it. It includes runs of the merge queue.
+- The merge queue starts the runs of its batches itself. They wait for room in the same way, obey `runs_at_once`, and go before the requests of their project. Failed jobs that run again wait like a start. On a machine without a list only `runs_at_once` holds them back.
 - `run` refuses a project that is not in the list, because the others could not see its runs.
 
 The count has two limits. Jobs that begin after it are not in it, and neither is a project that is taken out of the list while it runs. Then GitHub lets some jobs wait, and nothing else happens.
 
-`hosted.py --settings FILE status` prints how many machines are in use, what this project waits for, and how long the ordinary checks of all these projects waited for a machine since midnight: median and longest.
+`hosted.py --settings FILE status` prints how many runners are in use, what this project waits for, and how long the ordinary checks of all these projects waited for a runner since midnight: median and longest.
 
 ### A start without an answer
 
-Each start has its own number, the request. The program writes it down before the start, and GitHub shows it at the end of the name of the run. A run is found by that number and by nothing else.
+Each start has a correlation ID, its request number. The program writes it down before the start, and GitHub shows it at the end of the name of the run. A run is found by that number and by nothing else.
 
-When the answer of GitHub is lost, nobody knows whether the run exists. So the request stays open, keeps its machines and is looked for in each round, on all pages. After ten rounds the orchestrator gets one line. It is never started again by itself. When GitHub clearly refuses a start, the request ends as refused.
+When the answer of GitHub is lost, nobody knows whether the run exists. So the request stays open, keeps its runners and is looked for in each round, on all pages. After ten rounds the orchestrator gets one line. It is never started again by itself. When GitHub clearly refuses a start, the request ends as refused.
 
 After that line, look for the number among the runs of the workflow on GitHub. When it is there, do nothing. When it is surely not there:
 
 1. End the programs of the project with `rounds.py --settings FILE stop`.
-2. Take the entry with this number out of `hosted-queue.json`, or for the merge program out of `requests` in `train.json`.
+2. Take the entry with this number out of `hosted-queue.json`, or for the merge queue out of `requests` in `train.json`.
 3. Start the programs again, and ask again.
 
 ### Private repositories
 
-Long checks run on GitHub only for a public repository, because GitHub charges for the machines of a private one. A request for a private one is refused. The program asks directly before each start, and so does the merge program, also without a list. The workflow asks once more: none of its jobs runs in a private repository. A private project has no `[hosted]` and no `[machines]`.
+Long checks run on GitHub only for a public repository, because GitHub charges for the runners of a private one. A request for a private one is refused. The program asks directly before each start, and so does the merge queue, also without a list. The workflow asks once more: none of its jobs runs in a private repository. A private project has no `[hosted]` and no `[machines]`.
 
 ### Settings
 
@@ -337,18 +337,18 @@ Copy [long-checks.yml](long-checks.yml), and change each line with CHANGE.
 
 - It is on the branch it starts from, and takes `commit`, `suite` and `request`. Its `run-name` is `NAME SUITE COMMIT REQUEST`.
 - Each job has `if: github.event.repository.private == false`.
-- The job of a part has the name `SUITE PART of PARTS`. No other job has a name of that form. By these names the count knows that all parts are listed, so all jobs that can run beside the parts must start no later than they do. What starts after the parts may use at most one machine at a time, all later jobs together, because the count has dropped by then. When all listed jobs of a run have ended and the run has not, it counts with the number under `suites` again.
+- The job of a part has the name `SUITE PART of PARTS`. No other job has a name of that form. By these names the count knows that all parts are listed, so all jobs that can run beside the parts must start no later than they do. What starts after the parts may use at most one runner at a time, all later jobs together, because the count has dropped by then. When all listed jobs of a run have ended and the run has not, it counts with the number under `suites` again.
 - Each part uploads `NAME-SUITE-PART-of-PARTS` with one file `result.json`: `commit`, `suite`, `part`, `parts`, `minutes`, `peakMemoryMiB` and `commands`, each with `command`, `exitCode` and `minutes`. `suites` must give the same number of parts, else every run is judged as failed.
 - A part ends within 90 minutes.
-- With `runs_at_once` above 1 its runs do not wait for each other: only two runs of the same suite and commit share a `concurrency` group. Else a run holds machines here while it waits at GitHub, where a critical one cannot pass it.
+- With `runs_at_once` above 1 its runs do not wait for each other: only two runs of the same suite and commit share a `concurrency` group. Else a run holds runners here while it waits at GitHub, where a critical one cannot pass it.
 
 `rounds.py stop` ends `run` after its round. A restart finds every run again.
 
-[hosted_faults.py](hosted_faults.py) plants faults in a copy, one at a time, and names the test that catches each.
+[hosted_faults.py](hosted_faults.py) is a mutation test. It plants listed faults in a copy, one at a time, and names the test that catches each.
 
 ## Tests
 
-`python3 -m unittest discover -s loop` works in a temporary folder with stand-ins for the other three programs. It uses no network.
+`python3 -m unittest discover -s loop` works in a temporary folder with test doubles for the other three programs, without a network.
 
 Use [safe_write.py](../safe_write.py) for state. Choose `replace` for a whole file, `change` for a read and update under one lock, or `append` for a line. [The write check](../direct_writes.py) requires a reason on the same line for exceptions such as a lock or a child’s log (`# direct write: REASON`).
 

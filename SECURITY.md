@@ -31,7 +31,7 @@ To see the modes on your Mac, run `t3 thread list --json` in the folder of your 
   - It looks for private words in the pull request text, the commit messages and the lines that the full branch adds.
   - **It does not examine earlier versions of a file.** If one commit adds a secret and the next commit removes it, the push sends the secret to GitHub.
   - It does not examine file names or binary files. It cannot find private data in other words.
-- **Merge permission.** A new project starts with `merge = false` in the file `grants.md`. This line controls only the [merge program](loop/README.md#merge-program).
+- **Merge permission.** A new project starts with `merge = false` in the file `grants.md`. This line controls only the [merge program](loop/README.md#merge-queue).
   - **Agents can change this file.** The program does not know who changed it.
   - It does not control `gh pr merge`, [land.py](door/land.py) or [joined.py](door/joined.py). An agent can merge with each of them.
   - After you permit merges, the lead approves one commit. If the program then joins the newest base, it can move the approval to the new commit. It does not ask again.

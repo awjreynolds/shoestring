@@ -73,7 +73,7 @@
   <circle class="number" cx="23" cy="1018" r="13"/><text class="digit" x="23" y="1023">5</text>
   <text class="head" x="45" y="1024">Support for each session</text>
   <g class="bold service">
-    <text x="12" y="1049">Watcher</text><text x="12" y="1071">Fault test</text><text x="12" y="1093">Cost</text>
+    <text x="12" y="1049">Watcher</text><text x="12" y="1071">Mutation test</text><text x="12" y="1093">Cost</text>
     <text class="ai" x="12" y="1115">Model policy</text><text x="12" y="1137">Restart</text>
   </g>
   <text x="113" y="1049">Calls the lead when needed</text>
