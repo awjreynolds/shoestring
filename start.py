@@ -2,7 +2,8 @@
 
 usage: python3 -B start.py [--settings FILE] [--json | NAME]
   (none)  the version, what the checks of this machine and of the delegation say, then each
-          project: working or stopped, since when, its state page
+          project: working or stopped, since when, its state page. In Claude Code also a hint
+          when Remote Control does not seem to be on
   NAME    the prompt with which a session goes on with that project, and nothing else
   --json  the same facts for a program
 FILE is the settings file of the machine. Without it: the variable FACTORY_MACHINE, then
@@ -32,6 +33,11 @@ ADD = "python3 -B orchestrator/new-project.py CHECKOUT --check 'COMMAND'"
 WIDTH = 100
 # A line that tells what is wrong may fill two lines.
 LONG = 2 * WIDTH
+# Claude Code sets it while Remote Control is connected.
+BRIDGE = "CLAUDE_CODE_BRIDGE_SESSION_ID"
+PHONE = (
+    "Phone may not reach this chat. Not listed in the Claude app? Then type /remote-control here"
+)
 # So much of a state page is read.
 PAGE_SIZE = 10_000
 SETUP = "python3 -B setup.py check"
@@ -231,6 +237,8 @@ def screen(version, checks, file, rows):
     """Give the lines for a person."""
     yield from headlines(version)
     yield from checks
+    if os.environ.get("CLAUDECODE") == "1" and not os.environ.get(BRIDGE):
+        yield PHONE
     yield ""
     if not rows:
         yield f"No project yet in {file}. Add one: {ADD}"
