@@ -96,7 +96,7 @@ The table `[github]` with `machines`, the limit of concurrent jobs for the accou
 
 - `python3 -B machine/cost.py`: the last 7 kept days
 - `python3 -B machine/cost.py 1`: only yesterday
-- `python3 -B machine/cost.py --morning SETTINGS`: once a day for all projects together
+- `python3 -B machine/cost.py --morning SETTINGS`: once a day for all projects together, and first what the [inbox](../orchestrator/README.md#the-inbox) holds: open questions and the age of the oldest, in discussion, held back, yesterday's answers, and those that no session has read. What cannot be read is `unknown`, never 0
 
 - For each day and for all days it gives the average list price of a merged pull request: Claude, Codex, both, and the part that went into running the factory. Days are whole days of UTC. A day without a merge has no average. Its cost still counts in "all days".
 - **Each day is counted once.** The result stays in `cost-days.jsonl` in the folder of the queue, and a report adds up what stands there. Later prices, moved files or deleted logs do not change a kept day.

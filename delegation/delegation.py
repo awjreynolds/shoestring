@@ -303,7 +303,9 @@ def show(machine, read, now, turn=priority.NOBODY):
     for one in machine.subscriptions:
         lines.append(f"{one.lead}: {VENDORS[one.vendor].name}, plan: {one.plan or 'not named'}")
     if len({one.vendor for one in machine.subscriptions}) == 1:
-        lines.append("One vendor only: a fresh thread of the SAME VENDOR reviews. Say so each time")
+        lines.append(
+            "One vendor only: a fresh thread of the SAME VENDOR reviews. Its review says so"
+        )
     lines += ["", *fuel.week_lines(machine, read, now)]
     lines += plan_lines(machine, read, now, turn)
     if machine.changes:

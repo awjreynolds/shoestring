@@ -713,7 +713,7 @@ class Merge(Factory):
         self.threads_end()
         self.now = at("07:15")
         self.settings["lead"] = {"folder": str(self.root / "lead")}
-        waits = "#72 ready for 2.4 h: review it and tell the user that it waits"
+        waits = '#72 ready for 2.4 h: review it, then ask by the inbox, see "Merges" in rules.md'
         approve = "#72 ready for 2.4 h: review and approve it"
         self.expect("Merge", "QUIET", approve)
         self.put("lead/grants.md", "merge = false\n", at("05:00"))

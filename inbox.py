@@ -412,6 +412,27 @@ def listed(own=None, most=LIMIT):
         yield f"REPLY {head(one)}, via {said['via']}, saved {clock(said['at'])}, {step}"
 
 
+def digest():
+    """Return the counts of the whole Mac for the report of the day."""
+    asks, today = asks_of(), datetime.datetime.now(datetime.UTC).astimezone()
+    waits = queue(asks)[1]
+    said = [part["reply"]["at"] for one in asks for part in one["revisions"] if "reply" in part]
+    days = [datetime.datetime.fromisoformat(at).astimezone().date() for at in said]
+    oldest = ""
+    if waits:
+        first = datetime.datetime.fromisoformat(min(one["asked_at"] for one in waits))
+        hours = int((today - first).total_seconds() // 3600)
+        oldest = f", the oldest for {hours // 24} d {hours % 24} h"
+    talks = sum(one["talk"] for one in asks)
+    answers = days.count(today.date() - datetime.timedelta(days=1))
+    return (
+        f"Questions that wait for you: {len(waits)}{oldest}. In discussion: {talks}. "
+        f"Held back: {max(0, len(waits) - LIMIT)}.\n"
+        f"Your answers yesterday: {answers}. "
+        f"Answers that no session has read: {sum(one['state'] == 'answered' for one in asks)}."
+    )
+
+
 def part_of_key(text):
     """Return a part of a key, equal for two ways to write it."""
     found = "-".join(plain(text).casefold().split()).lstrip("#")

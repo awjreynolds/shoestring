@@ -193,7 +193,7 @@ def table(rows):
 MERGE_LINE = "- 30 Dec 10:00: NEEDS LEAD merge:"
 NO_ROOM = (
     "less than 50 GiB of disk is free, so no heavy build starts: "
-    "run loop/garbage.py and show the user its list"
+    "run loop/garbage.py and make one `delete` ask of the inbox as improve.md says"
 )
 IDLE = "PROBLEM: no thread is running"
 EMPTY = "EMPTY Own: no program is named: name them"
@@ -1642,7 +1642,9 @@ class Small(Machine):
                 out = own.told()
                 self.assertEqual(out.count("NEXT: "), 3, out)
                 self.assertEqual(out.count("approve"), 3 * allowed, out)
-                self.assertEqual(out.count("tell the user that it waits"), 3 * (not allowed), out)
+                self.assertEqual(
+                    out.count('ask by the inbox, see "Merges" in rules.md'), 3 * (not allowed), out
+                )
 
     def test_what_comes_after_the_first_start_is_new_whenever_it_ended(self):
         for number, runs in enumerate(([], ["gh"])):

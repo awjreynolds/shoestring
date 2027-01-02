@@ -65,7 +65,7 @@ NAME is the folder name of the checkout. When another project has that name, the
 | Fewer faults and chores | "Can we shift anything left?" |
 | An end | "Finish" |
 
-It comes to you by itself for money, publishing, live systems, a deletion of what it did not make, and a change of direction.
+It comes to you by itself for money, publishing, live systems, a deletion of what it did not make, a change of direction, something that only your hands can do, and urgent damage. Once a day one session gives one report for all projects. All else is in `goal.md`: say "Status".
 
 The lead writes what you allow into `grants.md`, and the merge program reads its line `merge`. An agent can change that file too. It is no lock on the Mac: workers run commands without asking, with your sign-ins. [SECURITY.md](../SECURITY.md) says what they can do and what holds them back.
 

@@ -24,7 +24,7 @@ A small lead inside the noise of a benchmark is "keep".
 
 ## What the orchestrator does with it
 
-1. It checks each number that the proposal rests on, and shows the user at most five lines: the proposal, the strongest reason, what is not tested, and a question that a yes or no answers.
+1. It checks each number that the proposal rests on, and makes it one `allow` ask by [the rules](../orchestrator/rules.md#ask-the-user): the proposal, the strongest reason, what is not tested, and a question that a yes or no answers.
 2. **Yes:** `python3 delegation/delegation.py change WORK MODEL EFFORT --reason "..."` for each line. With `--first` when the work moves to the other vendor.
 3. **No to a new model:** `python3 delegation/delegation.py change none MODEL --reason "..."`. It stays unused, also after an update that gives it work. Then `check` asks once whether the no still holds.
 4. **No answer:** nothing changes. A new model stays unused.

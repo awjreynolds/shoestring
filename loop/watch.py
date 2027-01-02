@@ -207,7 +207,7 @@ def health():
     if disk.low(REPO):
         problems.append(
             f"less than {disk.FREE_GIB} GiB of disk is free, so no heavy build starts: "
-            "run loop/garbage.py and show the user its list"
+            "run loop/garbage.py and make one `delete` ask of the inbox as improve.md says"
         )
     if used() >= ALLOWANCE:
         problems.append(

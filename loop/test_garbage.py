@@ -367,7 +367,10 @@ class Yes(World):
         first, second = file.read_text(), file.read_text() + '[tidy]\ndisposable = ["build"]\n'
         for text in (first, second):
             file.write_text(text)
-            self.assertIn("off. Show the user the list and ask once: python3", self.say("remove"))
+            self.assertIn(
+                "off. Make one `delete` ask of the inbox as improve.md says, ask once: python3",
+                self.say("remove"),
+            )
         for text in (first, second, first):
             file.write_text(text)
             self.assertEqual(self.say("remove"), "off, nobody agreed to it\n")
