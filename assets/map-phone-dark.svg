@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 336 1154" font-family="Arial, sans-serif" font-size="14" fill="#e6edf6">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 336 1237" font-family="Arial, sans-serif" font-size="14" fill="#e6edf6">
   <title>How each Shoestring session delivers one repository roadmap</title>
   <style>
     .paper {fill:#111c2b}
@@ -8,18 +8,24 @@
     .ai {fill:#c0baff}
     .service {fill:#75ead1}
     .wire {fill:none;stroke:#92a6bd;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+    .frame {fill:none;stroke:#e6edf6;stroke-width:2.5}
     .back {stroke:#b6a5ff}
     .head {font-size:18px;font-weight:bold}
     .bold {font-weight:bold}
     .number {fill:#e6edf6}
     .digit {fill:#111c2b;text-anchor:middle;font-weight:bold}
   </style>
-  <rect class="paper" width="336" height="1154" rx="14"/>
+  <rect class="paper" width="336" height="1237" rx="14"/>
   <rect class="person" width="336" height="89" rx="14"/>
   <circle class="number" cx="23" cy="24" r="13"/><text class="digit" x="23" y="29">1</text>
   <text class="head" x="45" y="30">You</text>
-  <text x="12" y="54">Approve each roadmap. Answer questions.<tspan x="12" dy="20">Examine the evidence.</tspan></text>
+  <text x="12" y="54">Approve each roadmap. Answer questions.<tspan x="12" dy="20">Examine the evidence. Use the Mac or phone.</tspan></text>
 
+  <path class="wire" d="M168 89v10"/>
+  <rect class="frame" x="4" y="99" width="328" height="722" rx="12"/>
+  <text class="head" x="12" y="123">T3 Code, the control plane</text>
+  <text x="12" y="145">It runs the AI agents. The orchestrator and<tspan x="12" dy="19">programs can also run in a terminal.</tspan></text>
+  <g transform="translate(0 77)">
   <circle class="number" cx="23" cy="116" r="13"/><text class="digit" x="23" y="121">2</text>
   <text class="head" x="45" y="122">One session per repository</text>
   <text x="12" y="147">Each session delivers the repository roadmap.</text>
@@ -57,7 +63,9 @@
   <text class="ai bold" x="12" y="641">For a repeated fault, add an earlier check.</text>
   <text x="12" y="666">The other vendor reviews the code if available.<tspan x="12" dy="19">Otherwise, use a new thread.</tspan></text>
   <text x="12" y="710">The orchestrator approves one exact commit.<tspan x="12" dy="19">Merges need your permission. Tests must pass.</tspan></text>
+  </g>
 
+  <g transform="translate(0 83)">
   <circle class="number" cx="23" cy="762" r="13"/><text class="digit" x="23" y="767">4</text>
   <text class="head" x="45" y="768">Shared resources</text>
   <rect class="program" x="10" y="784" width="316" height="181" rx="9"/>
@@ -81,4 +89,5 @@
   <text x="124" y="1093">One report each day</text>
   <text x="124" y="1115">You approve a change of model</text>
   <text x="124" y="1137">Loads new code before a restart</text>
+  </g>
 </svg>

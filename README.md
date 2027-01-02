@@ -2,7 +2,7 @@
 
 **You set the requirements. AI writes the code. Programs run the tests for each change.**
 
-Shoestring is a software factory for your Claude and Codex subscriptions. You need only one subscription. In the Shoestring folder, open one Claude Code or Codex session for each repository. T3 Code runs the workers and reviewers on your Mac.
+Shoestring is a software factory for your Claude and Codex subscriptions. You need only one subscription. In the Shoestring folder, open one Claude Code or Codex session for each repository.
 
 [Setup](#set-up-shoestring) · [Verification](#verification) · [Resources](#subscriptions-and-builds) · [Guide](docs/factory.md)
 
@@ -11,16 +11,17 @@ Shoestring is a software factory for your Claude and Codex subscriptions. You ne
     <source media="(max-width: 739px) and (prefers-color-scheme: dark)" srcset="assets/map-phone-dark.svg">
     <source media="(max-width: 739px)" srcset="assets/map-phone-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="assets/map-dark.svg">
-    <img src="assets/map-light.svg" width="800" alt="1. You approve each roadmap, answer questions and examine evidence. 2. Sessions A, B and C each deliver one repository roadmap. 3. For an optional design review, one agent writes the design, another checks the design and you decide. The orchestrator writes a brief. The job queue holds waiting jobs. A worker writes code. The test suite runs before each push. The other vendor does the code review if available, otherwise a new thread. Tests and review send faults back to the worker. With your permission and orchestrator approval for one commit, the merge queue tests the joined tree. For a repeated fault, the orchestrator adds an earlier check. 4. The job scheduler of each project keeps a weekly quota reserve. It falls back to the other vendor, or waits. The Mac build queue has a concurrency limit and admission control by free memory. The CI job scheduler shares GitHub-hosted runners for long checks on public repositories only. The usual account limit is 20. Optional Dot sends patches for review. 5. The event monitor wakes the orchestrator. The mutation test must detect a deliberate fault. The cost report comes each day. For model routing, you approve changes. The preflight check loads new code before a restart.">
+    <img src="assets/map-light.svg" width="800" alt="1. On Mac or phone, you approve roadmaps, answer questions and examine evidence. A frame, T3 Code, the control plane, holds parts 2 and 3. It runs the AI agents. The orchestrator and programs can also run in a terminal. 2. Sessions A, B and C each deliver one repository roadmap. 3. Optional design review: one agent writes, another checks, you decide. The orchestrator writes a brief. The job queue holds waiting jobs. A worker writes code. The test suite runs before each push. The other vendor does the code review if available, otherwise a new thread. Tests and review send faults back to the worker. With your permission and orchestrator approval for one commit, the merge queue tests the joined tree. For a repeated fault, the orchestrator adds an earlier check. 4. The job scheduler of each project keeps a weekly quota reserve. It falls back to the other vendor, or waits. The Mac build queue has a concurrency limit and admission control by free memory. The CI job scheduler shares GitHub-hosted runners for long checks on public repositories only. The usual account limit is 20. Optional Dot sends patches for review. 5. The event monitor wakes the orchestrator. The mutation test must detect a deliberate fault. The cost report comes each day. For model routing, you approve changes. The preflight check loads new code before a restart.">
   </picture>
 </p>
 
+[T3 Code](https://t3.codes), a product of another company, is the control plane. It starts, holds and shows each session and worker, on your Mac and, after `t3 up`, on your phone. The orchestrator can also run in a terminal.
+
 ## Terms
 
-Our words in file and setting names:
-
-| Our word | Known term | Here |
+| Name | Known term | Here |
 | --- | --- | --- |
+| T3 Code | Control plane | Starts, holds and shows agents |
 | lead | Orchestrator | AI session that leads one project |
 | dispatcher | Job scheduler | Starts each ready job |
 | check | Test suite | Your test command |
@@ -88,13 +89,13 @@ After the merge, the [merge queue](loop/merge-when-green.py) compares the result
 
 ## Subscriptions and builds
 
-**4.** The Mac build queue and the CI job scheduler work separately. Neither moves a build from the Mac to GitHub.
+**4.** The Mac build queue and the CI job scheduler work separately.
 
 **Weekly limits.** The [quota check](delegation/fuel.py) compares the percentages of the quota and the week left. If one vendor has less than half the quota for an even pace, the check looks for another available vendor.
 
 The usual [reserve](docs/factory.md#weekly-allowance) is 10%. At the reserve, no new worker starts on that subscription. Before a reset, a subscription with extra quota has priority.
 
-**Worker settings.** [Setup](setup_kit/apply.py) disables your plugins for new Claude workers and your MCP servers for new Codex workers. This saves tokens at startup.
+**Worker settings.** [Setup](setup_kit/apply.py) disables your plugins for new Claude workers and your MCP servers for new Codex workers.
 
 **The Mac.** Projects share [build slots](machine/heavy.py). A project can use free slots of other projects. Each start needs 30% free memory.
 
@@ -114,7 +115,7 @@ The usual [reserve](docs/factory.md#weekly-allowance) is 10%. At the reserve, no
 
 **Test the tests.** Before work starts, your test command must fail with one deliberate fault and pass without the fault. [Try the example](docs/factory.md#a-check-to-copy) with a test suite that skips all tests.
 
-On 1 January 2027, the Shoestring tests found **116 of 116 [deliberate faults](door/faults.toml)**. The [mutation test](door/faults.py) used a new copy for each fault. Most faults test the repository checks, others restarts and the event monitor. The list does not include the merge queue.
+On 1 January 2027, the Shoestring tests found **116 of 116 [deliberate faults](door/faults.toml)**. The [mutation test](door/faults.py) used a new copy for each fault. The list does not include the merge queue.
 
 **Move the check earlier.** The orchestrator records each fault that a check missed. If the cause occurs again or causes damage, the orchestrator selects the [earliest effective check](orchestrator/improve.md#the-loop). The order is type check, lint rule, test.
 
@@ -126,9 +127,9 @@ The orchestrator counts faults by hand and compares rates for equal amounts of w
 
 The [daily procedure](orchestrator/improve.md#the-daily-look) uses the fault list to select repeated tasks of the orchestrator for a program.
 
-The [model routing](delegation/policy.toml) assigns a cheaper model to small jobs with an automatic check. The [target](ROADMAP.md#lower-cost-per-result) is to use less of the subscription per merge with no increase in faults.
+The [model routing](delegation/policy.toml) assigns a cheaper model to small jobs with an automatic check.
 
-**Program changes.** A session for Shoestring is necessary only if you change the factory. Between rounds, each [loop program](loop/rounds.py) checks for new code. If the [preflight check](loop/own_code.py) fails, the old code stays in use. The check does not test behavior.
+**Program changes.** Between rounds, each [loop program](loop/rounds.py) checks for new code. If the [preflight check](loop/own_code.py) fails, the old code stays in use. The check does not test behavior.
 
 ### Design and model choice
 
