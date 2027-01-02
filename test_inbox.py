@@ -3,6 +3,7 @@
 import ast
 import json
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -104,6 +105,7 @@ class Inbox(World):
     def test_other_terms_make_a_revision_and_a_late_reply_is_refused(self):
         self.ask("merge")
         self.answer("alpha-1", "yes", *OWN)
+        self.said("read", "alpha-1", 1)
         new = (*TERMS, "--title", "Ship it now?")
         out = self.ask("merge", terms=new)
         self.assertIn("alpha-1, revision 2", out)
@@ -140,7 +142,10 @@ class Inbox(World):
                     one = self.one(name)
                     self.assertEqual((one["state"], one["talk"]), ("open", True))
                     self.assertNotIn("reply", one["revisions"][-1])
-                    self.said("read", name, 1, code=1)
+                    out = self.said("read", name, 1)
+                    self.assertIn("No answer counts now", out)
+                    self.assertNotIn("grant", out)
+                    self.said("done", name, 1, "--outcome", "x", code=1)
             self.answer(name, "Yes.", *OWN)
             self.assertEqual(self.one(name)["state"], "answered")
             self.said("read", name, 1)
@@ -163,43 +168,12 @@ class Inbox(World):
         self.ask("merge")
         self.assertIn("NO ANSWER", self.answer("alpha-1", "yes, but smaller", *OWN))
         self.said("talk", "alpha-1", 1, *RELAY)
+        self.said("talk", "alpha-1", 1, "--words", "yes", *OWN)
         self.assertIn("In discussion: a comment waits", self.said("list"))
         out = self.said("mine", "alpha")
         self.assertIn("A comment via own chat", out)
         self.assertIn('"yes, but smaller"', out)
         self.assertEqual(self.one()["state"], "open")
-
-    def test_two_replies_that_differ(self):
-        self.ask()
-        self.answer("alpha-1", "Red", *RELAY)
-        self.assertIn("Saved already", self.answer("alpha-1", "red", *OWN))
-        self.assertIn("DISPUTE", self.answer("alpha-1", "Blue", "--via", "page", code=1))
-        self.assertEqual(self.one()["revisions"][0]["reply"]["answer"], "Red")
-        self.assertIn("WAITS FOR YOU: 1", self.said("list"))
-        self.said("read", "alpha-1", 1, code=1)
-        self.said("done", "alpha-1", 1, "--outcome", "x", code=1)
-        self.assertIn("--settle", self.answer("alpha-1", "Red", *OWN, code=1))
-        self.assertIn("DISPUTE", self.answer("alpha-1", "Blue", *RELAY, "--settle", code=1))
-        self.answer("alpha-1", "Blue", *OWN, "--settle")
-        out = self.said("read", "alpha-1", 1)
-        self.assertRegex(out, 'The reply via own chat, .*: "Blue"')
-        self.assertRegex(out, 'Another reply via relay beta, .*: "Red"')
-
-    def test_a_stop_from_elsewhere_blocks_and_closes_nothing(self):
-        self.ask("merge")
-        self.assertIn("DISPUTE", self.answer("alpha-1", "no", *RELAY, code=1))
-        self.assertEqual(self.one()["state"], "open")
-        self.assertIn("nothing acts", self.said("mine", "alpha"))
-        self.answer("alpha-1", "yes", *OWN, code=1)
-        self.answer("alpha-1", "yes", *OWN, "--settle")
-        self.said("read", "alpha-1", 1)
-
-    def test_a_reply_after_the_lead_has_read_is_a_dispute_too(self):
-        self.ask("merge")
-        self.answer("alpha-1", "yes", *OWN)
-        self.said("read", "alpha-1", 1)
-        self.assertIn("DISPUTE", self.answer("alpha-1", "no", "--via", "page", code=1))
-        self.said("done", "alpha-1", 1, "--outcome", "x", code=1)
 
     def test_the_limit_holds_back_and_forgets_nothing(self):
         for number in range(1, 7):
@@ -247,6 +221,22 @@ class Inbox(World):
         self.assertIn("The notice failed", self.ask("damage"))
         self.assertIn("The notice failed", self.said("list"))
 
+    def test_a_notice_names_an_ask_that_is_on_the_disk(self):
+        self.notice(
+            f'grep -o "alpha-1" "{self.record}" >> "$HOME/seen" || echo none >> "$HOME/seen"'
+        )
+        self.ask("damage")
+        self.assertEqual((self.top / "seen").read_text(), "alpha-1\n")
+
+    def test_a_failed_notice_is_noted_on_its_own_revision_only(self):
+        words = ("ask", "alpha", "job-1", "damage", "5", *TERMS, "--title", "Worse")
+        again = shlex.join(map(str, (sys.executable, "-B", self.factory / "inbox.py", *words)))
+        self.notice(f'[ -e "$HOME/once" ] && exit 0\ntouch "$HOME/once"\n{again}\nexit 1')
+        self.ask("damage")
+        one = self.one()
+        self.assertEqual(one["revision"], 2)
+        self.assertNotIn("notice", one)
+
     def test_an_order_is_owed_until_it_is_done(self):
         self.ask("reply", "door", terms=(*ABOUT, "--title", "Paint the door"))
         self.assertIn("you owe this to the user", self.said("mine", "alpha"))
@@ -257,9 +247,7 @@ class Inbox(World):
     def test_done_comes_only_after_read(self):
         self.ask()
         self.answer("alpha-1", "Red", *RELAY)
-        self.assertIn(
-            "first `read alpha-1 1`", self.said("done", "alpha-1", 1, "--outcome", "x", code=1)
-        )
+        self.assertIn("`read alpha-1 1`", self.said("done", "alpha-1", 1, "--outcome", "x", code=1))
         self.assertIn("`read alpha-1 1` before you act", self.said("mine", "alpha"))
         self.said("read", "alpha-1", 1)
         out = self.said("mine", self.alpha / "project.toml")
@@ -310,6 +298,8 @@ class Inbox(World):
             json.dumps({"asks": [entry, entry]}),
             json.dumps({"asks": [entry | {"state": "yes"}]}),
             json.dumps({"asks": [lost]}), replied(via="page"),
+            json.dumps({"asks": [json.loads(replied())["asks"][0] | {"state": "open"}]}),
+            json.dumps({"asks": [entry | {"revision": 0, "revisions": []}]}),
             replied(answer="no"), replied(words="yes, but wait"), replied(at="today"),
             replied(at="2027-01-02T10:00:00"),
             json.dumps({"asks": [entry | {"revision": 2}]}),
@@ -325,81 +315,160 @@ class Inbox(World):
                     self.assertIn(f"{self.record} is damaged", self.said(*words, code=1))
             self.assertEqual(self.record.read_text(), text)
 
+    def reopened(self, name, words, via, verb="answer", revision=1):
+        """Say other words after an answer and look at the revision that they open."""
+        before, value = self.one(name)["revisions"], (words,)
+        if verb == "talk":
+            value = ("--words", words)
+        out = self.said(verb, name, revision, *value, *via, code=1)
+        self.assertIn('OPEN AGAIN: the answer counts no more. "terminal of alpha"', out)
+        one = self.one(name)
+        self.assertEqual((one["state"], one["revision"], one["talk"]), ("open", revision + 1, True))
+        self.assertEqual(one["revisions"][:-1], before, "an older revision changed")
+        last = one["revisions"][-1]
+        self.assertEqual(last["terms"], before[-1]["terms"])
+        self.assertNotIn("reply", last)
+        said = [row["words"] for row in last["comments"]]
+        self.assertEqual((said[0], said[-1]), (before[-1]["reply"]["words"], words))
+        self.assertIn("the question changed", self.said(verb, name, revision, *value, *via, code=1))
+        self.assertIn("the question changed", self.said("read", name, revision, code=1))
+        self.assertEqual(self.one(name), one)
+        return said
+
+    def test_other_words_after_a_yes_open_the_next_revision(self):
+        words = ("Wait", "Not yet", "Cancel that", "Stop, wrong target", "no", "yes, but smaller")
+        rows = [(text, "answer", via) for text in words for via in (OWN, RELAY, ("--via", "page"))]
+        rows += [(text, "talk", OWN) for text in words]
+        for number, (text, verb, via) in enumerate(rows, 1):
+            with self.subTest(text=text, verb=verb, via=via):
+                name = f"alpha-{number}"
+                self.ask("merge", str(number))
+                self.answer(name, "yes", *OWN)
+                if number % 2:
+                    self.said("read", name, 1)
+                self.reopened(name, text, via, verb)
+                out = self.said("read", name, 2)
+                self.assertNotIn("write the grant", out)
+                self.assertIn("Take back what you wrote", out)
+                self.said("done", name, 2, "--outcome", "x", code=1)
+                self.said("withdraw", name, 2, "--why", "x")
+
+    def test_another_choice_opens_the_next_revision_and_the_same_one_is_saved(self):
+        self.ask()
+        self.answer("alpha-1", "Red", *RELAY)
+        before = self.record.read_bytes()
+        self.assertIn("Saved already", self.answer("alpha-1", "red.", *OWN))
+        self.assertIn("Saved already", self.said("talk", "alpha-1", 1, "--words", "Red", *OWN))
+        self.assertEqual(self.record.read_bytes(), before)
+        self.reopened("alpha-1", "Blue", ("--via", "page"))
+        self.said("read", "alpha-1", 2)
+        self.answer("alpha-1", "Blue", *OWN, revision=2)
+        self.assertRegex(self.said("read", "alpha-1", 2), 'The reply via own chat, .*: "Blue"')
+
+    def test_a_no_counts_from_every_channel_with_answer_and_with_talk(self):
+        rows = [(action, via, verb) for action in ("merge", "hands", "look")
+                for via in (OWN, RELAY, ("--via", "page")) for verb in ("answer", "talk")]  # fmt: skip
+        for number, (action, via, verb) in enumerate(rows, 1):
+            with self.subTest(action=action, via=via, verb=verb):
+                name = f"alpha-{number}"
+                self.ask(action, str(number))
+                words = ("stop", "No, the tests are red")[number % 2]
+                value = (words,) if verb == "answer" else ("--words", words)
+                self.assertIn("Saved: ", self.said(verb, name, 1, *value, *via))
+                self.assertIn("Do not act", self.said("read", name, 1))
+                self.said("done", name, 1, "--outcome", "left")
+
+    def test_a_plain_yes_after_a_no_makes_the_lead_ask_once_more(self):
+        for number, via in enumerate((OWN, RELAY), 1):
+            with self.subTest(via):
+                name = f"alpha-{number}"
+                self.ask("merge", str(number))
+                self.answer(name, "no", *OWN)
+                self.reopened(name, "yes", via)
+                self.said("read", name, 2)
+                self.answer(name, "yes", *OWN, revision=2)
+                self.assertIn("write the grant", self.said("read", name, 2))
+
+    def test_other_words_after_a_no_stay_as_a_comment(self):
+        self.ask("merge")
+        self.answer("alpha-1", "No, the tests are red", *OWN)
+        reply = self.one()["revisions"][0]["reply"]
+        for words in ("no", "stop", "No, the tests are red"):
+            self.assertIn("Saved already", self.answer("alpha-1", words, *RELAY))
+        self.said("read", "alpha-1", 1)
+        for words in ("Stop, all of it", "Yes, but after the tests"):
+            self.assertIn("The no stands", self.answer("alpha-1", words, *RELAY))
+            self.assertIn(f'"{words}"', self.said("mine", "alpha"))
+        one = self.one()
+        self.assertEqual((one["revision"], one["revisions"][0]["reply"]), (1, reply))
+        self.assertIn("Do not act", self.said("read", "alpha-1", 1))
+        self.ask("choose", "6", "--choice", "No logo")
+        self.answer("alpha-2", "no logo", *OWN)
+        self.assertIn("do what was chosen", self.said("read", "alpha-2", 1))
+
+    def test_nothing_unread_is_passed_over(self):
+        new = ("--title", "Ship it now?")
+        for number, (first, more) in enumerate(
+            (("Wait", None), ("yes", None), ("no", "Stop, drop all releases")), 1
+        ):
+            with self.subTest(first=first, more=more):
+                name, words = f"alpha-{number}", more or first
+                self.ask("merge", str(number))
+                self.answer(name, first, *OWN)
+                if more:
+                    self.said("read", name, 1)
+                    self.said("talk", name, 1, "--words", more, *RELAY)
+                before = self.record.read_bytes()
+                terms = (*TERMS, *new, "--target", HEAD_COMMIT)
+                for call in (
+                    ("done", name, 1, "--outcome", "x"), ("withdraw", name, 1, "--why", "x"),
+                    ("ask", "alpha", "job-1", "merge", number, *terms),
+                ):  # fmt: skip
+                    self.assertIn(f"`read {name} 1`", self.said(*call, code=1))
+                self.assertEqual(self.record.read_bytes(), before)
+                self.assertIn(f'"{words}"', self.said("read", name, 1))
+                self.ask("merge", str(number), terms=(*TERMS, *new))
+                self.assertEqual(self.one(name)["revisions"][-1]["comments"], [])
+
+    def test_unread_words_before_an_answer_go_along_when_it_ends(self):
+        self.ask("merge")
+        self.answer("alpha-1", "smaller please", *RELAY)
+        self.answer("alpha-1", "yes", *OWN)
+        self.assertEqual(self.reopened("alpha-1", "Wait", OWN), ["yes", "smaller please", "Wait"])
+
+    def test_mine_shows_unread_words_of_an_open_ask_and_the_step(self):
+        self.ask("merge")
+        self.assertIn("Nothing in the inbox", self.said("mine", "alpha"))
+        self.answer("alpha-1", "Not yet", *RELAY)
+        for out in (self.said("mine", "alpha"), self.said("read", "alpha-1", 1)):
+            self.assertIn('"Not yet"', out)
+            for step in ("Answer in your chat and show the card again", "`ask` with other terms"):
+                self.assertIn(step, out)
+            self.assertIn("`withdraw`", out)
+        self.assertIn('"Not yet"', self.said("read", "alpha-1", 1), "a repeated read")
+        self.assertIn("Nothing in the inbox", self.said("mine", "alpha"))
+
+    def test_a_comment_on_an_order_or_a_damage_is_read_first(self):
+        self.ask("reply", "door", terms=(*ABOUT, "--title", "Paint the door"))
+        self.ask("damage")
+        for name, last in (("alpha-1", ("done", "--outcome", "x")), ("alpha-2", ("seen",))):
+            with self.subTest(name):
+                self.said("talk", name, 1, "--words", "stop", *RELAY)
+                out = self.said(last[0], name, 1, *last[1:], code=1)
+                self.assertIn(f"`read {name} 1`", out)
+                self.assertIn('"stop"', self.said("read", name, 1))
+                self.said(last[0], name, 1, *last[1:])
+
+    def test_damage_is_told_before_the_list_of_projects(self):
+        self.record.write_text("{")
+        self.assertIn("is damaged", self.said("mine", "gamma", code=1))
+
     def test_a_missing_record_grants_nothing(self):
         self.assertIn("WAITS FOR YOU: nothing", self.said("list"))
         self.assertIn("there is no ask", self.answer("alpha-1", "yes", *OWN, code=1))
         self.ask("merge")
         self.record.unlink()
         self.assertIn("there is no ask", self.said("read", "alpha-1", 1, code=1))
-
-    def test_a_stop_from_elsewhere_after_a_yes(self):
-        for number, (action, value) in enumerate(
-            (("merge", "stop"), ("merge", "No, the tests are red"), ("choose", "Stop.")), 1
-        ):
-            with self.subTest(value):
-                name = f"alpha-{number}"
-                self.ask(action, str(number))
-                self.answer(name, "Red" if action == "choose" else "yes", *OWN)
-                self.assertIn("DISPUTE", self.answer(name, value, *RELAY, code=1))
-                self.assertIn("nothing acts", self.said("mine", "alpha"))
-                self.said("read", name, 1, code=1)
-
-    def test_a_stop_in_any_channel_ends_an_old_yes(self):
-        for number, (words, via) in enumerate(
-            [(words, via) for via in (OWN, RELAY, ("--via", "page"))
-             for words in ("Stop, wrong target", "No, the tests are red", "no")], 1
-        ):  # fmt: skip
-            with self.subTest(words=words, via=via):
-                name = f"alpha-{number}"
-                self.ask("merge", str(number))
-                self.answer(name, "yes", *OWN)
-                self.said("read", name, 1)
-                self.assertIn("DISPUTE", self.answer(name, words, *via, code=1))
-                self.assertIn(f'"{words}"', self.said("mine", "alpha"))
-                self.said("read", name, 1, code=1)
-                self.said("done", name, 1, "--outcome", "x", code=1)
-
-    def test_a_no_with_its_reason_is_a_no_and_keeps_the_words(self):
-        self.ask("merge")
-        self.assertIn("Saved: ", self.answer("alpha-1", "No, the tests are red", *OWN))
-        self.assertIn("Saved already", self.answer("alpha-1", "Stop, all of it", *OWN))
-        out = self.said("read", "alpha-1", 1)
-        self.assertIn('"No, the tests are red"', out)
-        self.assertIn('"Stop, all of it"', out)
-        self.assertIn("Do not act", out)
-        self.ask("choose", "6", "--choice", "No logo")
-        self.answer("alpha-2", "no logo", *OWN)
-        self.assertIn("do what was chosen", self.said("read", "alpha-2", 1))
-
-    def test_other_terms_wait_until_replies_agree(self):
-        new = (*TERMS, "--title", "Ship it now?")
-        self.ask("merge")
-        self.answer("alpha-1", "stop", *RELAY, code=1)
-        before = self.record.read_bytes()
-        words = ("ask", "alpha", "job-1", "merge", "5", *new, "--target", HEAD_COMMIT)
-        self.assertIn("differ", self.said(*words, code=1))
-        self.assertEqual(self.record.read_bytes(), before)
-
-    def test_a_comment_that_nobody_read_goes_into_the_new_revision_and_a_yes_does_not(self):
-        new = (*TERMS, "--title", "Ship it now?")
-        self.ask("merge")
-        self.answer("alpha-1", "yes", *OWN)
-        self.said("talk", "alpha-1", 1, "--words", "wait for the paint", *RELAY)
-        self.ask("merge", terms=new)
-        out = self.said("mine", "alpha")
-        self.assertIn('"wait for the paint"', out)
-        self.assertNotIn('"yes"\n  Next', out)
-        self.assertNotIn("The reply", out)
-        self.said("read", "alpha-1", 2, code=1)
-        self.answer("alpha-1", "yes", *OWN, revision=2)
-        self.said("read", "alpha-1", 2)
-        self.answer("alpha-1", "stop", *RELAY, revision=2, code=1)
-        self.answer("alpha-1", "no", *OWN, "--settle", revision=2)
-        self.said("talk", "alpha-1", 2, "--words", "and for the lamp", *RELAY)
-        self.ask("merge", terms=TERMS)
-        out = self.said("mine", "alpha")
-        self.assertIn('"and for the lamp"', out)
-        self.assertNotIn("Another reply", out)
 
     def test_a_closed_ask_is_not_read_again(self):
         self.ask("reply", "door", terms=(*ABOUT, "--title", "Paint the door"))
@@ -434,7 +503,7 @@ class Inbox(World):
         words = "Yes, but only after the new tests"
         self.assertIn("NO ANSWER, kept as a comment", self.answer("alpha-1", words, *OWN))
         self.assertIn(f'"{words}"', self.said("mine", "alpha"))
-        self.said("read", "alpha-1", 1, code=1)
+        self.assertNotIn("grant", self.said("read", "alpha-1", 1))
         self.answer("alpha-1", "yes", "--words", words, *OWN, code=2)
 
     def test_each_verb_names_the_revision_that_was_seen(self):
@@ -448,20 +517,6 @@ class Inbox(World):
                 out = self.said(words[0], "alpha-1", 1, *words[1:], code=1)
                 self.assertIn("the question changed", out)
         self.assertEqual(self.record.read_bytes(), before)
-
-    def test_done_waits_for_a_comment_that_nobody_read(self):
-        self.ask()
-        self.answer("alpha-1", "Red", *OWN)
-        self.ask("reply", "door", terms=(*ABOUT, "--title", "Paint the door"))
-        for name in ("alpha-1", "alpha-2"):
-            with self.subTest(name):
-                self.said("read", name, 1)
-                self.said("talk", name, 1, "--words", "wait", *RELAY)
-                out = self.said("done", name, 1, "--outcome", "x", code=1)
-                self.assertIn(f"first `read {name} 1`", out)
-                self.assertIn(f"`read {name} 1` before you act", self.said("mine", "alpha"))
-                self.assertIn('"wait"', self.said("read", name, 1))
-                self.said("done", name, 1, "--outcome", "x")
 
     def test_an_ask_that_is_held_back_or_repeated_prints_one_line(self):
         for number in range(7):

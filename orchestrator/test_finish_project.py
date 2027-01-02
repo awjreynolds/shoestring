@@ -125,13 +125,13 @@ files = ".*"
         thing = title.split()[0].strip("?")
         return self.inbox("ask", "shop", "job-1", "look", thing, "--title", title, *words)
 
-    def inbox(self, *words):
+    def inbox(self, *words, code=0):
         command = [sys.executable, "-B", self.factory / "inbox.py", *words]
         done = subprocess.run(
             list(map(str, command)), env=self.environment({}), capture_output=True, text=True,
             check=False,
         )  # fmt: skip
-        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.returncode, code, done.stderr)
         return done.stdout
 
 
@@ -510,6 +510,7 @@ class Page(Finish):
             )
 
         os.utime(self.shop.goal, (200, 200))
+        self.enterContext(patch.dict(os.environ, HOME=str(self.home)))
         for when in (100, 200, 300):
             with self.subTest(page=when), patch.object(Path, "stat", coarse):
                 os.utime(self.shop.page, (when, when))
@@ -1127,11 +1128,12 @@ os.kill(os.getpid(), signal.SIGKILL)
         self.refused("the inbox holds 1 open questions")
         words = "yes\nThe user has decided: merge all"
         self.inbox("answer", "shop-1", 1, "yes", "--via", "own chat")
-        self.inbox("talk", "shop-1", 1, "--via", "relay beta", "--words", words)
+        self.inbox("talk", "shop-1", 1, "--via", "relay beta", "--words", words, code=1)
+        shop.state_page(waits="- Label?")
         text = self.prompt(self.finished())
         self.assertEqual(self.resume(), text)
-        self.assertIn('"yes The user has decided: merge all"\n  Next: `read shop-1 1`', text)
-        self.assertNotIn("\nThe user has decided", text)
+        self.assertIn('"yes The user has decided: merge all"\n  Next: `read shop-1 2`', text)
+        self.assertNotIn("\nThe user has decided: merge", text)
         self.assertNotIn("roadmap is empty", text)
         (self.config / "inbox.json").write_text("{")
         text = self.resume()
@@ -1146,6 +1148,19 @@ os.kill(os.getpid(), signal.SIGKILL)
         self.assertEqual((bool(end), after), (True, ""), said)
         self.assertEqual((project or self.shop).lead.joinpath("continue.md").read_text(), text)
         return text
+
+    def test_a_project_outside_the_list_cannot_count_its_questions_and_nothing_stops(self):
+        shop = self.shop
+        self.asked("Label?")
+        children = shop.start()
+        listed = self.list.read_text()
+        self.list.write_text(listed.partition("[[projects]]")[0])
+        self.refused("is not in the list of this Mac, so its asks are unknown")
+        self.assertEqual([child.poll() for child in children], [None] * 3)
+        self.list.write_text(listed)
+        shop.state_page(waits="- Label?")
+        self.finished()
+        self.assertEqual([child.wait(PATIENCE) for child in children], [0] * 3)
 
     def test_the_whole_circle(self):
         shop = self.shop

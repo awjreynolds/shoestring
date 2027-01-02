@@ -70,8 +70,9 @@ The lead writes what you allow into `grants.md`, and the merge program reads its
 All leads of this Mac put their questions into one queue, [inbox.py](../inbox.py). Say "inbox" in any session and it shows the same list: damage first, then at most 7 questions, and since when the oldest waits. The same question comes once, and an answer is kept until its lead has acted on it, also when a session closes.
 
 - The list shows for every question the project, what it is about, the question and the advice. All else stays with the project that asked. What may not stand in this list, a lead asks in its own chat only.
-- A yes to merge, publish, release, pay, delete, write to a person outside, allow more or change the direction counts only when you type it in the chat of the lead that asked. The list names that chat. Elsewhere such a yes is kept as a comment, and a "no" or "stop" holds the work until you settle it there.
-- Say a plain yes. "Yes, but only after the tests" is kept as a comment, and the question stays open. What begins with "no" or "stop" is a no, in every chat, also after a yes.
+- A yes to merge, publish, release, pay, delete, write to a person outside, allow more or change the direction counts only when you type it in the chat of the lead that asked. The list names that chat. Elsewhere such a yes is kept as a comment.
+- Say a plain yes. "Yes, but only after the tests" is kept as a comment, and the question stays open. What begins with "no" or "stop" is a no, in every chat.
+- You can change your mind until the lead has acted. Whatever else you say after a yes, such as "wait", ends that yes, in every chat, and the lead asks you once more. A yes after a no does the same.
 - Any session can pass on your answer to a choice inside what is allowed already, or your words about a thing to look at.
 - "Let us discuss shop-12" is no answer. The question stays open.
 - No answer grants nothing, and nothing happens at a date. An open question waits.

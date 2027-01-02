@@ -289,6 +289,12 @@ class NewProject(New):
         self.assertIn(f"\n{'-' * 30} copy from here\n{prompt}{'-' * 30} to here\n", said)
         self.assertEqual((state / "lead/continue.md").read_text(), prompt)
 
+    def test_the_first_prompt_of_a_new_project_tells_a_damaged_inbox(self):
+        (self.list.parent / "inbox.json").write_text("{")
+        _, said = self.new(self.repository())
+        self.assertIn("What waits in it is unknown, and nothing in it is a yes", said)
+        self.assertNotIn(EMPTY, said)
+
     def test_only_a_public_repository_may_have_long_checks_on_github(self):
         """An answer that is missing, broken or unknown counts as private."""
         minutes = "use the included minutes of the account"

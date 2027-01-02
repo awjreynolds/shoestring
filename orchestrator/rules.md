@@ -118,7 +118,7 @@ INBOX is `python3 -B FACTORY/inbox.py`. `INBOX ask --help` names the words.
 - An order of the user that you do not finish in this turn: first `ask` with the action `reply` and the user's words, then the work.
 - Before a job whose result is a question or a thing to look at: `INBOX room`. "No room": start only work that needs no answer. Build first and ask after: the thing to decide on is a green, reviewed request that is not merged.
 - `INBOX mine FILE` at every start, in the hourly check, and before work that builds on an open ask. All other work goes on.
-- The order, for each reply: `INBOX answer` when it came in your chat, `read` of the same revision, what it prints under "Next", `done`. Only a yes to one of the actions below gets a grant or an approval, and only after you looked whether the live target is still that one and the effect is not there yet. After a no do not act. When one of these ends with a code that is not 0, stop there.
+- The order, for each reply: `INBOX answer` when it came in your chat, `read` of the same revision, what it prints under "Next", `done`. Only a yes to one of the actions below gets a grant or an approval, and only after you looked whether the live target is still that one and the effect is not there yet. After a no do not act. When one of these ends with a code that is not 0, stop there. "OPEN AGAIN": the earlier answer counts no more, so take back what you wrote for it, and `INBOX mine` names the next step.
 - The inbox allows nothing. For `merge`, `publish`, `release`, `pay`, `delete`, `message`, `allow` and `direction` a yes is only what the user types in your own chat. A bare yes with two such asks open: ask which.
 
 ## Finish
