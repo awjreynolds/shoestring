@@ -72,7 +72,7 @@ An even pace is the share of the week that is still to come. With half of the we
 | Mode | When, for each subscription | What changes |
 | --- | --- | --- |
 | Balanced | No other row applies | The first candidate for coding builds, the other vendor reviews |
-| Burn down | At most 48 hours to the reset, and more left than an even pace needs | It builds, with its candidate for hard work. If several burn, the earlier reset goes first |
+| Burn down | At most 48 hours to the reset, and more left than an even pace needs. In the last 12 hours the even pace does not count: more left than the reserve of a burn down is enough | It builds, with its candidate for hard work. If several burn, the earlier reset goes first |
 | Dial down | Less left than half of an even pace | Only hard, security and review work, if it leads the hard work. Else only reviews. The next candidate builds |
 | Reserve | 10 percent or less left. In a burn down 3 percent | No new thread. It is for the user and the running threads |
 

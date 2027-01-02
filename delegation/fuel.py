@@ -22,6 +22,7 @@ from policy import VENDORS, Refused
 
 WEEK = 168 * 3600
 BURN_HOURS = 48
+LAST_HOURS = 12
 RESERVE = 10
 BURN_RESERVE = 3
 ANNOUNCED_RESERVE = 1
@@ -85,12 +86,16 @@ def reset_label(tank):
 
 
 def state(tank, now):
-    """Return `burn`, `normal`, `save` or `reserve`: what is left compared with an even pace."""
+    """Return `burn`, `normal`, `save` or `reserve`: what is left compared with an even pace.
+
+    In the last hours before a reset the even pace does not count: what is left would be lost.
+    """
     seconds = tank.resets_at - now
     even = 100 * seconds / WEEK
     burn_reserve = ANNOUNCED_RESERVE if tank.announced else BURN_RESERVE
     reserve = ANNOUNCED_RESERVE if tank.announced else RESERVE
-    if seconds <= BURN_HOURS * 3600 and tank.left > max(even, burn_reserve):
+    enough = burn_reserve if seconds <= LAST_HOURS * 3600 else max(even, burn_reserve)
+    if seconds <= BURN_HOURS * 3600 and tank.left > enough:
         return "burn"
     if tank.left <= reserve:
         return "reserve"
