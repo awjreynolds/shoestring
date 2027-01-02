@@ -45,40 +45,40 @@
     <rect class="program" x="26" y="488" width="244" height="34" rx="7"/>
     <rect class="agent" x="26" y="536" width="244" height="34" rx="7"/>
     <rect class="program" x="26" y="584" width="244" height="34" rx="7"/>
-    <text x="36" y="366" class="bold ai">Lead</text><text x="105" y="366">Writes the job brief</text>
-    <text x="36" y="414" class="bold service">Queue</text><text x="105" y="414">Holds jobs until ready</text>
-    <text x="36" y="462" class="bold ai">Worker</text><text x="105" y="462">Writes the code</text>
-    <text x="36" y="510" class="bold service">Checks</text><text x="105" y="510">Run the tests</text>
-    <text x="36" y="558" class="bold ai">Review</text><text x="105" y="558">Looks for faults</text>
-    <text x="36" y="606" class="bold service">Merge</text><text x="105" y="606">Tests the joined tree</text>
+    <text x="36" y="366" class="bold ai">Orchestrator</text><text x="134" y="366">Writes the job brief</text>
+    <text x="36" y="414" class="bold service">Job queue</text><text x="134" y="414">Holds waiting jobs</text>
+    <text x="36" y="462" class="bold ai">Worker</text><text x="134" y="462">Writes the code</text>
+    <text x="36" y="510" class="bold service">Test suite</text><text x="134" y="510">Runs before a push</text>
+    <text x="36" y="558" class="bold ai">Code review</text><text x="134" y="558">Looks for faults</text>
+    <text x="36" y="606" class="bold service">Merge queue</text><text x="134" y="606">Tests the joined tree</text>
   </g>
   <path class="wire back" d="M270 553h15q7 0 7-7v-82q0-7-7-7h-12m5-4-5 4 5 4m-8 44h22M26 601h-9q-7 0-7-7V368q0-7 7-7h6m-5-4 5 4-5 4"/>
   <text class="ai bold" transform="translate(315 528) rotate(-90)">Repair</text>
   <text class="ai bold" x="12" y="641">For a repeated fault, add an earlier check.</text>
   <text x="12" y="666">The other vendor reviews the code if available.<tspan x="12" dy="19">Otherwise, use a new thread.</tspan></text>
-  <text x="12" y="710">Merges need your permission. The lead<tspan x="12" dy="19">approves one exact commit. Tests must pass.</tspan></text>
+  <text x="12" y="710">The orchestrator approves one exact commit.<tspan x="12" dy="19">Merges need your permission. Tests must pass.</tspan></text>
 
   <circle class="number" cx="23" cy="762" r="13"/><text class="digit" x="23" y="767">4</text>
   <text class="head" x="45" y="768">Shared resources</text>
   <rect class="program" x="10" y="784" width="316" height="181" rx="9"/>
   <path class="wire" d="M20 844h296M20 903h296"/>
-  <text class="service bold" x="20" y="802">Project dispatcher · Claude or Codex</text>
-  <text x="20" y="820">Each project checks the weekly quota.<tspan x="20" dy="17">At the reserve, use another vendor or wait.</tspan></text>
-  <text class="service bold" x="20" y="861">Local build queue · Your Mac</text>
-  <text x="20" y="879">Projects share build slots. New builds wait<tspan x="20" dy="17">for free memory and a free slot.</tspan></text>
-  <text class="service bold" x="20" y="921">GitHub scheduler · Remote runners</text>
+  <text class="service bold" x="20" y="802">Job scheduler · Claude or Codex</text>
+  <text x="20" y="820">One per project. Keeps a weekly quota reserve.<tspan x="20" dy="17">Falls back to the other vendor, or waits.</tspan></text>
+  <text class="service bold" x="20" y="861">Build queue · Your Mac</text>
+  <text x="20" y="879">Concurrency limit: slots for all projects.<tspan x="20" dy="17">Admission control: free memory for each start.</tspan></text>
+  <text class="service bold" x="20" y="921">CI job scheduler · GitHub-hosted runners</text>
   <text x="20" y="939">Long checks for public repositories only.<tspan x="20" dy="17">The usual limit is 20 runners per account.</tspan></text>
   <text x="12" y="987"><tspan class="bold">Dot (optional)</tspan> sends patches for review.</text>
 
   <circle class="number" cx="23" cy="1018" r="13"/><text class="digit" x="23" y="1023">5</text>
   <text class="head" x="45" y="1024">Support for each session</text>
   <g class="bold service">
-    <text x="12" y="1049">Watcher</text><text x="12" y="1071">Mutation test</text><text x="12" y="1093">Cost</text>
-    <text class="ai" x="12" y="1115">Model policy</text><text x="12" y="1137">Restart</text>
+    <text x="12" y="1049">Event monitor</text><text x="12" y="1071">Mutation test</text><text x="12" y="1093">Cost report</text>
+    <text class="ai" x="12" y="1115">Model routing</text><text x="12" y="1137">Preflight check</text>
   </g>
-  <text x="113" y="1049">Calls the lead when needed</text>
-  <text x="113" y="1071">Must detect a deliberate fault</text>
-  <text x="113" y="1093">One report each day</text>
-  <text x="113" y="1115">You approve a change of model</text>
-  <text x="113" y="1137">A trial loads new code first</text>
+  <text x="124" y="1049">Wakes the orchestrator</text>
+  <text x="124" y="1071">Must detect a deliberate fault</text>
+  <text x="124" y="1093">One report each day</text>
+  <text x="124" y="1115">You approve a change of model</text>
+  <text x="124" y="1137">Loads new code before a restart</text>
 </svg>
