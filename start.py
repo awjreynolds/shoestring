@@ -214,12 +214,29 @@ def version_now(file):
         return {"status": "broken", "local": None, "why": project_list.reason(error)}
 
 
+def running(version):
+    """Name what runs: the version alone only for the unchanged commit of its release."""
+    name, commit = f"Shoestring {version['local']}", version["commit_here"]
+    if commit is None:
+        return f"{name}, commit unknown"
+    if version["on_release"] and not version["changed"]:
+        return name
+    if later := version["later"]:
+        name += f" and {later} later commit{'s' if later > 1 else ''}"
+    elif later is None:
+        name += ", no release"
+    elif not version["on_release"]:
+        name += ", not the release"
+    changes = ", with local changes" if version["changed"] else ""
+    return f"{name}, {commit[:7]}{changes}"
+
+
 def headlines(version):
     """Give the lines about the version."""
     if version["status"] == "broken":
         yield short(f"Shoestring BROKEN: {version['why']}", LONG)
         return
-    yield f"Shoestring {version['local']}"
+    yield running(version)
     if version["status"] == "setup-required":
         yield f"v{version['remote']} is out."
         yield "To follow releases, preview setup again: python3 -B setup.py apply --answers FILE"
