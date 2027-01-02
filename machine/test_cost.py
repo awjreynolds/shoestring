@@ -337,6 +337,16 @@ class Belongs(World):
         self.runs(1, 1)
         self.runs(0, 0, project="other")
 
+    def test_a_start_with_exec_leads_and_a_look_at_another_project_changes_nothing(self):
+        other = self.project("other")
+        self.merges("other", DAY)
+        look = f"python3 -B /factory/loop/rounds.py --settings {other}/project.toml"
+        self.session("f/lead", ROOT, f"{look}\nexec {self.start(self.shop)} --once")
+        self.session("f/lead/subagents/helper", ROOT)
+        self.session("t/trial", self.home / "tmp/lead/scratchpad")
+        self.runs(3, 3)
+        self.runs(0, 0, project="other")
+
     def test_another_lead_on_another_day_counts_too(self):
         for name, day in (("f/old", DAY), ("f/new", NEXT)):
             row = claude(name, ROOT, day=day, command=self.start(self.shop), output_tokens=MILLION)
@@ -415,6 +425,29 @@ class Lines(World):
         self.assertEqual(text.count("List price is what the tokens would cost through the API"), 1)
         self.assertNotIn("Kept days:", text)
 
+    def test_more_than_a_tenth_in_no_project_is_told_above_the_tables(self):
+        tree, away = self.shop / "trees/job", self.home / "old-name/job"
+        price = PRICES[CLAUDE]["output"]
+        self.claude("a/work", claude("m1", tree, output_tokens=9 * MILLION))
+        self.claude("b/away", claude("m2", away, output_tokens=MILLION))
+        self.assertTrue(self.report().startswith("shop:"))
+        self.claude("b/away", claude("m2", away, output_tokens=3 * MILLION))
+        first, second = self.report().split("\n\n")[:2]
+        self.assertEqual(
+            first,
+            "The numbers per project may be too low. In no project: "
+            f"{DAY} ${3 * price:.2f} of ${12 * price:.2f} (25%)",
+        )
+        self.assertTrue(second.startswith("shop:"))
+        # A bad day is told, also when all days together have less than a tenth in no project.
+        good = claude("m3", tree, day=NEXT, output_tokens=99 * MILLION)
+        self.claude("a/more", good)
+        bad = f"In no project: {DAY} ${3 * price:.2f} of ${12 * price:.2f} (25%)\n\nshop:"
+        self.assertIn(bad, self.report(NEXT, 2))
+        # Without the dollars of each project the share is not known.
+        self.project("other")
+        self.assertNotIn("In no project:", self.report())
+
     def test_a_wrong_number_of_days_is_refused(self):
         for words, said in (((0,), "1 or more"), ((DAY,), DAY), ((1, 2), "2")):
             code, out, error = self.call(*words)
@@ -438,28 +471,80 @@ class Lines(World):
         path = self.log(f"- 31 Dec 12:00: {red}", last="2027-01-01")
         self.assertEqual(cost.ended_red(path, days[1:3]), {days[1]: 1, days[2]: 0})
 
-    def test_quality_is_counted_or_not_recorded(self):
+    def test_quality_is_counted_or_has_no_data(self):
         row = self.line(self.report())
-        self.assertEqual(row[-4:], ["not", "recorded", "not", "recorded"])
-        for name, verdict in (("1", "VERDICT: 2 faults"), ("2", "VERDICT: no faults"), ("3", "?")):
-            path = self.shop / "work" / f"{name}-review.md"
-            path.write_text(f"{verdict}\n")
-            stamp = datetime.datetime.fromisoformat(f"{NEXT}T12:00:00+00:00").timestamp()
-            os.utime(path, (stamp, stamp))
+        self.assertEqual(row[-4:], ["no", "data", "no", "data"])
+        self.assertEqual(self.report().count('"no data" means'), 1)
+        self.review("1", "VERDICT: 2 faults")
+        self.review("2", "VERDICT: no faults")
+        self.review("3", "VERDICT: 3 faults")
         merge = "NEEDS LEAD merge: PR 7 at 0a1b"
         # The log has local time, here two hours before UTC: 01:30 is still the day before.
         log = [f"- 10 Mar 01:30: {merge}: red: unit", f"- 10 Mar 09:00: {merge}: red: unit"]
         log += [f"- 10 Mar 09:01: {merge}, not approved: red", f"- 10 Mar 09:02: {merge}: merged"]
         self.log(*log)
         text = self.report(NEXT, 3)
-        self.assertEqual(self.line(text, "2026-03-08")[-4:], ["not", "recorded"] * 2)
-        self.assertEqual(self.line(text, DAY)[-3:], ["not", "recorded", "1"])
-        self.assertEqual(self.line(text, NEXT)[-4:], ["1", "of", "2", "1"])
-        self.assertEqual(self.line(text)[-6:], ["1", "of", "2", "(1d)", "2", "(2d)"])
+        self.assertEqual(self.line(text, "2026-03-08")[-4:], ["no", "data"] * 2)
+        self.assertEqual(self.line(text, DAY)[-3:], ["no", "data", "1"])
+        self.assertEqual(self.line(text, NEXT)[-4:], ["2", "of", "3", "1"])
+        self.assertEqual(self.line(text)[-6:], ["2", "of", "3", "(1d)", "2", "(2d)"])
+
+    def review(self, name, first, day=NEXT, repeat=""):
+        """Write the report of a review on a day."""
+        path = self.shop / "work" / f"{name}-review{repeat}.md"
+        path.write_text(f"{first}\n")
+        stamp = datetime.datetime.fromisoformat(f"{day}T12:00:00+00:00").timestamp()
+        os.utime(path, (stamp, stamp))
+
+    def test_a_review_in_another_form_is_named_and_a_zero_is_no_missing_data(self):
+        self.log("- 09 Mar 09:00: NEEDS LEAD merge: PR 7 at 0a1b: late")
+        self.review("1", "VERDICT: no faults", DAY)
+        text = self.report()
+        self.assertEqual(self.line(text)[-4:], ["0", "of", "1", "0"])
+        self.assertNotIn("no data", text)
+        self.assertNotIn("not counted", text)
+        self.review("2", "VERDICT: 2 faults", DAY)
+        self.review("3", "SOUND", DAY)
+        text = self.report()
+        self.assertEqual(self.line(text)[-4:], ["1", "of", "2", "0"])
+        self.assertRegex(text, r"(?m)^  1 review not counted, .*: 3-review.md$")
+        for name, first in (("4", "FAULTS: 9"), ("5", "VERDICT: FAULTS 10"), ("6", "")):
+            self.review(name, first, DAY)
+        text = self.report()
+        self.assertEqual(self.line(text)[-4:], ["1", "of", "2", "0"])
+        names = "3-review.md, 4-review.md, 5-review.md and 1 more"
+        self.assertRegex(text, rf"(?m)^  4 reviews not counted, .*: {names}$")
+        self.assertNotIn("may be wrong", text)
+        # The day is kept: a later repair of the file changes nothing.
+        self.review("3", "VERDICT: no faults", DAY)
+        self.assertEqual(self.again(), text)
+
+    def test_only_the_whole_first_line_in_the_agreed_form_is_a_verdict(self):
+        good = ("no faults", "1 fault", "1 faults", "3 faults", "10 faults")
+        for number, words in enumerate(good, 1):
+            self.review(number, f"VERDICT: {words}", DAY)
+        text = self.report()
+        self.assertIn(" 4 of 5 ", text)
+        self.assertNotIn("not counted", text)
+        bad = ("no faults, correction: 3 faults", "00 faults", "0 faults", "2 fault", "3 faults ")
+        for number, words in enumerate(bad, 11):
+            self.review(number, f"VERDICT: {words}", DAY)
+        text = self.report()
+        self.assertIn(" 4 of 5 ", text)
+        self.assertIn("  5 reviews not counted", text)
+
+    def test_a_repeated_review_counts_by_the_same_rule(self):
+        self.review("1", "VERDICT: 3 faults", DAY)
+        self.review("1", "VERDICT: no faults", DAY, "-2")
+        self.review("1", "FAULTS: 8", DAY, "-10")
+        self.review("1", "An order for a second look", DAY, "-2.order")
+        text = self.report()
+        self.assertIn(" 1 of 2 ", text)
+        self.assertRegex(text, r"(?m)^  1 review not counted, .*: 1-review-10.md$")
 
     def test_no_red_end_after_the_first_line_is_zero(self):
         self.log("- 09 Mar 09:00: NEEDS LEAD merge: PR 7 at 0a1b: late")
-        self.assertEqual(self.line(self.report())[-3:], ["not", "recorded", "0"])
+        self.assertEqual(self.line(self.report())[-3:], ["no", "data", "0"])
 
     def test_a_broken_project_or_a_silent_github_stops_no_other(self):
         for name in ("torn", "silent", "cut", "moved"):
