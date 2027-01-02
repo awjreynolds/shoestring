@@ -71,7 +71,7 @@ The lead writes what you allow into `grants.md`, and the merge program reads its
 
 ## The inbox
 
-All leads of this Mac put their questions into one queue, [inbox.py](../inbox.py). Say "inbox" in any session and it shows the same list: damage first, then at most 7 questions, and since when the oldest waits. The same question comes once, and an answer is kept until its lead has acted on it, also when a session closes.
+The orchestrators (leads) of this Mac put their questions into one queue, [inbox.py](../inbox.py). Say "inbox" in any session and it shows the same list: damage first, then at most 7 questions, and since when the oldest waits. The same question comes once, and an answer is kept until its lead has acted on it, also when a session closes.
 
 - The list shows for every question the project, what it is about, the question and the advice. All else stays with the project that asked. What may not stand in this list, a lead asks in its own chat only.
 - A yes to merge, publish, release, pay, delete, write to a person outside, allow more or change the direction counts only when you type it in the chat of the lead that asked. The list names that chat. Elsewhere such a yes is kept as a comment.
