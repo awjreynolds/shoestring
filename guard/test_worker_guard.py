@@ -122,24 +122,15 @@ class Rules(Worker):
         for proof in (
             '[ -n "$D" ]', '[ "$D" ]', "[[ -n $D ]]", "[[ -n $D && -w $D ]]", '[ -d "$D" ]',
             '[ -e "$D" ]', '[ -f "${D}" ]', 'test -n "$D"', '[ -n "${D:-}" ]',
-            '[ "$D" != "" ]', "[[ $D != '' ]]",
         ):  # fmt: skip
             self.all_give("", f'D=$(cat kept); {proof} && rm -rf "$D"')
         for none in (
             'test -z "$D"', '[ -z "$D" ]', '[ ! -n "$D" ]', '[ -n "$D/x" ]', "[ -n $D ]",
             "[ -d $D ]", '[ "$D" = "" ]', '[ -n "$E" ]', "[ ]", 'case "$D" in',
-            '[ "$D" != "$(ls)" ]', '[ "$D" != x ]', '[ -n "${D:-build}" ]', "[ -z $D ]",
-            "[[ -z $D || -w x ]]", '[ -z "$D" ] && ls || ls',
+            '[ -n "${D:-build}" ]',
         ):  # fmt: skip
             self.all_give("rm variable", f'D=; {none} && rm -rf "$D"')
         self.all_give("rm outside", 'D=; test -z "$D" && rm -rf "$D/"')
-        for proof in ('[ -z "$D" ]', "[ -z $D ]", "[[ -z $D ]]", 'test -z "$D"', '([ -z "$D" ])'):
-            self.all_give("", f'D=$(cat kept); {proof} || rm -rf "$D"')
-        self.all_give(
-            "rm variable",
-            'D=; [ -z "$E" ] || rm -rf "$D"',
-            'D=; [ -z "${D:-build}" ] || rm -rf "$D"',
-        )
 
     def test_a_test_of_a_default_proves_nothing_about_the_variable(self):
         self.all_give(
@@ -167,20 +158,14 @@ class Rules(Worker):
         )
         self.all_give("rm variable", 'rm -rf "${NOWHERE_SET:-}"')
 
-    def test_a_default_counts_only_when_the_variable_can_be_empty(self):
-        self.all_give(
-            "",
-            'D=build; rm -rf "${D:-}/cache"',
-            'D=build; rm -rf "${D:-../peer}/cache"',
-            'D=$(cat kept); [ -n "$D" ] && rm -rf "${D:-../peer}"',
-        )
+    def test_a_variable_that_may_still_be_empty(self):
         self.all_give(
             "rm outside",
-            'D=; rm -rf "${D:-../peer}/cache"',
-            'D=$(cat kept); rm -rf "${D:-../peer}/cache"',
-            'D=$(cat a)$(cat b); rm -rf "${D:-../peer}/cache"',
-            'for D in build ""; do rm -rf "${D:-../peer}/cache"; done',
+            'if [ -d dist ]; then D=dist; fi; rm -rf "${D:-}/cache"',
+            '[ x ] && D=build; rm -rf "${D:-../peer}"',
+            '[ "$D" != "" ] || rm -rf "$D/cache"',
         )
+        self.all_give("rm wildcard", '[ -z "$D" ] || echo "$D"; rm -rf "/tmp/$D"/*')
 
     def test_a_default_of_several_words(self):
         self.all_give(

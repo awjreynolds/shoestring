@@ -58,8 +58,6 @@ class Shell:
         # A cd into a variable can lead to several folders.
         self.folders, self.outer = [str(folder)], []
         self.values, self.refused = {"PWD": self.folders}, []
-        # The variable of a `[ -z "$D" ]` that just ran.
-        self.empty = None
         self.does = {
             "for": self.loop,
             "cd": self.enter,
@@ -80,7 +78,7 @@ class Shell:
             return [UNKNOWN]
         unset = UNKNOWN if name[1].isdigit() else os.environ.get(name[1], "")
         known = self.values.get(name[1], [unset])
-        if name[2] and not (known and all(one.strip(UNKNOWN) for one in known)):
+        if name[2]:
             known = known if name[2] in "-=" else [one for one in known if one]
             return [*(filled(known) if ":" in name[2] else known), *self.default(name[3])]
         return filled(known) if ":?" in text else known
@@ -114,7 +112,7 @@ class Shell:
 
     def step(self, words):
         """Take one simple command: remember what it sets, and judge what it runs."""
-        words, wrapped, before, self.empty = list(words), False, "", None
+        words, wrapped, before = list(words), False, ""
         while words:
             first = flat(words[0])
             assigned = ASSIGNED.fullmatch(first) if words[0][0][0] == "plain" else None
@@ -162,31 +160,20 @@ class Shell:
     def proved(self, words):
         """Take a variable as not empty after a test that fails when it is empty.
 
-        Without quotes `[ -n $D ]` and `[ -d $D ]` are true for an empty one. A `-z` proves it for
-        what follows an `||`, but not inside of `[[ -z $D || … ]]`.
+        Without quotes `[ -n $D ]` and `[ -d $D ]` are true for an empty one. With a default the
+        test may be about the default.
         """
         program, *rest = words
         flag = flat(rest[0]) if rest else ""
         rest = [word for word in rest if flat(word) not in ("]", "]]")]
-        if len(rest) == 3 and flat(rest[1]) == "!=" and rest[2] == [("text", "")]:
-            rest = rest[:1]
         alone = len(rest) == 1
-        if not alone and not (len(rest) == 2 and flag in ("-z", "-n", "-d", "-e", "-f")):
+        if not alone and not (len(rest) == 2 and flag in ("-n", "-d", "-e", "-f")):
             return
         pieces = [piece for piece in rest[-1] if piece != ("text", "")]
         name = VARIABLE.fullmatch(str(pieces[0][1])) if len(pieces) == 1 else None
         quoted = len(rest[-1]) > 1 or alone or flat(program) == "[["
-        # With a default the test may be about the default.
-        if not name or name[3] or pieces[0][0] != "var":
-            return
-        if flag == "-z":
-            whole = flat(program) == "test" or flat(words[-1]) in ("]", "]]")
-            self.empty = name[1] if whole else None
-        elif quoted:
-            self.fill(name[1])
-
-    def fill(self, name):
-        self.values[name] = filled(self.value("var", f"${name}"))
+        if name and not name[3] and pieces[0][0] == "var" and quoted:
+            self.values[name[1]] = filled(self.value("var", f"${name[1]}"))
 
     def by_name(self, words):
         name = os.path.basename(flat(words[0]))
@@ -255,9 +242,6 @@ def judge(command, folder):
             shell.outer.append(shell.folders)
         elif step == "close":
             shell.go(shell.outer.pop() if shell.outer else shell.folders)
-        elif step == "or":
-            if shell.empty:
-                shell.fill(shell.empty)
         else:
             shell.step(step)
     return shell.refused

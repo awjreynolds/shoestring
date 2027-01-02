@@ -86,7 +86,7 @@ class Reader:
                 self.finish(line, own)
                 if kind == stop:
                     return own
-                self.border(kind, said)
+                self.border(kind)
             elif kind in ("space", "comment", "redirect", "herestring", "heredoc"):
                 line.end_word()
                 line.skip = line.skip or kind in ("redirect", "herestring")
@@ -102,12 +102,10 @@ class Reader:
             self.steps.append(words)
             own.append(words)
 
-    def border(self, kind, said):
-        """Note a group or an `||`, or jump over the heredocs that start on this line."""
+    def border(self, kind):
+        """Note a group, or jump over the heredocs that start on this line."""
         if kind in ("open", "close"):
             self.steps.append(kind)
-        if said == "||":
-            self.steps.append("or")
         if kind == "newline":
             for tag, tabs in self.bodies:
                 indent = r"[ \t]*" if tabs else ""
@@ -150,9 +148,7 @@ def flat(word):
 
 
 def steps(text):
-    """Return the simple commands in their order, with "open" and "close" for groups and "or"
-    for `||`.
-    """
+    """Return the simple commands in their order, with "open" and "close" for groups."""
     reader = Reader(text)
     reader.group()
     return reader.steps
