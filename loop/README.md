@@ -111,7 +111,7 @@ Each program holds the file `factory-lock` in the git folder of the checkout, sh
 
 The programs must lie in folders without a space in the name: `rounds.py` reads the list of processes word by word.
 
-When the session that started a program is gone, also after a hard kill, the program ends after the round it is in and says so in its log; one that began with process 1 as its parent, as with launchd, goes on.
+When the session that started a program is gone, also after a hard kill, the program ends after the round it is in and says so in its log; one that began with process 1 as its parent, as with launchd, or that lost its session in the first moment, while Python still loaded, goes on.
 
 ### New code on disk
 

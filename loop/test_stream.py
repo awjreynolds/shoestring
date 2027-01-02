@@ -50,7 +50,7 @@ stream.POLL, stream.HEALTH_SECONDS, stream.PATIENCE = 0.05, 0, {patience}
 def at(point):
     if point and point == {kill!r}:
         os.kill(os.getpid(), 9)
-    if point == "found" and {kill!r} == "its session":
+    if point and {kill!r} == f"its session, {{point}}":
         session = os.getppid()
         os.kill(session, 9)
         while os.getppid() == session:
@@ -68,6 +68,11 @@ def asking(self):
     hosted(self)
     at("after the first runs")
 stream.Watcher.told, stream.Watcher.save = False, saving
+question = stream.watch.open_hosted
+def questioned():
+    at("asked")
+    return question()
+stream.watch.open_hosted = questioned
 stream.Watcher.look, stream.Watcher.hosted = looking, asking
 write = stream.write
 def writing(path, table):
@@ -1693,10 +1698,10 @@ class Lost(Machine):
         with mock.patch.object(self, "python", python):
             return own.start(**more)
 
-    def ended(self, own, session):
+    def ended(self, own, session, times=1):
         self.until(lambda: not session.lives())
         self.assertTrue(is_free(own.here / "watch.lock"))
-        self.assertEqual(own.quiet().count("the session that started it is gone"), 1)
+        self.assertEqual(own.quiet().count("the session that started it is gone"), times)
 
     def test_it_ends_with_the_session_that_started_it(self):
         own = Project(self, "one")
@@ -1709,9 +1714,11 @@ class Lost(Machine):
     def test_an_event_that_its_session_cannot_hear_is_kept_for_the_next_one(self):
         own = Project(self, "one")
         own.silent()
-        own.world("- NEEDS LEAD 9: ready")
-        self.ended(own, self.session(own, kill="its session"))
-        self.assertIn("NEEDS LEAD 9: ready", own.told())
+        for number, point in enumerate(("found", "asked"), 1):
+            with self.subTest(point):
+                own.world(f"- NEEDS LEAD 9{number}: ready")
+                self.ended(own, self.session(own, kill=f"its session, {point}"), times=number)
+                self.assertIn(f"NEEDS LEAD 9{number}: ready", own.told())
 
 
 class TwoProjects(Machine):
