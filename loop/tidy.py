@@ -10,13 +10,13 @@ from own_repository import common, is_own
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import factory_settings
-from factory_settings import OTHERS, PLACE
+from factory_settings import LIMIT, OTHERS, PLACE
 
 FORM = {
     "checkout": PLACE,
     "paths": {"folder": PLACE, "worktrees": PLACE, OTHERS: str},
     "train": {"work": str, "release?": str, OTHERS: str},
-    "tidy?": {"disposable": [str]},
+    "tidy?": {"disposable?": [str], "caches?": [{"folder": PLACE, "most_gb": LIMIT}]},
 }
 FILE = factory_settings.chosen()
 SETTINGS = factory_settings.read(FILE, FORM)
@@ -49,12 +49,23 @@ def default_branch(git):
     return found[1].removeprefix("refs/heads/") if found[:1] == ["ref:"] else ""
 
 
+def worktrees(git):
+    """Return what git says of each worktree: its path, HEAD, branch and locks. Never the main one.
+
+    A word without a value, such as `detached`, stands for itself with an empty text.
+    """
+    rows = []
+    for block in git("worktree", "list", "--porcelain").split("\n\n")[1:]:
+        words = (line.partition(" ") for line in block.splitlines())
+        rows.append({name: value for name, _, value in words})
+    return rows
+
+
 def folder_of(branch, git):
     """Return the worktree that has a branch checked out, never the main checkout, or None."""
-    for block in git("worktree", "list", "--porcelain").split("\n\n")[1:]:
-        lines = block.splitlines()
-        if f"branch refs/heads/{branch}" in lines:
-            return Path(lines[0].removeprefix("worktree "))
+    for row in worktrees(git):
+        if row.get("branch") == f"refs/heads/{branch}":
+            return Path(row["worktree"])
     return None
 
 
@@ -177,6 +188,16 @@ def obstacle(folder, tip, git, holds, checkout):
     return None
 
 
+def drop_folder(folder, git, act):
+    """Remove a worktree and those inside it. Git refuses each one with work in it."""
+    for place in inner(folder):
+        act(
+            f"remove the folder {place}",
+            lambda place=place: git("worktree", "remove", str(place), where=place),
+        )
+    act(f"remove the folder {folder}", lambda: git("worktree", "remove", str(folder)))
+
+
 def drop_remote(ref, commit, git):
     """Delete a branch on GitHub.
 
@@ -231,12 +252,7 @@ def clean(branch, tip, used, git, t3, holds, act, checkout):
     if folder:
         if reason := obstacle(folder, tip, git, holds, checkout):
             return f"NOT CLEANED UP: {folder} stays, {reason}"
-        for place in inner(folder):
-            act(
-                f"remove the folder {place}",
-                lambda place=place: git("worktree", "remove", str(place), where=place),
-            )
-        act(f"remove the folder {folder}", lambda: git("worktree", "remove", str(folder)))
+        drop_folder(folder, git, act)
     stays = drop_branch(branch, tip, git, holds, act)
     for row in threads:
         act(f"settle the thread '{row['title']}'", lambda row=row: t3("settle", row["threadId"]))

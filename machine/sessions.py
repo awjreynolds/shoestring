@@ -54,6 +54,8 @@ class Step(NamedTuple):
     day: str
     model: str
     tokens: Tokens
+    at: str = ""
+    effort: str = ""
 
 
 class Session(NamedTuple):
@@ -66,6 +68,7 @@ class Session(NamedTuple):
     calls: frozenset
     steps: dict
     why: str = ""
+    branch: str = ""
 
 
 class Ground(NamedTuple):
@@ -121,7 +124,9 @@ def claude_step(row):
     model = DATE.sub("", message.get("model") or "unknown")
     if use.get("speed") == "fast":
         model += " in fast mode"
-    return message.get("id") or row.get("uuid"), Step(row.get("timestamp", "")[:10], model, tokens)
+    at = row.get("timestamp", "")
+    step = Step(at[:10], model, tokens, at, row.get("effort") or "")
+    return message.get("id") or row.get("uuid"), step
 
 
 def claude_calls(row):
@@ -140,19 +145,20 @@ def keep(steps, number, step):
 def claude_session(path, root):
     """Read one file of Claude Code. Helpers lie in a folder with the number of their session."""
     number = Path(path).relative_to(root).parts[1].removesuffix(".jsonl")
-    folders, calls, steps = [], set(), {}
+    folders, branches, calls, steps = [], [], set(), {}
 
     def take(row):
         if row.get("cwd"):
             folders.append(row["cwd"])
+            branches.append(row.get("gitBranch") or "")
         if row.get("type") == "assistant":
             calls.update(claude_calls(row))
             keep(steps, *claude_step(row))
 
     with open(path, errors="replace") as lines:
         why = give(lines, ('"assistant"', '"cwd"'), take)
-    folder = folders[0] if folders else ""
-    return Session("Claude", Path(path).stem, number, folder, frozenset(calls), steps, why)
+    folder, branch = (rows[0] if rows else "" for rows in (folders, branches))
+    return Session("Claude", Path(path).stem, number, folder, frozenset(calls), steps, why, branch)
 
 
 @contextlib.contextmanager
@@ -175,12 +181,12 @@ def opened(path):
         raise Unreadable("compressed, and zstd cannot read it")
 
 
-def codex_step(row, model):
+def codex_step(row, model, effort):
     """Return the step of one count of tokens. Codex counts cached tokens as input too."""
     use = row["payload"]["info"]["last_token_usage"]
     read, written = use.get("cached_input_tokens") or 0, use.get("cache_write_input_tokens") or 0
     tokens = Tokens(use["input_tokens"] - read - written, use["output_tokens"], read, written, 0)
-    return Step(row["timestamp"][:10], model, tokens)
+    return Step(row["timestamp"][:10], model, tokens, row["timestamp"], effort)
 
 
 def codex_calls(data):
@@ -200,7 +206,7 @@ class Codex:
     """
 
     def __init__(self):
-        self.head, self.model, self.last = {}, "unknown", None
+        self.head, self.model, self.effort, self.last = {}, "unknown", "", None
         self.calls, self.steps = set(), {}
 
     def take(self, row):
@@ -209,6 +215,7 @@ class Codex:
             self.head = self.head or data
         elif kind == "turn_context":
             self.model = data.get("model") or self.model
+            self.effort = data.get("effort") or ""
         elif row.get("ordinal", self.start) < self.start:
             return
         elif data.get("type") == "token_count" and data.get("info"):
@@ -224,7 +231,7 @@ class Codex:
         """Count a step. A row that says the same total again is no new step."""
         if info["total_token_usage"] != self.last:
             self.last = info["total_token_usage"]
-            self.steps[len(self.steps)] = codex_step(row, self.model)
+            self.steps[len(self.steps)] = codex_step(row, self.model, self.effort)
 
 
 def codex_session(path, _):
@@ -240,7 +247,8 @@ def codex_session(path, _):
     root = head.get("session_id") or head.get("parent_thread_id") or number
     steps = {(number, place): step for place, step in found.steps.items()}
     folder = head.get("cwd") or ""
-    return Session("Codex", number, root, folder, frozenset(found.calls), steps, why)
+    branch = (head.get("git") or {}).get("branch") or ""
+    return Session("Codex", number, root, folder, frozenset(found.calls), steps, why, branch)
 
 
 READERS = {"Claude": claude_session, "Codex": codex_session}

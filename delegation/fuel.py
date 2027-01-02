@@ -32,6 +32,8 @@ T3_SECONDS = 10
 WEEK_FILES = (".claude/week-left.txt", ".claude/week-reset.txt")
 WEEK_SNAPSHOT = ".claude/factory-week.json"
 CODEX_LOGS = (".codex/sessions", ".codex/archived_sessions")
+# The garbage collector keeps so many of the newest logs, however old they are.
+CODEX_NEWEST = 12
 # The week of all models of a vendor in the answer of T3. Another week there is of one model only.
 T3_WEEKS = {"anthropic": ("seven_day",), "openai": ("primary", "secondary")}
 SHARED = "two subscriptions of one vendor share the files of its program"
@@ -208,7 +210,7 @@ def codex_tank(home):
     try:
         if not logs:
             no_codex_logs(home)
-        for log in sorted(logs, key=lambda file: file.stat().st_mtime)[-12:]:
+        for log in sorted(logs, key=lambda file: file.stat().st_mtime)[-CODEX_NEWEST:]:
             with log.open(errors="replace") as lines:
                 for line in lines:
                     if '"used_percent"' not in line:
@@ -242,7 +244,7 @@ def codex_tank(home):
             return Reading(Tank(peak.tank.left, latest), peak.read_at)
     except (OSError, OverflowError, ValueError, KeyError, TypeError, AttributeError) as error:
         raise Unreadable(f"a session log of Codex cannot be read: {error!r}") from error
-    raise Unreadable("the 12 newest session logs of Codex name no allowance")
+    raise Unreadable(f"the {CODEX_NEWEST} newest session logs of Codex name no allowance")
 
 
 def t3_accounts():

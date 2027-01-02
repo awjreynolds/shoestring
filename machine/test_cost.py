@@ -1,6 +1,8 @@
 """Tests of the cost report, with small made session files in a private home and a stand-in gh."""
 
+import contextlib
 import datetime
+import io
 import json
 import os
 import re
@@ -510,7 +512,7 @@ class Kept(World):
         # bounded.py copied the environment when it was loaded, and gives that copy to gh.
         with mock.patch.dict(os.environ, here), mock.patch.dict(cost.bounded.ENV, here):
             listed = cost.project_list.read(self.list)
-            return cost.report(self.kept, 1, listed, yesterday)
+            return cost.report(self.kept, 1, listed, yesterday)[0]
 
     def test_a_second_run_opens_no_session_and_asks_nobody(self):
         first, text = self.again(), self.kept.read_text()
@@ -670,6 +672,78 @@ class Kept(World):
                 self.assertEqual(self.kept.read_text(), text)
 
 
+class Sessions(World):
+    """What is kept of each session, beside the days."""
+
+    def setUp(self):
+        super().setUp()
+        self.beside = self.queue / "session-days.jsonl"
+        with (self.shop / "project.toml").open("a") as file:
+            file.write("[merge]\nbranch = 'job-(\\d+)'\n")
+
+    def lines(self):
+        return [json.loads(row) for row in self.beside.read_text().splitlines()]
+
+    def test_a_session_keeps_its_job_model_effort_tokens_and_times_and_no_text(self):
+        tree = self.shop / "trees/job"
+        one = claude("m1", tree, output_tokens=5, input_tokens=2, command="echo secret")
+        one |= {"gitBranch": "job-7-clean", "effort": "high"}
+        two = claude("m2", tree, output_tokens=7) | {"timestamp": f"{DAY}T13:00:00.000Z"}
+        self.claude("a/one", one, two, claude("m3", tree, day=NEXT, output_tokens=9))
+        rows = codex("c2", tree, (10, 4, 1), root="c1")
+        rows[0]["payload"]["git"] = {"branch": "other"}
+        rows[1]["payload"]["effort"] = "low"
+        self.codex("helper", rows)
+        self.claude("b/lead", claude("m4", self.shop / "checkout", output_tokens=1))
+        self.report()
+        (line,) = self.lines()
+        self.assertEqual((line["day"], line["project"]), (DAY, "shop"))
+        found = {row["session"]: row for row in line["sessions"]}
+        none = dict.fromkeys(sessions.Tokens._fields, 0)
+        first, last = (f"{DAY}T{hour}:00:00.000Z" for hour in (12, 13))
+        wanted = {"session": "one", "root": "one", "vendor": "Claude", "part": "work", "job": "7"}
+        used = [
+            {"model": CLAUDE, "tokens": none | {"output": 7}},
+            {"model": CLAUDE, "effort": "high", "tokens": none | {"input": 2, "output": 5}},
+        ]
+        self.assertEqual(found["one"], wanted | {"first": first, "last": last, "used": used})
+        helper = {"session": "c2", "root": "c1", "vendor": "Codex", "part": "work"}
+        tokens = none | {"input": 6, "cache_read": 4, "output": 1}
+        used = [{"model": CODEX, "effort": "low", "tokens": tokens}]
+        self.assertEqual(found["c2"], helper | {"first": first, "last": first, "used": used})
+        self.assertEqual(found["lead"]["part"], "running the factory")
+        for text in ("secret", str(self.home), "clean"):
+            self.assertNotIn(text, self.beside.read_text())
+
+    def test_a_day_that_was_kept_before_gets_its_line_later_and_keeps_its_numbers(self):
+        self.claude("a/one", claude("m", self.shop / "trees/job", output_tokens=5))
+        self.report()
+        days, line = self.kept.read_text(), self.beside.read_text()
+        self.beside.unlink()
+        self.again()
+        self.assertEqual((self.kept.read_text(), self.beside.read_text()), (days, line))
+        self.again()
+        self.assertEqual(self.beside.read_text(), line)
+
+    def test_a_file_that_cannot_be_read_is_refused_and_stays(self):
+        self.claude("a/one", claude("m", self.shop / "trees/job", output_tokens=5))
+        self.report()
+        good = self.beside.read_text()
+        for text, said in (
+            (good + "{\n", "line 2"),
+            (good * 2, "line 2: the same day"),
+            (good.replace('"output": 5', '"output": -5'), "line 1: tokens must be whole"),
+            (good.replace('"output": 5', '"out": 5'), "line 1: tokens must be whole"),
+            (good.replace(DAY, "someday", 1), "line 1: .*someday"),
+        ):
+            with self.subTest(said):
+                self.beside.write_text(text)
+                code, _, error = self.call()
+                self.assertEqual(code, 1)
+                self.assertRegex(error, f"REFUSED: the kept sessions in .*{said}")
+                self.assertEqual(self.beside.read_text(), text)
+
+
 class Morning(World):
     def setUp(self):
         super().setUp()
@@ -713,6 +787,85 @@ class Morning(World):
             path.write_text(text)
         self.assertIn("shop: average", self.call(*self.morning(self.other))[1])
         self.assertTrue(self.mark.exists())
+
+    def remover(self):
+        """Put a stand-in in the place of the collector. Return the file that it writes."""
+        said = self.home / "collected"
+        path = self.home / "garbage.py"
+        path.write_text(
+            f"import sys\nopen({str(said)!r}, 'a').write(' '.join(sys.argv[1:]) + '\\n')"
+        )
+        self.enterContext(mock.patch.object(cost, "GARBAGE", path))
+        return said
+
+    def inside(self, *words):
+        """Run the program in this process. Return what it printed, and its refusal."""
+        own = {"HOME": str(self.home), "FACTORY_MACHINE": str(self.list)}
+        here = own | {"PATH": f"{self.home / 'bin'}{os.pathsep}{os.environ['PATH']}"}
+        out, error = io.StringIO(), ""
+        with (
+            mock.patch.dict(os.environ, here),
+            mock.patch.dict(cost.bounded.ENV, here),
+            mock.patch.object(sys, "argv", ["cost.py", *map(str, words)]),
+            contextlib.redirect_stdout(out),
+        ):
+            try:
+                cost.main()
+            except (SystemExit, cost.factory_settings.Refused) as refused:
+                error = str(refused)
+        return out.getvalue(), error
+
+    def asked(self, said):
+        return said.read_text().splitlines() if said.exists() else []
+
+    def test_after_the_report_the_collector_runs_once_for_each_project(self):
+        said = self.remover()
+        self.inside(1)
+        self.assertEqual(self.asked(said), [])
+        self.inside(*self.morning(self.shop))
+        tops = (self.shop, self.other)
+        self.assertEqual(
+            self.asked(said), [f"--settings {top}/project.toml remove" for top in tops]
+        )
+        self.inside(*self.morning(self.other))
+        self.assertEqual(len(self.asked(said)), 2)
+
+    def test_what_cannot_be_counted_or_reported_removes_nothing(self):
+        said, other = self.remover(), self.home / "gh/other"
+        kept = other.read_text()
+        other.unlink()
+        out, _ = self.inside(*self.morning(self.shop))
+        self.assertEqual(self.asked(said), [f"--settings {self.shop}/project.toml remove"])
+        self.assertRegex(out, r"(?m)^ *other: nothing was removed: .*GitHub did not answer")
+        self.mark.unlink()
+        said.unlink()
+        self.kept.write_text("torn")
+        _, error = self.inside(*self.morning(self.shop))
+        self.assertIn("the report failed. The garbage collector removed nothing", error)
+        self.assertEqual(self.asked(said), [])
+        other.write_text(kept)
+
+    def test_numbers_that_read_back_otherwise_remove_nothing_of_that_project(self):
+        said, real = self.remover(), cost.session_days.add
+        tree = self.shop / "trees/job"
+        day = str(datetime.datetime.now(datetime.UTC).date() - datetime.timedelta(days=1))
+        self.claude("a/one", claude("m", tree, day=day, output_tokens=5))
+
+        def torn(file, rows):
+            real(file, json.loads(json.dumps(list(rows)).replace('"output": 5', '"output": 4')))
+
+        with mock.patch.object(cost.session_days, "add", torn):
+            out, _ = self.inside(*self.morning(self.shop))
+        self.assertRegex(out, r"(?m)^ *shop: nothing was removed: what was written is not what was")
+        self.assertEqual(self.asked(said), [f"--settings {self.other}/project.toml remove"])
+
+    def test_a_collector_that_fails_is_told_and_the_report_stands(self):
+        self.remover()
+        cost.GARBAGE.write_text("import sys\nsys.exit('no such thing')")
+        out, error = self.inside(*self.morning(self.shop))
+        self.assertIn("shop: average", out)
+        self.assertRegex(out, r"(?m)^ *shop: .*no such thing")
+        self.assertEqual(error, "")
 
     def test_a_stranger_gets_no_report_and_leaves_no_mark(self):
         code, _, error = self.call(1, "--morning", self.home / "machine.toml")

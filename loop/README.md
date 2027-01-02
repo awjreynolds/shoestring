@@ -31,7 +31,7 @@ python3 -B CHECKOUT/loop/watch-dot.py --settings FILE
 | [receive-dot.py](receive-dot.py) | Puts a delivery of Dot on its own branch when it is exactly what Dot tested. It runs none of it |
 | [done.sh](done.sh), [last.sh](last.sh) | Print the last answers of the threads that a file names |
 
-What holds a start back: a file `PAUSE`, a base that starts with `HOLD` (write `HOLD: the reason. NEXT: the next step`) or is not ready, a subscription at its reserve, another job marked `cargo`, and for such a job less than 58 GiB of free disk. No number of workers does.
+What holds a start back: a file `PAUSE`, a base that starts with `HOLD` (write `HOLD: the reason. NEXT: the next step`) or is not ready, a subscription at its reserve, another job marked `cargo`, and for such a job less free disk than the limit in [disk.py](../disk.py), 50 GiB. Below that the build queue starts nothing either, what runs goes on, and the watcher tells the lead once to show the user the list of the [garbage collector](#garbage-collector). No number of workers holds a start back.
 
 `num` in `queue.json` is a number without a zero in front, as text or not. Any other one ends the round before a start.
 
@@ -139,7 +139,7 @@ A program that still lies elsewhere imports [rounds.py](rounds.py) from here, so
 | --- | --- |
 | [merge-when-green.py](merge-when-green.py) | Merges what the orchestrator approved at one exact commit into one base, once every check is green. Approved ones that are ready at the same time are tested and merged together. It joins the base into an approved branch that conflicts after a merge, and tidies up what a merged branch leaves |
 | [red_runs.py](red_runs.py) | Says why a hosted run is red. Repeats it once when only a time limit or a refused download stopped it |
-| [tidy.py](tidy.py) | Removes the folder of a merged pull request and its branch on GitHub, and settles its thread. Uncommitted or unmerged work stays, and so does the local branch |
+| [tidy.py](tidy.py) | Removes the folder of a merged pull request and its branch on GitHub, and settles its thread. Uncommitted or unmerged work stays, and so does the local branch. A pull request that was merged inside another one is tidied up too |
 | [join-push.sh](join-push.sh) | Joins the base into one branch, checks it and pushes. It calls `handover.py` in this folder |
 
 ```sh
@@ -192,7 +192,7 @@ A line may come twice, but none is lost. A join that was pushed is found again b
 | `[handover]`, may be absent | `check` runs on what a merge would give. Its last line is `REQUIRED CHECKS GREEN COMMIT` |
 | `[machines]`, may be absent | The long hosted runs: `workflow`, `title`, and under `needs` the suites of each base. `title` is the form of the name of a run, with groups for the suite and the commit, and it must allow the request at the end: `'NAME (\S+) ([0-9a-f]{40})(?: \S+)?'`. The program refuses another one when it starts |
 | `[red_runs]`, may be absent | `summaries` are checks that only repeat others. `missing_build` finds a missing build in a log |
-| `[tidy]`, may be absent | `disposable` lists folders from the top of a worktree whose ignored files may go with it after a merge |
+| `[tidy]`, may be absent | `disposable` lists folders from the top of a worktree whose ignored files may go with it after a merge. `[[tidy.caches]]` names a cache of builds for the [garbage collector](#garbage-collector) |
 
 A project with one branch and one check needs only this:
 
@@ -214,6 +214,62 @@ check_files = '\.github/.*'
 Without `always` it needs `check` under `[handover]`, since something must test a merge.
 
 [merge_faults.py](merge_faults.py) plants faults in a copy, one at a time, and names the test that catches each.
+
+## Garbage collector
+
+[garbage.py](garbage.py) lists what one project left behind, and removes what is past its time.
+
+```sh
+python3 -B CHECKOUT/loop/garbage.py --settings FILE
+python3 -B CHECKOUT/loop/garbage.py --settings FILE yes CODE
+```
+
+Without a word it only lists. Each line gives the kind, the size, the age, the place, and why it is garbage or why it stays. Below stand the totals and the code of the times. Nothing is removed before the user has seen the list and said yes: `yes CODE` keeps that. Other times or another `[tidy]` have another code, so they remove nothing before a new yes.
+
+| What | When it is garbage |
+| --- | --- |
+| Worktree of a merged pull request | At once. The merge program tidies it up once, and the collector tries again each day |
+| Worktree without a pull request | 7 days after the last sign of work: a file, a commit or its thread |
+| Session of Codex | 30 days after its last step, with its helpers, when each of its days is kept |
+| Cache of builds | Above its limit, the least recently used files first. What was used in the last day stays |
+
+### Numbers first, then remove
+
+It has no schedule of its own. The [cost report](../machine/README.md#what-a-merged-pull-request-costs) of each morning calls it as its last step, with the word `remove`. The report first counts each day and each session, writes the numbers and reads them back. When the report failed, a day is not counted or the numbers differ, nothing of that project is removed, and the report says so. Otherwise it gives one line: what went, how much room that made at most, and what could not go.
+
+### What it never touches
+
+- **Anything it cannot assign to the project.** Git says whose worktree it is, and the kept numbers say whose session it is. Other sessions of the user are not opened and not named. How many sessions of Codex lie there from before the first kept day, and how large they are, stands below the list: nobody counted them, so the user decides.
+- **Work that is nowhere else:** an uncommitted file, an ignored file that is no known build output, a commit that no branch or tag has. The local branch always stays.
+- **What somebody still needs:** a worktree that is locked, that an open pull request has or whose thread works, is pinned or is snoozed. Without a merge, one whose thread is not settled. The folder that the factory runs from. A session that ran the factory.
+- **What a gauge reads:** the newest logs of Codex and those of the last 7 days.
+- Briefs, reports, reviews, logs, evidence and the page of the lead.
+
+It looks at each thing again just before it removes it. A removal that broke off goes on the next time: first the deleted files come back, then the thing is judged like any other.
+
+### Who does the rest
+
+- **Threads of T3 Code:** T3 settles a thread itself after 7 quiet days or when its pull request is merged. Nothing deletes a thread. The action `runOnSettle` in the `t3.json` of a project can delete build output as soon as a thread settles.
+- **T3 Code can remove worktrees too**, in Settings under Worktrees. Leave that off: it does not wait for the numbers, and it does not ask which ignored files are build output.
+- **Sessions of Claude Code:** its own setting `cleanupPeriodDays` removes them, for all projects. Keep it at 30 or more, so that each day is counted before.
+- **Sessions of Codex:** the collector calls `codex delete` and never removes their files itself.
+
+### A cache of builds
+
+```toml
+[[tidy.caches]]
+folder = "/FULL/PATH/checkout/.lake/artifact-cache"
+most_gb = 40
+```
+
+The folder lies below `checkout`, Git ignores it, and no repository lies in it. Nothing goes while a build of the project runs, and no build starts meanwhile. A file that a worktree shares by a hard link frees its room only when that worktree goes too. A Mac notes a read only now and then, so "used" is mostly the last write.
+
+| Key | Used for |
+| --- | --- |
+| `repository`, `checkout`, `worktrees` under `[paths]` and `[train]` | As for the merge program |
+| `folder` under `[paths]` | The yes and the removals that have begun (`garbage.json`), and the lock |
+| `disposable` under `[tidy]` | As for the merge program |
+| `[[tidy.caches]]`, may be absent | `folder` is the cache, `most_gb` how large it may be |
 
 ## Long checks
 
