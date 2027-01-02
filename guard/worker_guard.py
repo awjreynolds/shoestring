@@ -14,7 +14,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from shell_words import flat, steps
+from shell_words import Reader, flat, steps
 
 LOG = ".config/shoestring/refusals.log"
 # The temporary folder of each user of a Mac. Programs keep theirs there under a name.
@@ -84,11 +84,15 @@ class Shell:
         return filled(known) if ":?" in text else known
 
     def default(self, text):
-        """Return the values of the default in `${NAME:-default}`."""
-        found = steps(text)
-        if not found:
-            return [""]
-        return self.texts(found[0][0]) if len(found) == len(found[0]) == 1 else [UNKNOWN]
+        """Return the values of the default in `${NAME:-default}`.
+
+        With quotes around it, a default of several words is one text. Without them each word is
+        a target. Nothing here tells which, so both count.
+        """
+        found = [word for words in Reader(text).group() for word in words]
+        if len(found) != 1:
+            found.append(Reader(text.replace('"', "")).double())
+        return [value for word in found for value in self.texts(word)]
 
     def printed(self, words):
         """Return what a command in `$(…)` prints, as far as its words say it."""
@@ -156,7 +160,8 @@ class Shell:
     def proved(self, words):
         """Take a variable as not empty after a test that fails when it is empty.
 
-        Without quotes `[ -n $D ]` and `[ -d $D ]` are true for an empty one.
+        Without quotes `[ -n $D ]` and `[ -d $D ]` are true for an empty one. With a default the
+        test may be about the default.
         """
         program, *rest = words
         flag = flat(rest[0]) if rest else ""
@@ -167,7 +172,7 @@ class Shell:
         pieces = [piece for piece in rest[-1] if piece != ("text", "")]
         name = VARIABLE.fullmatch(str(pieces[0][1])) if len(pieces) == 1 else None
         quoted = len(rest[-1]) > 1 or alone or flat(program) == "[["
-        if name and pieces[0][0] == "var" and quoted:
+        if name and not name[3] and pieces[0][0] == "var" and quoted:
             self.values[name[1]] = filled(self.value("var", f"${name[1]}"))
 
     def by_name(self, words):

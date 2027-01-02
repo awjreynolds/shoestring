@@ -400,15 +400,19 @@ def end(server):
 
 
 def state(row):
-    """Return the trust of a hook in the list of Codex, or "off" when it does not run."""
-    live = row["enabled"] and row["eventName"] == "preToolUse" and mac.covers_bash(row["matcher"])
-    return row["trustStatus"] if live else "off"
+    """Return the trust of a hook in the list of Codex, or why it guards nothing."""
+    if not row["enabled"] or row["eventName"] != "preToolUse":
+        return "off"
+    if row.get("async"):
+        return "async"
+    return row["trustStatus"] if mac.covers_bash(row["matcher"]) else "matcher"
 
 
 def trust(folder, command, program, arguments):
     """Return what Codex says about a hook of a worker, such as trusted or untrusted, or nothing.
 
-    It is "off" when the user switched the hook off, or when it does not look at shell commands.
+    It is "off" when the user switched the hook off, "async" when Codex does not wait for it, and
+    "matcher" when it does not look at shell commands.
 
     Codex gets the launch arguments of the worker, because the hook is one of them.
     """
@@ -476,6 +480,13 @@ def guarded(row, name, held):
     if said == "off":
         repair = f"{mac.trust_command(held, worker)}, then type /hooks and switch it on"
         return Need(name, MISSING, "the hook is switched off in Codex", repair)
+    place = f"{T3_PROVIDERS} > Launch arguments of {worker}, hooks.PreToolUse"
+    if said == "async":
+        text = "Codex does not wait for the hook, so it refuses nothing"
+        return Need(name, MISSING, text, f"{place}: take async out")
+    if said == "matcher":
+        repair = f'{place}: matcher="Bash"'
+        return Need(name, MISSING, "the matcher of the hook leaves shell commands out", repair)
     if said != "trusted":
         return Need(name, UNKNOWN, "Codex does not say whether it trusts it", repair)
     return Need(name, OK, "the hook calls it")

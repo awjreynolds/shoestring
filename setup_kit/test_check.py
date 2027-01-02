@@ -122,9 +122,24 @@ class AllThere(OnAMac):
         self.assert_need("worker guard of Codex", "cannot tell", "does not say")
 
     def test_a_trusted_hook_that_does_not_run_is_not_ok(self):
-        for more in ({"enabled": False}, {"matcher": "Read"}):
-            self.mac.trusts("trusted", **more)
-            self.assert_need("worker guard of Codex", "missing", "switched off", "switch it on")
+        name = "worker guard of Codex"
+        self.mac.trusts("trusted", enabled=False)
+        self.assert_need(name, "missing", "switched off", "switch it on")
+        self.mac.trusts("trusted", matcher="Read")
+        repair = 'Launch arguments of codexWorker, hooks.PreToolUse: matcher="Bash"'
+        self.assert_need(name, "missing", "matcher of the hook leaves shell commands out", repair)
+
+    def test_a_hook_that_codex_does_not_wait_for_is_no_guard(self):
+        name = "worker guard of Codex"
+        self.mac.trusts("trusted", **{"async": True})
+        self.assert_need(
+            name,
+            "missing",
+            "does not wait for the hook",
+            "codexWorker, hooks.PreToolUse: take async out",
+        )
+        self.mac.trusts("trusted", **{"async": False})
+        self.assert_need(name, "ok", "calls it")
 
     def claude_hook(self, change):
         """Change the group of the hook in the settings of the Claude worker."""
@@ -145,6 +160,10 @@ class AllThere(OnAMac):
         self.claude_hook(lambda found, _: found.update(disableAllHooks=True))
         self.assert_need(name, "missing", "before each shell command")
         self.claude_hook(lambda found, _: found.pop("disableAllHooks"))
+        for key in ("async", "asyncRewake"):
+            for on, state in ((True, "missing"), (False, "ok")):
+                self.claude_hook(lambda _, group, to={key: on}: group["hooks"][0].update(to))
+                self.assert_need(name, state, "calls it")
         self.claude_hook(lambda _, group: group["hooks"][0].update({"if": "Bash(git *)"}))
         self.assert_need(name, "missing", "before each shell command")
 

@@ -263,9 +263,12 @@ def hook_commands(found):
         if covers_bash(group.get("matcher"))
         for call in group["hooks"]
     ]
-    # A call with `if` runs for some commands only.
+    # A call with `if` runs for some commands only. One in the background refuses none.
     commands = [
-        call.get("command") for call in calls if isinstance(call, dict) and "if" not in call
+        call.get("command")
+        for call in calls
+        if isinstance(call, dict) and "if" not in call
+        if not (call.get("async") or call.get("asyncRewake"))
     ]
     return [text for text in commands if isinstance(text, str)]
 

@@ -127,9 +127,17 @@ class Rules(Worker):
         for none in (
             'test -z "$D"', '[ -z "$D" ]', '[ ! -n "$D" ]', '[ -n "$D/x" ]', "[ -n $D ]",
             "[ -d $D ]", '[ "$D" = "" ]', '[ -n "$E" ]', "[ ]", 'case "$D" in',
+            '[ -n "${D:-build}" ]',
         ):  # fmt: skip
             self.all_give("rm variable", f'D=; {none} && rm -rf "$D"')
         self.all_give("rm outside", 'D=; test -z "$D" && rm -rf "$D/"')
+
+    def test_a_test_of_a_default_proves_nothing_about_the_variable(self):
+        self.all_give(
+            "rm outside",
+            'D=; [ -d "${D:-/tmp}" ] && rm -rf "$D/cache"',
+            'D=; [ -n "${D:-build}" ] && rm -rf "$D/"',
+        )
 
     def test_a_default_is_one_of_the_values(self):
         self.all_give(
@@ -149,6 +157,32 @@ class Rules(Worker):
             "OUT=../peer; rm -rf ${OUT:-build}",
         )
         self.all_give("rm variable", 'rm -rf "${NOWHERE_SET:-}"')
+
+    def test_a_variable_that_may_still_be_empty(self):
+        self.all_give(
+            "rm outside",
+            'if [ -d dist ]; then D=dist; fi; rm -rf "${D:-}/cache"',
+            '[ x ] && D=build; rm -rf "${D:-../peer}"',
+            '[ "$D" != "" ] || rm -rf "$D/cache"',
+        )
+        self.all_give("rm wildcard", '[ -z "$D" ] || echo "$D"; rm -rf "/tmp/$D"/*')
+
+    def test_a_default_of_several_words(self):
+        self.all_give(
+            "rm outside",
+            'rm -rf "${NOWHERE_SET:-$HOME/Library/Application Support}/demo"',
+            'rm -rf "${NOWHERE_SET:-../old build}/dist"',
+            'rm -rf "${NOWHERE_SET:-../R&D}/dist"',
+            'rm -rf "${NOWHERE_SET:-"$HOME/old build"}/dist"',
+            'rm -rf "${NOWHERE_SET:-$(pwd)/../peer}/dist"',
+            "rm -rf ${NOWHERE_SET:-build ../peer}",
+        )
+        self.all_give(
+            "",
+            'rm -rf "${NOWHERE_SET:-my build}/dist"',
+            'rm -rf "${NOWHERE_SET:-$PWD/my build}/dist"',
+            'rm -rf "${NOWHERE_SET:-$(pwd)/build}/dist"',
+        )
 
     def test_each_word_of_a_brace_counts(self):
         self.all_give(
