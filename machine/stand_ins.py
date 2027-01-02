@@ -1,12 +1,14 @@
 """A private machine for the tests: its own slots, settings, projects and alarm.
 
 sysctl, ps, vm_stat, top and osascript are stand-ins that print a file, so no test needs a
-full memory. The limit of one job is 300 MB. Outside macOS /proc answers the two questions about the memory of a process.
+full memory. The limit of one job is 300 MB. Outside macOS /proc answers the question about the
+memory of a process.
 """
 
 import fcntl
 import importlib.util
 import os
+import re
 import select
 import shutil
 import signal
@@ -19,6 +21,8 @@ import types
 import unittest
 import uuid
 from pathlib import Path
+
+import keeper
 
 HERE = Path(__file__).resolve().parent
 sys.path.append(str(HERE.parent))
@@ -38,19 +42,6 @@ if __name__ == "__main__":
 """
 
 
-def proc_members(group):
-    """Return the processes of a group, as Linux tells them."""
-    found = []
-    for stat in Path("/proc").glob("[0-9]*/stat"):
-        try:
-            fields = stat.read_text().rpartition(")")[2].split()
-        except OSError:
-            continue
-        if int(fields[2]) == group:
-            found.append(int(stat.parent.name))
-    return found
-
-
 def proc_footprint(pid):
     """Return the memory of a process, or 0 for one of another user, as macOS does."""
     try:
@@ -59,6 +50,10 @@ def proc_footprint(pid):
         return int(Path(f"/proc/{pid}/statm").read_text().split()[1]) * os.sysconf("SC_PAGE_SIZE")
     except OSError:
         return 0
+
+
+if sys.platform != "darwin":
+    keeper.footprint = proc_footprint
 
 
 def load_file(name):
@@ -82,9 +77,6 @@ def load():
 
     heavy.time = types.SimpleNamespace(**(vars(time) | {"sleep": pause}))
     heavy.JOB_LIMIT = 300 * 2**20
-    if sys.platform != "darwin":
-        heavy.group_members, heavy.footprint = proc_members, proc_footprint
-        heavy.name_of = lambda pid: f"process {pid}"
     return heavy
 
 
@@ -113,8 +105,8 @@ def load_line():
 def load_with_keeper(place, line):
     """Return heavy.py with a keeper that does LINE just before the line that begins with PLACE."""
     heavy = load()
-    before, after = heavy.KEEPER.split(f"\n    {place}")
-    heavy.KEEPER = f"{before}\n    {line}\n    {place}{after}"
+    before, indent, after = re.split(rf"\n( +){re.escape(place)}", heavy.KEEPER)
+    heavy.KEEPER = f"{before}\n{indent}{line}\n{indent}{place}{after}"
     return heavy
 
 

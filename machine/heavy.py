@@ -31,12 +31,10 @@ Every heavy command goes through this program. Never start one beside it.
 """
 
 import contextlib
-import ctypes
 import fcntl
 import functools
 import json
 import os
-import select
 import signal
 import socket
 import stat
@@ -47,8 +45,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import shares
-from capacity import START_LEVEL, memory_left
-from keeper import footprint, group_members, libproc
+from capacity import START_LEVEL
+from keeper import GIGABYTE, end, memory_left, signal_group
 from shares import alive
 
 import safe_write
@@ -56,7 +54,6 @@ import safe_write
 # Another program that loads this one keeps its own words.
 FILE = shares.named(sys.argv if __name__ == "__main__" else [])
 SETTINGS = shares.read(FILE)
-GIGABYTE = 2**30
 JOB_GB = 14
 JOB_LIMIT = SETTINGS["queue"].get("job_gb", JOB_GB) * GIGABYTE
 FLOOR_LEVEL = 15
@@ -84,6 +81,12 @@ KEEPER_GONE = "Somebody ended the program that holds the slot of this command."
 KEEPER = Path(__file__).resolve().with_name("keeper.py").read_text()
 FIRST = DIRECTORY / "FIRST"
 TURN = DIRECTORY / "turn"
+
+
+def say_at_end(text):
+    """Say something after the command. Without a reader the clean-up and the record go on."""
+    with contextlib.suppress(OSError):
+        os.write(2, f"heavy: {text}\n".encode())
 
 
 @functools.cache
@@ -180,68 +183,6 @@ def room_for_job():
         return False
 
 
-def name_of(pid):
-    name = ctypes.create_string_buffer(64)
-    libproc().proc_name(pid, name, len(name))
-    return name.value.decode("utf-8", "replace") or "ended"
-
-
-def measure(group):
-    """Total memory of the job, and its processes from the largest down."""
-    sizes = sorted(((footprint(pid), pid) for pid in group_members(group)), reverse=True)
-    return sum(size for size, _ in sizes), sizes
-
-
-def refusal(held, sizes):
-    """Why the job must stop now, or None."""
-    if held > JOB_LIMIT:
-        largest = ", ".join(f"{name_of(pid)} {size / GIGABYTE:.1f} GB" for size, pid in sizes[:4])
-        return (
-            f"This command and its children held {held / GIGABYTE:.1f} GB; the limit is "
-            f"{JOB_LIMIT / GIGABYTE:.0f} GB. Largest: {largest}. Do not run it again "
-            "unchanged: find what keeps the memory, or run fewer processes at once."
-        )
-    for attempt in range(3):
-        try:
-            level = memory_left()
-            break
-        except (OSError, ValueError, subprocess.SubprocessError) as error:
-            if attempt == 2:
-                return (
-                    f"No valid memory reading in three tries. Check sysctl before retrying: {error}"
-                )
-            time.sleep(0.1)
-    if level < FLOOR_LEVEL:
-        return (
-            f"Only {level}% of the machine's memory is left, while this command held "
-            f"{held / GIGABYTE:.1f} GB. Other commands or programs outside the queue use the rest. "
-            "Tell the lead, and do not start it again until the lead answers."
-        )
-    return None
-
-
-def signal_group(group, number):
-    try:
-        os.killpg(group, number)
-    except (ProcessLookupError, PermissionError):
-        return
-
-
-def stop(job):
-    """End every process of the job: ask first, then force whatever is left. Return after the last.
-
-    The caller holds the slot until then, also when the keeper is gone.
-    """
-    signal_group(job.pid, signal.SIGTERM)
-    deadline = time.monotonic() + 5
-    while time.monotonic() < deadline and group_members(job.pid):
-        time.sleep(0.2)
-    signal_group(job.pid, signal.SIGKILL)
-    job.line()
-    while shares.answers(os.killpg, job.pid):
-        time.sleep(0.1)
-
-
 def job_input():
     """Empty input in place of an open socket: a command that reads it would never end."""
     return subprocess.DEVNULL if stat.S_ISSOCK(os.fstat(0).st_mode) else None
@@ -269,7 +210,8 @@ class Job:
             )
         self.answers = channel.makefile("rb", buffering=0)
         with contextlib.suppress(OSError):
-            order = {"command": command, "words": words, "limit": JOB_LIMIT}
+            order = {"command": command, "words": words}
+            order |= {"limit": JOB_LIMIT, "floor": FLOOR_LEVEL}
             channel.sendall(json.dumps(order).encode() + b"\n")
         channel.close()
         group = self.line()
@@ -283,35 +225,30 @@ class Job:
         """Send a stop request to the command, or keep it until the command has a group."""
         if self.pid is None:
             self.requests.append(number)
-        else:
+        elif self.keeper.poll() is None:
             signal_group(self.pid, number)
 
-    def line(self, seconds=None):
-        """Return the next answer of the keeper, "" when it is gone, or None after SECONDS."""
-        ready, _, _ = select.select([self.answers], [], [], seconds)
+    def line(self):
+        """Wait for the next answer of the keeper. Return "" when the keeper is gone."""
         try:
-            return self.answers.readline().decode().strip() if ready else None
+            return self.answers.readline().decode().strip()
         except ConnectionError:
             return ""
 
 
-def guard(job):
-    """Watch the memory of the job until it ends. Return its exit code and its peak memory."""
-    peak = 0
-    while True:
-        code = job.line(1)
-        if code:
-            return int(code), peak
-        if code is None:
-            held, sizes = measure(job.pid)
-            peak = max(peak, held)
-            reason, code = refusal(held, sizes), 75
-        else:
-            reason, code = KEEPER_GONE, 1
-        if reason:
-            print(f"heavy: stopped. {reason}", file=sys.stderr, flush=True)
-            stop(job)
-            return code, peak
+def result(job):
+    """Wait for the end of the job and say why it was stopped. Return its exit code and its peak."""
+    stopped = 0
+    while said := job.line():
+        answer = json.loads(said)
+        if isinstance(answer, list):
+            code, peak = answer
+            return stopped or code, peak
+        say_at_end(f"stopped. {answer}")
+        stopped = 75
+    end(job.pid)
+    say_at_end(f"stopped. {KEEPER_GONE}")
+    return stopped or 1, 0
 
 
 def refuse(fault):
@@ -522,17 +459,15 @@ def hand_over(slot, job, code):
     try:
         ended = job.keeper.wait(LEFT_PATIENCE)
     except subprocess.TimeoutExpired:
-        print(
-            f"heavy: the command left processes behind in the group {job.pid}. Slot "
-            f"{slot_number(slot)} stays taken until they end.",
-            file=sys.stderr,
-            flush=True,
+        say_at_end(
+            f"the command left processes behind in the group {job.pid}. Slot "
+            f"{slot_number(slot)} stays taken until they end."
         )
         return code
     if ended == 0 or not shares.answers(os.killpg, job.pid):
         return code
-    print(f"heavy: stopped. {KEEPER_GONE}", file=sys.stderr, flush=True)
-    stop(job)
+    end(job.pid)
+    say_at_end(f"stopped. {KEEPER_GONE}")
     return code or 1
 
 
@@ -543,7 +478,7 @@ def main():
     command = ["nice", "-n", "5", *sys.argv[1:]]
     slot, job = acquire(command)
     with slot:
-        code, peak = guard(job)
+        code, peak = result(job)
         ran = time.monotonic() - job.started
         code = hand_over(slot, job, code)
     command = " ".join(sys.argv[1:])[-160:].replace("\n", " ")
