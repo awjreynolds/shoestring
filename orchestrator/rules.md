@@ -114,12 +114,12 @@ Only about money, publishing, live systems, a deletion of what you did not make,
 
 INBOX is `python3 -B FACTORY/inbox.py`. `INBOX ask --help` names the words.
 
-- Each question is one `INBOX ask`. Its `--about` tells a user who forgot the matter what it is and why you ask now. Show what it prints in your chat, in no other words. When it cannot write, say so once and run the same command again at the next event. Do not ask in the chat in its place.
+- Each question is one `INBOX ask`. Its `--about` tells a user who forgot the matter what it is and why you ask now. Show a new card in your chat as it is, in no other words. When it cannot write, say so once and run the same command again at the next event. Do not ask in the chat in its place.
 - An order of the user that you do not finish in this turn: first `ask` with the action `reply` and the user's words, then the work.
 - Before a job whose result is a question or a thing to look at: `INBOX room`. "No room": start only work that needs no answer. Build first and ask after: the thing to decide on is a green, reviewed request that is not merged.
 - `INBOX mine FILE` at every start, in the hourly check, and before work that builds on an open ask. All other work goes on.
-- Before you act on a reply: `read`, look whether the live target is still that of the revision and the effect is not there yet, act, `done`.
-- The inbox allows nothing. For `merge`, `publish`, `release`, `pay`, `delete`, `message`, `allow` and `direction` a yes is only what the user types in your own chat. Record it with `INBOX answer`, then write the grant or the approval. A bare yes with two such asks open: ask which.
+- The order, for each reply: `INBOX answer` when it came in your chat, `read` of the same revision, look whether the live target is still that one and the effect is not there yet, only then the grant or the approval, act, `done`. When one of these ends with a code that is not 0, stop there.
+- The inbox allows nothing. For `merge`, `publish`, `release`, `pay`, `delete`, `message`, `allow` and `direction` a yes is only what the user types in your own chat. A bare yes with two such asks open: ask which.
 
 ## Finish
 

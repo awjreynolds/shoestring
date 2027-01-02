@@ -162,7 +162,8 @@ class Overview(World):
 
     def asked(self, project, *words):
         terms = ("--about", "A door.", "--title", "Red or blue?", "--advice", "x", "--waiting", "x")
-        code, _, error = self.call("inbox.py", "ask", project, "job", *words, *terms)
+        more = () if "--sealed" in words else terms
+        code, _, error = self.call("inbox.py", "ask", project, "job", *words, *more)
         self.assertEqual(code, 0, error)
 
     def waits(self):

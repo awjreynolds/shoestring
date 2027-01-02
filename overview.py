@@ -244,7 +244,7 @@ def waiting(projects):
         return
     for one in projects:
         try:
-            count = 0 if one.why else len(inbox.by_hand(one.name, one.folder, asks))
+            count = 0 if one.why else len(inbox.by_hand(one, asks)[0])
             text = f"{count} questions by hand: inbox.py import {one.name}" if count else ""
         except (OSError, ValueError) as error:
             text = f"decisions.md cannot be read: {project_list.reason(error)}"
