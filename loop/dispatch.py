@@ -372,7 +372,7 @@ def main():
         show_paths()
         return
     may_start()
-    rounds.begin(LOCK)
+    rounds.begin(LOCK, log)
     log("dispatcher started")
     late = False
     while True:

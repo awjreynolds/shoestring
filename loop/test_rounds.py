@@ -69,6 +69,22 @@ Path.exists = seen
 print(sorted(rounds.stop().values()), exists(path))
 """
 
+# A program whose starter is gone before it begins, as with launchd: its parent is process 1.
+ORPHAN = """import os, sys, time
+sys.path.insert(0, {code!r})
+if os.fork():
+    os._exit(0)
+while os.getppid() != 1:
+    time.sleep(0.01)
+from pathlib import Path
+import rounds
+state, parent = Path({state!r}), os.getppid()
+rounds.begin(state / "orphan.lock")
+for _ in range(20):
+    rounds.rest(0.01)
+(state / "orphan").write_text(f"20 rounds under {{parent}}")
+"""
+
 
 class Rounds(World):
     def setUp(self):
@@ -164,6 +180,12 @@ class Rounds(World):
         code = ASKED.format(code=str(self.code), path=str(path))
         said = self.call("-c", code)
         self.assertEqual(said, (0, "['stream.py (reads no request)'] False\n", ""))
+
+    def test_a_program_that_never_had_a_session_goes_on(self):
+        code = ORPHAN.format(code=str(self.code), state=str(self.state))
+        # Its outputs close with the program itself, not with its starter.
+        self.assertEqual(self.call("-c", code), (0, "", ""))
+        self.assertEqual((self.state / "orphan").read_text(), "20 rounds under 1")
 
     def test_a_second_program_is_refused_and_names_the_first(self):
         for program, words in LOOP.items():

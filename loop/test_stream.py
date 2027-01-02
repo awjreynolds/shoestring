@@ -22,7 +22,7 @@ SOURCE = Path(__file__).resolve().parent
 sys.path.append(str(SOURCE.parent / "orchestrator"))
 from git_for_tests import INIT
 from stand_ins import THREAD, Mac
-from world import PATIENCE, waited_for
+from world import PATIENCE, Session, is_free, waited_for
 
 A, B = "a" * 40, "b" * 40
 PULSE = """import json, os, sys
@@ -50,6 +50,11 @@ stream.POLL, stream.HEALTH_SECONDS, stream.PATIENCE = 0.05, 0, {patience}
 def at(point):
     if point and point == {kill!r}:
         os.kill(os.getpid(), 9)
+    if point and {kill!r} == f"its session, {{point}}":
+        session = os.getppid()
+        os.kill(session, 9)
+        while os.getppid() == session:
+            stream_tools.time.sleep(0.01)
 save, look, hosted = stream.Watcher.save, stream.Watcher.look, stream.Watcher.hosted
 def saving(self):
     found = bool(self.place["outbox"])
@@ -63,6 +68,11 @@ def asking(self):
     hosted(self)
     at("after the first runs")
 stream.Watcher.told, stream.Watcher.save = False, saving
+question = stream.watch.open_hosted
+def questioned():
+    at("asked")
+    return question()
+stream.watch.open_hosted = questioned
 stream.Watcher.look, stream.Watcher.hosted = looking, asking
 write = stream.write
 def writing(path, table):
@@ -1674,6 +1684,41 @@ class Small(Machine):
             self.assertEqual(child.communicate(timeout=PATIENCE), wanted)
         after = {path: path.stat().st_mtime_ns for path in self.top.rglob("*")}
         self.assertEqual(after, before)
+
+
+class Lost(Machine):
+    """A watcher whose session is killed."""
+
+    def session(self, own, **more):
+        """Start the watcher of a project from a session of its own."""
+
+        def python(*words):
+            return Session(self, sys.executable, "-B", *words, cwd=self.top)
+
+        with mock.patch.object(self, "python", python):
+            return own.start(**more)
+
+    def ended(self, own, session, times=1):
+        self.until(lambda: not session.lives())
+        self.assertTrue(is_free(own.here / "watch.lock"))
+        self.assertEqual(own.quiet().count("the session that started it is gone"), times)
+
+    def test_it_ends_with_the_session_that_started_it(self):
+        own = Project(self, "one")
+        session = self.session(own)
+        self.until(lambda: own.looks() > 1)
+        self.assertFalse(is_free(own.here / "watch.lock"))
+        session.kill()
+        self.ended(own, session)
+
+    def test_an_event_that_its_session_cannot_hear_is_kept_for_the_next_one(self):
+        own = Project(self, "one")
+        own.silent()
+        for number, point in enumerate(("found", "asked"), 1):
+            with self.subTest(point):
+                own.world(f"- NEEDS LEAD 9{number}: ready")
+                self.ended(own, self.session(own, kill=f"its session, {point}"), times=number)
+                self.assertIn(f"NEEDS LEAD 9{number}: ready", own.told())
 
 
 class TwoProjects(Machine):

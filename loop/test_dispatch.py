@@ -14,7 +14,7 @@ from pathlib import Path
 
 import job_rows
 from project import PLAN, DispatchProject, Project, load
-from world import PATIENCE
+from world import PATIENCE, Session, is_free
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -492,6 +492,19 @@ class Starts(Case):
         self.assertEqual((child.communicate(timeout=PATIENCE), child.returncode), (QUIET, 0))
         self.assertTrue((self.one.state / "dispatch-round").exists())
         self.assertEqual(self.one.journal(child), ["listens", "stop", "ended"])
+
+    def test_it_ends_with_the_session_that_started_it(self):
+        self.one.queue()
+        words = [self.one.programs / "dispatch.py", "--settings", self.one.settings]
+        environ = self.one.environment({})
+        session = Session(self, sys.executable, "-B", *words, env=environ, cwd=self.one.top)
+        self.one.until((self.one.state / "dispatch-round").exists)
+        self.assertFalse(is_free(self.one.state / "dispatch.lock"))
+        session.kill()
+        self.one.until(lambda: not session.lives())
+        self.assertTrue(is_free(self.one.state / "dispatch.lock"))
+        log = (self.one.state / "dispatch.log").read_text()
+        self.assertEqual(log.count("the session that started it is gone"), 1)
 
 
 class Choices(Case):

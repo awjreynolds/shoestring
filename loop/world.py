@@ -1,7 +1,9 @@
 """For the tests: a private factory with its own checkout, state and stand-in programs."""
 
+import fcntl
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -51,12 +53,59 @@ sys.argv = [{program!r}]
 {more}
 runpy.run_path({program!r}, run_name="__main__")
 """
+# It stands for the session of a lead: it starts a program, says its number and waits for its end.
+SESSION = """import subprocess, sys
+child = subprocess.Popen(sys.argv[1:], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+print(child.pid, flush=True)
+child.wait()
+"""
 LOOP = {
     "dispatch.py": (),
     "merge-when-green.py": ("run",),
     "stream.py": ("--once",),
     "watch-dot.py": (),
 }
+
+
+class Session:
+    """A session that starts a program with these words, and can be killed without a warning.
+
+    `more` goes to the start of the session.
+    """
+
+    def __init__(self, test, *words, **more):
+        command = [sys.executable, "-B", "-c", SESSION, *map(str, words)]
+        self.parent = subprocess.Popen(command, stdout=subprocess.PIPE, text=True, **more)
+        test.addCleanup(self.end)
+        self.pid = int(self.parent.stdout.readline())
+
+    def kill(self):
+        self.parent.kill()
+        self.parent.wait()
+        self.parent.stdout.close()
+
+    def lives(self):
+        """Say whether the program still runs. It is no child of the test."""
+        done = subprocess.run(
+            ["ps", "-o", "stat=", "-p", str(self.pid)], capture_output=True, text=True, check=False
+        )
+        return bool(done.stdout.strip()) and not done.stdout.strip().startswith("Z")
+
+    def end(self):
+        """End both. The number of the program counts only while it runs."""
+        if self.lives():
+            os.kill(self.pid, signal.SIGKILL)
+        self.kill()
+
+
+def is_free(lock):
+    """Say whether nobody holds the lock of a program."""
+    with lock.open("a") as file:
+        try:
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+    return True
 
 
 def waited_for(check):

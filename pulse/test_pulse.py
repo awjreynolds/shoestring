@@ -278,7 +278,10 @@ class Workers(Factory):
         self.says["fuel"]["states"]["claudeAgent"] = "reserve"
         self.says["fuel"]["waiting"] = ["claudeAgent"]
         self.expect("Claude", "EMPTY", "fuel on hold")
-        self.assertNotIn("reset", self.lane("Claude")["text"])
+        text = self.lane("Claude")["text"]
+        self.assertNotIn("reset", text)
+        # Without the folder the gauge answers for the folder of the reader, another project.
+        self.assertIn(f"delegation/fuel.py --folder {self.root}` tells which", text)
 
     def test_unreadable(self):
         self.broken["threads"] = "no server\n"

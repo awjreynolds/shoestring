@@ -341,7 +341,7 @@ def advance(pull, commit):
 def starts():
     """Return the commands of the programs that were asked to end."""
     commands = [child["command"] for child in rounds.LEAD.get("children", [])]
-    own = [f"  {shlex.join(words)}" for words in commands if rounds.program(" ".join(words))]
+    own = [f"  exec {shlex.join(words)}" for words in commands if rounds.program(" ".join(words))]
     return ["START AGAIN, each as a background task:", *own] if own else []
 
 

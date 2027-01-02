@@ -831,16 +831,16 @@ class Watcher:
             if not self.place["outbox"]:
                 rounds.rest(POLL)
         merged = ", ".join(f"#{pull}" for pull in self.place["merged"])
-        print(
-            "\n".join(
-                [
-                    *self.place["outbox"],
-                    *([f"ALSO merged into {watch.WORK_BRANCH}: {merged}"] if merged else []),
-                    *watch.open_hosted(),
-                ]
-            ),
-            flush=True,
+        text = "\n".join(
+            [
+                *self.place["outbox"],
+                *([f"ALSO merged into {watch.WORK_BRANCH}: {merged}"] if merged else []),
+                *watch.open_hosted(),
+            ]
         )
+        # Nobody would hear it: the next session gets it. The question above can take seconds.
+        rounds.with_session()
+        print(text, flush=True)
         self.place["outbox"], self.place["merged"] = [], []
         self.save()
         rounds.between()
@@ -903,7 +903,7 @@ def main():
         name_step(words[1].lstrip("#"), words[2])
         return
     may_start()
-    rounds.begin(LOCK)
+    rounds.begin(LOCK, lambda why: hold("stream.py", why))
     watcher = Watcher()
     watcher.next()
     while not words:
