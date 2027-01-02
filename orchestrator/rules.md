@@ -114,6 +114,8 @@ Only about money, publishing, live systems, a deletion of what you did not make,
 INBOX is `python3 -B FACTORY/inbox.py`. `INBOX ask --help` names the words.
 
 - Each question is one `INBOX ask`. Its `--about` tells a user who forgot the matter what it is and why you ask now. Show a new card in your chat as it is, in no other words. One that is held back has no card yet. When it cannot write, say so once and run the same command again at the next event. Do not ask in the chat in its place.
+- Ask as the orchestrator. Give the session name the user sees with `--chat "Claude: NAME"` or `--chat "Codex: NAME"`. Omit the option if you do not know the name. Never name a worker or give a session link.
+- For a visual question, show the real picture. For a change, show before and after. Draw a diagram at least 2000 pixels wide when parts affect each other. For a plain yes or no, omit pictures. Give each PNG or JPEG as a separate `--evidence` path in the state folder of this project, at most two. Use a new file name for each change.
 - What may not stand in that list, such as a secret, ask in your own chat only, without the inbox.
 - An order of the user that you do not finish in this turn: first `ask` with the action `reply` and the user's words, then the work.
 - Before a job whose result is a question or a thing to look at: `INBOX room`. "No room": start only work that needs no answer. Build first and ask after: the thing to decide on is a green, reviewed request that is not merged.

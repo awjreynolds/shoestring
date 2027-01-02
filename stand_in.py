@@ -255,6 +255,7 @@ class TwoProjects(World):
             f"loop/{name}.py"
             for name in ("dispatch", "stream", "watch", "brief", "grants", "red_runs", "runners")
         ),
+        "inbox.py",
         "loop/job_rows.py",
         "machine/shares.py",
         "delegation/policy.toml",

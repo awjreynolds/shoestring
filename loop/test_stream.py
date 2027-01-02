@@ -63,6 +63,7 @@ def saving(self):
     save(self)
 def looking(self):
     at("before the first look")
+    assert {kill!r} != "local only", "the inbox check asked T3"
     look(self)
 def asking(self):
     hosted(self)
@@ -70,6 +71,7 @@ def asking(self):
 stream.Watcher.told, stream.Watcher.save = False, saving
 question = stream.watch.open_hosted
 def questioned():
+    assert {kill!r} != "local only", "the inbox check asked GitHub"
     at("asked")
     return question()
 stream.watch.open_hosted = questioned
@@ -349,11 +351,21 @@ class Machine(unittest.TestCase):
             "job_rows.py",
         ):
             shutil.copy(SOURCE / name, self.code)
-        for name in ("disk.py", "factory_settings.py", "safe_write.py"):
+        for name in (
+            "disk.py",
+            "factory_settings.py",
+            "safe_write.py",
+            "inbox.py",
+            "project_list.py",
+            "checkout.py",
+        ):
             shutil.copy(SOURCE.parent / name, self.code.parent)
         (self.code / "usage.py").write_text("print('now 5.0% after 1 h')")
         (self.code / "archive.py").write_text("")
         self.pulse().write_text(PULSE)
+        self.machine = self.top / "machine.toml"
+        self.machine.touch()
+        self.enterContext(mock.patch.dict(os.environ, FACTORY_MACHINE=str(self.machine)))
 
     def until(self, check):
         end = time.time() + PATIENCE
@@ -420,6 +432,60 @@ class Stream(Machine):
         first = self.looking()
         first.kill()
         self.assertEqual(first.communicate(), ("", ""))
+
+    def test_only_new_unread_words_wake_their_own_session(self):
+        other = Project(self, "other")
+        for project in (self.own, other):
+            with self.machine.open("a") as out:
+                print(
+                    f'[[projects]]\nname = "{project.root.name}"\ncheckout = "{project.root}"',
+                    file=out,
+                )
+                print(f'settings = "{project.settings}"\nslots = 0', file=out)
+
+        def say(*words):
+            child = self.python(self.code.parent / "inbox.py", *words)
+            out, error = child.communicate(timeout=PATIENCE)
+            self.assertEqual(child.returncode, 0, out + error)
+
+        for name in ("project", "other"):
+            say(
+                "ask",
+                name,
+                "shop",
+                "look",
+                "front",
+                "--title",
+                "Large enough?",
+                "--about",
+                "The shop",
+                "--waiting",
+                "The sign",
+                "--advice",
+                "Larger",
+            )
+        self.silent()
+        say("answer", "other-1", "1", "yes", "--via", "page")
+        self.silent()
+        say("talk", "project-1", "1", "--via", "page", "--words", "Which shop?")
+        text = self.told(kill="local only")
+        self.assertIn("project-1", text)
+        self.assertNotIn("other-1", text)
+        self.assertNotIn("Which shop?", text)
+        self.silent()
+        say("read", "project-1", "1")
+        self.silent()
+        say("answer", "project-1", "1", "no", "--via", "page")
+        self.assertIn("project-1", self.told())
+        self.silent()
+        place = self.here / "watch-place.json"
+        data = json.loads(place.read_text())
+        data["inbox"]["project-1"][1] -= 3600
+        place.write_text(json.dumps(data))
+        self.assertIn("project-1", self.told())
+        say("read", "project-1", "1")
+        self.silent()
+        self.assertEqual(json.loads(place.read_text())["inbox"], {})
 
     def test_a_foreign_thread_never_supplies_its_last_message(self):
         self.world(threads=[thread(1, "completed", projectId="other")])
@@ -1673,7 +1739,7 @@ class Small(Machine):
             *(own.root / name for name in ("", "goal.md", "slots/CLOSED", "slots/WORK")),
             *(own.root / "slots" / name for name in ("MEMORY-NOTICE", "MEMORY-GROWTH")),
             *(self.code / name for name in ("usage.py", "archive.py")),
-            *(own.mark, own.settings, self.pulse()),
+            *(own.mark, own.settings, self.pulse(), self.machine, self.top / "inbox.json"),
         ]
         lines = [f"read {path}" for path in reads] + [f"write {p}" for p in [*writes, own.rounds]]
         wanted = "\n".join(sorted(lines)) + "\n", ""

@@ -34,6 +34,7 @@ import red_runs
 import rounds
 import watch
 
+import inbox
 import safe_write
 
 FOLDER = watch.FOLDER
@@ -59,6 +60,8 @@ WRITES = [
     rounds.FOLDER,
 ]
 POLL = 60
+INBOX_POLL = 15
+UNREAD = "Unread in HotL: "
 HEALTH_SECONDS = 300
 PATIENCE = 600
 IDLE_SECONDS = 1800
@@ -93,6 +96,7 @@ EMPTY = {
     "hosted": None,
     "problems": {},
     "idle": {},
+    "inbox": {},
     "merged": [],
     "outbox": [],
     "said": 0,
@@ -820,24 +824,58 @@ class Watcher:
         if first:
             self.save()
 
+    def replies(self):
+        """Report new words once, then remind the lead after a long pause, even across starts."""
+        settings = watch.factory_settings.chosen()
+        try:
+            asks = [one for one in inbox.asks_of() if inbox.unread(one)[0]]
+            own = inbox.found_project(str(settings)) if asks else None
+        except inbox.Refused as error:
+            self.problems([str(error)], "inbox")
+            return
+        self.problems([], "inbox")
+        before, now, waiting, new = self.place["inbox"], time.time(), {}, []
+        for one in asks:
+            if not own or own.why or one["project"] != own.name:
+                continue
+            name = one["id"]
+            latest = max(row["at"] for _, row in inbox.said_in(one["revisions"][-1]))
+            stamp, when = before.get(name, [None, 0])
+            if stamp != latest or not 0 <= now - when < IDLE_SECONDS:
+                new.append(inbox.quoted(name))
+                when = now
+            waiting[name] = [latest, when]
+        self.place["inbox"] = waiting
+        if new:
+            command = shlex.join(
+                ["python3", "-B", str(HERE.parent / "inbox.py"), "mine", str(settings)]
+            )
+            self.tell(event(UNREAD + ", ".join(new), step=command))
+
     def next(self):
         """Wait for the next events, print them and forget them.
 
         A kill in between repeats them, it loses none.
         """
+        left = 0
         while not self.place["outbox"]:
-            self.look()
-            self.save()
+            self.ask(self.replies)
+            if left <= 0 and not self.place["outbox"]:
+                self.look()
+                left = POLL
+                self.save()
+            elif self.place["outbox"]:
+                self.save()
             if not self.place["outbox"]:
-                rounds.rest(POLL)
+                rounds.rest(min(left, INBOX_POLL))
+                left -= INBOX_POLL
         merged = ", ".join(f"#{pull}" for pull in self.place["merged"])
-        text = "\n".join(
-            [
-                *self.place["outbox"],
-                *([f"ALSO merged into {watch.WORK_BRANCH}: {merged}"] if merged else []),
-                *watch.open_hosted(),
-            ]
-        )
+        rows = list(self.place["outbox"])
+        if merged:
+            rows.append(f"ALSO merged into {watch.WORK_BRANCH}: {merged}")
+        if not all(row.startswith(UNREAD) for row in self.place["outbox"]):
+            rows.extend(watch.open_hosted())
+        text = "\n".join(rows)
         # Nobody would hear it: the next session gets it. The question above can take seconds.
         rounds.with_session()
         print(text, flush=True)
@@ -895,7 +933,7 @@ def may_start():
 def main():
     """Read the call, take the lock and wait."""
     if watch.factory_settings.wants_paths():
-        watch.factory_settings.show(READS, WRITES)
+        watch.factory_settings.show([*READS, inbox.place(), inbox.project_list.place(None)], WRITES)
         return
     words = sys.argv[1:]
     if words[:1] == ["--after"] and len(words) == 3 and words[1].lstrip("#").isdigit():

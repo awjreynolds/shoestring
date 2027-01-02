@@ -17,7 +17,12 @@ Shoestring is a software factory for your Claude and Codex subscriptions. You ne
 
 [T3 Code](https://t3.codes), another company's product, is the agent runtime. It starts, holds and shows the workers and reviewers. It does not show a session in a terminal. To talk to a Claude Code session from your phone, use its [remote control](https://code.claude.com/docs/en/remote-control).
 
-The **attention firewall** is the aim that only decisions, manual tasks and urgent damage reach you. A [rule](orchestrator/rules.md#ask-the-user) puts all projects' questions in one queue. Sessions show it and still report routine progress. It is no security boundary. The idea comes from an article by Steve Yegge.
+The **attention firewall** is the aim that only decisions, manual tasks and urgent damage reach you. A [rule](orchestrator/rules.md#ask-the-user) puts all projects' questions in one queue. Sessions show it and still report routine progress. It is no security boundary. An [article by Steve Yegge](https://steve-yegge.medium.com/meet-the-yes-no-machine-62c8fa57ea01) gave us the idea.
+
+**HotL (human over the loop)** shows one question at a time for all projects on your Mac.
+Run `python3 -B inbox_page.py` once. Open `http://127.0.0.1:8765/` in a Mac browser or through T3 Code on your phone.
+Choose an option, give feedback or say no. To give permission, type your answer in the session named on the card.
+If T3 Code stops, the Mac browser still works. If the Mac sleeps, both screens lose access. Questions wait in the queue.
 
 ## Terms
 

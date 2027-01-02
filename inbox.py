@@ -486,6 +486,45 @@ def run_known(words):
     return text
 
 
+def from_page(name, revision, verb, words=""):
+    """Check the card and the click under the same lock as read, answer and a new ask."""
+    with changed() as asks:
+        one = next((row for row in asks if row["id"] == name), None)
+        refuse((not one or one["revision"] != revision, "This question changed. Reload"))
+        part = one["revisions"][-1]
+        terms, action = part["terms"], one["action"]
+        if verb == "undo":
+            refuse(
+                (
+                    one["state"] != "answered" or part["reply"]["via"] != "page",
+                    "Only an unread answer from this page allows Undo",
+                )
+            )
+            revise(one, terms, part["comments"] if one["talk"] else [])
+            return
+        refuse((one["state"] != "open", "Someone answered or closed this question. Reload"))
+        if verb == "seen":
+            close(one, argparse.Namespace(verb="seen", text="seen by the user"))
+            return
+        refuse((action not in ASKS, "This card takes no answer"))
+        if verb == "answer":
+            buttons = terms["choices"] or ["yes", "no"]
+            refuse(
+                (
+                    words != "no" and (action not in CLICK or words not in buttons),
+                    "Use a button on this card or type your answer in the session",
+                )
+            )
+        elif verb == "talk":
+            refuse(
+                (not plain(words) or len(words) > 1200, "Write a comment of 1 to 1200 signs"),
+                (same(meant(one, terms, words) or "") == "no", "Use the No button to say no"),
+            )
+        else:
+            raise Refused("Unknown button")
+        hear(one, argparse.Namespace(verb=verb, via="page", words=words))
+
+
 def run_list(words):
     own = words.project and project_of(words.project).name
     return listed(own, sys.maxsize if words.all else LIMIT)
@@ -555,7 +594,7 @@ WORDS = {
         "--waiting": {"help": "what waits without an answer, and what goes on"},
         "--target": {"help": "what the yes is for. For merge the full head commit"},
         "--due": {"type": datetime.date.fromisoformat, "help": "a day from outside: 2031-05-28"},
-        "--chat": {"help": "a link to your chat. Without it: terminal of PROJECT"},
+        "--chat": {"help": "session name, e.g. Claude: Shop. Without it: terminal of PROJECT"},
         "--checked": {"choices": CHECKED, "help": "what you looked at"},
         "--choice": {"dest": "choices", "action": "append", "help": "for choose and look"},
         "--evidence": {"action": "append", "help": "a count, a path, what is still wrong"},
