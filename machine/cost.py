@@ -60,10 +60,14 @@ VENDORS = ("Claude", "Codex")
 MOST = 1000
 READERS = 4
 NAMED = 3
-UNKNOWN = "not recorded"
+NO_DATA = "no data"
+NO_DATA_MEANS = f'  "{NO_DATA}" means that no record exists for that day, not zero'
+# The key of these reviews among what could not be read on a kept day. A change would lose them.
+NO_VERDICT = "a review begins with no verdict"
 # A reason is cut here.
 WIDTH = 300
-VERDICT = re.compile(r"VERDICT: (\d+|no) faults?\b", re.IGNORECASE)
+REVIEW = re.compile(r".*-review(-[0-9]+)?\.md")
+VERDICT = re.compile(r"VERDICT: (no faults|1 fault|[1-9][0-9]* faults)")
 MERGE_LINE = re.compile(r"- (\d\d \w{3} \d\d:\d\d): NEEDS LEAD merge: (.*)")
 # How merge-when-green.py ends an approval for a red check: one on GitHub, those on the merged
 # result, or those after a join, in the words of handover.py on a later line of the same entry.
@@ -150,23 +154,28 @@ def merged(repository, day):
 
 
 def reviews(folder, days):
-    """Return by day how many reviews there were, and how many found faults.
+    """Return by day how many reviews there were, how many found faults, and the unreadable ones.
 
-    A review lies as NUMBER-review.md in the folder of the jobs. Its first line is the verdict. Its
-    day is that of the file.
+    A review lies as NUMBER-review.md in the folder of the jobs, a repeated one as
+    NUMBER-review-2.md. Its first line is the verdict and nothing else. Its day is that of the file.
     """
     every, faulty = collections.Counter(), collections.Counter()
-    for path in Path(folder).glob("*-review.md"):
+    odd = collections.defaultdict(list)
+    for path in sorted(Path(folder).glob("*-review*.md")):
+        if not REVIEW.fullmatch(path.name):
+            continue
         stamp = path.stat().st_mtime
         day = str(datetime.datetime.fromtimestamp(stamp, datetime.UTC).date())
         if day not in days:
             continue
         with path.open(errors="replace") as file:
-            found = VERDICT.match(file.readline())
+            found = VERDICT.fullmatch(file.readline().removesuffix("\n"))
         if found:
             every[day] += 1
-            faulty[day] += found[1].lower() not in ("no", "0")
-    return every, faulty
+            faulty[day] += found[1] != "no faults"
+        else:
+            odd[day].append(path.name)
+    return every, faulty, odd
 
 
 def moment(text, last):
@@ -219,11 +228,12 @@ def ended_red(goal, days):
 
 def facts(own, days):
     """Return for each day the merged pull requests, and the reviews and approvals on record."""
-    every, faulty = reviews(own["paths"]["folder"], days)
+    every, faulty, odd = reviews(own["paths"]["folder"], days)
     red = ended_red(own["paths"]["goal"], days)
     tables = {"reviews": every, "faulty": faulty, "red": red}
     return {
         day: {"merged": merged(own["repository"], day)}
+        | {"unread": {NO_VERDICT: odd[day]} if day in odd else {}}
         | {name: table[day] for name, table in tables.items() if day in table}
         for day in days
     }
@@ -293,7 +303,9 @@ def rows_of(ready, looked, priced, found, places):
             yield {"day": day, "nobody": mine.lost, **rest}
             continue
         dollars = {part: mine.dollars[part] for part in (*VENDORS, "running")}
-        yield {"day": day, "project": name, "dollars": dollars, **looked[name].facts[day], **rest}
+        own = looked[name].facts[day]
+        rest["unread"] = broken | own["unread"]
+        yield {"day": day, "project": name, "dollars": dollars, **own, **rest}
 
 
 def owed(kept, lines, names):
@@ -345,7 +357,7 @@ def recorded(rows, *parts):
     """Return the sums of the days with a record, such as "3 of 5", and how many days that are."""
     known = [row for row in rows if parts[-1] in row]
     if not known:
-        return UNKNOWN
+        return NO_DATA
     tail = f" ({len(known)}d)" if len(known) < len(rows) else ""
     return " of ".join(str(sum(row[part] for row in known)) for part in parts) + tail
 
@@ -373,6 +385,17 @@ def models(rows):
     return ", ".join(f"{name} ({n * MILLION:,.0f} tokens)" for name, n in millions.most_common())
 
 
+def notes(rows):
+    """Give the lines below a table that say what its words mean and what it leaves out."""
+    if any(part not in row for row in rows for part in ("reviews", "red")):
+        yield NO_DATA_MEANS
+    if odd := [name for row in rows for name in row["unread"].get(NO_VERDICT, ())]:
+        text = f"{len(odd)} review{'s' if len(odd) > 1 else ''} not counted, the first line is no verdict"
+        yield "  " + project_list.short(f"{text}: {some(odd)}", WIDTH)
+    if text := models(rows):
+        yield f"  {TOO_LOW} is too low. Without a price, not counted: {text}"
+
+
 def table(name, days, kept, why):
     """Give the lines of one project. A day on which it was not in the list yet has none."""
     days = [day for day in days if name in kept.opened[day]]
@@ -390,8 +413,7 @@ def table(name, days, kept, why):
         missing = project_list.short(f"not counted, the next run tries again: {why}", WIDTH)
         yield line(day, [row]) if row else f"{day}  {missing}"
     yield line("all days", rows)
-    if text := models(rows):
-        yield f"  {TOO_LOW} is too low. Without a price, not counted: {text}"
+    yield from notes(rows)
 
 
 def some(names):
@@ -421,8 +443,29 @@ def uncounted(days, kept):
     for (day, _), row in kept.rows.items():
         for why, names in row["unread"].items() if day in days else ():
             broken[why].update(dict.fromkeys(names))
+    # These stand below the table of their project.
+    broken.pop(NO_VERDICT, None)
     for why, names in sorted(broken.items()):
         yield f"A number above may be wrong, {why}:\n  {some(list(names))}"
+
+
+def astray(days, kept):
+    """Give a line when more than a tenth of the dollars of a day is in no project.
+
+    A day on which a project is not counted yet is left out: its share is not known.
+    """
+    found = []
+    for day in days:
+        names = (*kept.opened[day], None)
+        if any((day, name) not in kept.rows for name in names):
+            continue
+        *projects, nobody = (kept.rows[day, name] for name in names)
+        lost = sum(sum(dollars.values()) for dollars in nobody["nobody"].values())
+        total = lost + sum(row["dollars"][vendor] for row in projects for vendor in VENDORS)
+        if lost * 10 > total:
+            found.append(f"{day} ${lost:.2f} of ${total:.2f} ({100 * lost / total:.0f}%)")
+    if found:
+        yield f"The numbers per project may be too low. In no project: {', '.join(found)}"
 
 
 def factory_folders():
@@ -443,7 +486,8 @@ def report(file, number, listed, yesterday):
     whys = keep(file, listed, yesterday)
     kept = cost_days.read(file)
     days = sorted(kept.opened)[-number:]
-    parts = ["\n".join(table(one.name, days, kept, whys.get(one.name))) for one in listed]
+    tables = ["\n".join(table(one.name, days, kept, whys.get(one.name))) for one in listed]
+    parts = [*astray(days, kept), *tables]
     if len(days) < number:
         parts.append(f"Kept days: {len(days)} of the {number} asked for. The first is {days[0]}.")
     parts.append("\n".join([LIST_PRICE, *uncounted(days, kept)]))
