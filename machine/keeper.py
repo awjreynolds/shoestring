@@ -11,6 +11,7 @@ group just before the command starts, the cause when the keeper ends it, then th
 peak memory.
 """
 
+import contextlib
 import ctypes
 import functools
 import json
@@ -113,8 +114,9 @@ def end(group, grace=GRACE, job=None):
         signal_group(group, number)
         deadline = time.monotonic() + seconds
         while time.monotonic() < deadline:
-            if job:
-                exit_code(job)
+            if job and sys.platform != "darwin":
+                with contextlib.suppress(Exception):  # The group must end in any case.
+                    job.poll()
             if not lives(group):
                 return
             time.sleep(PAUSE)

@@ -83,10 +83,10 @@ FIRST = DIRECTORY / "FIRST"
 TURN = DIRECTORY / "turn"
 
 
-def say_stopped(reason):
-    """Say why the job was stopped. Without a reader the clean-up and the record go on."""
+def say_at_end(text):
+    """Say something after the command. Without a reader the clean-up and the record go on."""
     with contextlib.suppress(OSError):
-        os.write(2, f"heavy: stopped. {reason}\n".encode())
+        os.write(2, f"heavy: {text}\n".encode())
 
 
 @functools.cache
@@ -244,10 +244,10 @@ def result(job):
         if isinstance(answer, list):
             code, peak = answer
             return stopped or code, peak
-        say_stopped(answer)
+        say_at_end(f"stopped. {answer}")
         stopped = 75
     end(job.pid)
-    say_stopped(KEEPER_GONE)
+    say_at_end(f"stopped. {KEEPER_GONE}")
     return stopped or 1, 0
 
 
@@ -459,17 +459,15 @@ def hand_over(slot, job, code):
     try:
         ended = job.keeper.wait(LEFT_PATIENCE)
     except subprocess.TimeoutExpired:
-        print(
-            f"heavy: the command left processes behind in the group {job.pid}. Slot "
-            f"{slot_number(slot)} stays taken until they end.",
-            file=sys.stderr,
-            flush=True,
+        say_at_end(
+            f"the command left processes behind in the group {job.pid}. Slot "
+            f"{slot_number(slot)} stays taken until they end."
         )
         return code
     if ended == 0 or not shares.answers(os.killpg, job.pid):
         return code
     end(job.pid)
-    say_stopped(KEEPER_GONE)
+    say_at_end(f"stopped. {KEEPER_GONE}")
     return code or 1
 
 

@@ -573,6 +573,44 @@ class LeftBehind(Machine):
         self.assertEqual(pids_with(self.token), [])
         job.communicate()
 
+    def test_a_group_ends_also_when_nobody_can_ask_for_its_leader(self):
+        broken = self.folder / "broken"
+        fails = (
+            "end.__defaults__ = (0.2, None); "
+            f"fails = lambda *_: 1 / 0 if os.path.exists({str(broken)!r}) else None; "
+            "globals()['exit_code'] = fails"
+        )
+        cases = [fails]
+        if sys.platform == "darwin":
+            cases.append(f"{fails}; job.poll = fails; sys.platform = 'linux'")
+        for line in cases:
+            with self.subTest(line):
+                broken.unlink(missing_ok=True)
+                program = self.changed_keeper("let_go()", line)
+                script = "trap '' TERM; while :; do sleep 0.1; done"
+                job = self.start("sh", "-c", script, self.token, program=program)
+                self.words_of_the_job()
+                job.kill()
+                job.wait()
+                broken.touch()
+                self.assertTrue(self.slot_is_free())
+                self.assertEqual(pids_with(self.token), [])
+                job.communicate()
+
+    def test_processes_left_behind_without_a_reader_keep_the_record(self):
+        go = self.folder / "go"
+        script = (
+            f"\"$@\" </dev/null >/dev/null 2>&1 & until test -e '{go}'; do sleep 0.01; done; exit 7"
+        )
+        job = self.start("sh", "-c", script, "sh", *hold(self.token, 1))
+        self.addCleanup(job.stdout.close)
+        self.words_of_the_job()
+        job.stderr.close()
+        go.touch()
+        self.assertEqual(job.wait(PATIENCE), 7)
+        self.assertIn("exit 7 ", (self.slots / "finished.log").read_text())
+        self.assertTrue(alive(self.slots / "slot-0"))
+
     def test_a_message_without_a_reader_does_not_stop_the_clean_up(self):
         job = self.start(*hold(self.token, 1))
         self.addCleanup(job.stdout.close)
