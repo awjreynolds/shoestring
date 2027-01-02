@@ -69,7 +69,7 @@ The lead writes what you allow into `grants.md`, and the merge program reads its
 
 All leads of this Mac put their questions into one queue, [inbox.py](../inbox.py). Say "inbox" in any session and it shows the same list: damage first, then at most 7 questions, and how old the oldest is. The same question comes once, and an answer is kept until its lead has acted on it, also when a session closes.
 
-- The list shows title and advice of every project. Details and your answers stay with the project that asked. An ask marked `sealed` shows no text elsewhere.
+- The list shows for every question the project, what it is about, the question and the advice. Details and your answers stay with the project that asked. An ask marked `sealed` shows no text elsewhere.
 - A yes to merge, publish, release, pay, delete, write to a person outside, allow more or change the direction counts only when you type it in the chat of the lead that asked. The list names that chat. Elsewhere such a yes is kept as a comment, and a "no" stops the work until you settle it there.
 - Any session can pass on your answer to a choice inside what is allowed already, or your words about a thing to look at.
 - "Let us discuss shop-12" is no answer. The question stays open.

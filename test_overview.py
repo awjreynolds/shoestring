@@ -161,7 +161,7 @@ class Overview(World):
         self.assertEqual(overview.placed("x" * 58, "Cups and tea"), f" {'x' * 58} : …")
 
     def asked(self, project, *words):
-        terms = ("--title", "Red or blue?", "--advice", "x", "--waiting", "x")
+        terms = ("--about", "A door.", "--title", "Red or blue?", "--advice", "x", "--waiting", "x")
         code, _, error = self.call("inbox.py", "ask", project, "job", *words, *terms)
         self.assertEqual(code, 0, error)
 
@@ -171,14 +171,14 @@ class Overview(World):
     def test_what_waits_comes_from_the_inbox(self):
         one, _ = self.shop("alpha"), self.shop("beta")
         self.asked("alpha", "look", "5")
-        first = [" alpha-1: Red or blue?"]
+        first = [" alpha-1", ' Project alpha. About: "A door."', ' "Red or blue?"', ' Advice: "x"']
         self.assertEqual(self.waits(), ["WAITS FOR YOU: 1, the oldest 0 min old", *first])
         self.asked("beta", "look", "5", "--sealed")
         self.asked("beta", "look", "6")
         more = " and 2 more: python3 -B inbox.py list"
         self.assertEqual(self.waits(), ["WAITS FOR YOU: 3, the oldest 0 min old", *first, more])
         (one / "state/decisions.md").write_text("# Q\nBy hand?\n")
-        self.assertEqual(self.waits()[3:], [" alpha: 1 questions by hand: inbox.py import alpha"])
+        self.assertEqual(self.waits()[6:], [" alpha: 1 questions by hand: inbox.py import alpha"])
         (self.list.parent / "inbox.json").write_text("{")
         part = self.waits()
         self.assertEqual(part[0], "WAITS FOR YOU: unknown")

@@ -114,7 +114,7 @@ Only about money, publishing, live systems, a deletion of what you did not make,
 
 INBOX is `python3 -B FACTORY/inbox.py`. `INBOX ask --help` names the words.
 
-- Each question is one `INBOX ask`. Show what it prints in your chat, in no other words. When it cannot write, say so once and run the same command again at the next event. Do not ask in the chat in its place.
+- Each question is one `INBOX ask`. Its `--about` tells a user who forgot the matter what it is and why you ask now. Show what it prints in your chat, in no other words. When it cannot write, say so once and run the same command again at the next event. Do not ask in the chat in its place.
 - An order of the user that you do not finish in this turn: first `ask` with the action `reply` and the user's words, then the work.
 - Before a job whose result is a question or a thing to look at: `INBOX room`. "No room": start only work that needs no answer. Build first and ask after: the thing to decide on is a green, reviewed request that is not merged.
 - `INBOX mine FILE` at every start, in the hourly check, and before work that builds on an open ask. All other work goes on.
