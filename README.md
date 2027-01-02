@@ -17,7 +17,7 @@ Shoestring is a software factory for your Claude and Codex subscriptions. You ne
 
 [T3 Code](https://t3.codes), another company's product, is the agent runtime. It starts, holds and shows the workers and reviewers. It does not show a session in a terminal. To talk to a Claude Code session from your phone, use its [remote control](https://code.claude.com/docs/en/remote-control).
 
-The **attention firewall** is the aim that only decisions, manual tasks and urgent damage reach you. A [rule](orchestrator/rules.md#ask-the-user) puts all projects' questions in one queue. Sessions show it and still report routine progress. It is no security boundary. The idea comes from an article by Steve Yegge.
+The **attention firewall** is the aim that only decisions, manual tasks and urgent damage reach you. A [rule](orchestrator/rules.md#ask-the-user) puts all projects' questions in one queue. Each session is told to show it, to give one report a day for all projects, and to log the rest. It is no security boundary. The idea comes from an article by Steve Yegge.
 
 ## Terms
 

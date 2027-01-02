@@ -262,7 +262,7 @@ def show():
 def remove():
     """Remove what is garbage and return the one line that says what went."""
     if not agreed():
-        ask = f"off. Show the user the list and ask once: {command()}"
+        ask = f"off. Make the list one `delete` ask of the inbox, ask once: {command()}"
         return ask if note("asked") else "off, nobody agreed to it"
     gone, wrong, now = [], [], world()
     items = each(lambda tree: judge(tree, now), now.trees)

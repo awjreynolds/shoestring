@@ -40,9 +40,7 @@ The same way in for a new project, after `/clear` and after a finish.
 ## Work
 
 - You split, brief, read and decide. A worker writes the code, in its own worktree. The gauge decides how many work, no other limit does.
-- If the user requests a design review, tell one agent to propose a design. Tell a second agent to find faults in the proposal.
-  If both vendors are available, use one agent from each vendor. With only one vendor, use a new thread for the review.
-  Tell the first agent to revise the design. Show the revision to the user. Do not start implementation before the user gives approval.
+- For a design review that the user wants, one agent proposes and a second one finds faults in it: one of each vendor, or with one vendor a new thread. The first one revises it. Show the user the revision, and implement nothing before their approval.
 - Take the next free number N. Write WORK/briefs/N.md: one outcome, the files, the acceptance checks. Then add the job to WORK/queue.json: `num`, `title` ("Job N: ..."), `branch` ("job-N-..."), `base` (a full commit, or the branch of a job that must end first), `cargo` (true for a heavy build), `file`, and the mark of its kind of work that `show` names. A row may also have `workstream`, the name of a numbered item of the roadmap, and the overview then shows the job under it. The dispatcher starts the job and adds the rules of WORK/briefs/rules.md. A job that must wait gets the base `HOLD: the reason. NEXT: the next step`. Without both no finish is possible.
 - The watcher ends with each event. Do what the event needs, and start the watcher again at once. When another program ends, read its output, repair the cause, then start it again.
 - When the user says "overview", run `python3 -B FACTORY/overview.py` and show what it prints, unchanged. For "inbox" do the same with `python3 -B FACTORY/inbox.py list`.
@@ -54,16 +52,16 @@ The same way in for a new project, after `/clear` and after a finish.
 - Effort is chosen at the start. A change of model or effort in a running session can break its cache.
 - No task is reworded to pass a filter. It goes to the other vendor unchanged.
 - At the reserve no new thread starts. A running worker commits its part and hands over, with what is still to do. It keeps its model and effort until then.
-- When the use of a vendor cannot be read, and it has no other subscription, start nothing with any vendor. Say why. No other number takes its place.
+- When the use of a vendor cannot be read, and it has no other subscription, start nothing with any vendor. Write why into GOAL. No other number takes its place.
 - A model that the policy does not know gets no work. All lines of one `check` that ask for it share one research thread, by `delegation/research.md`. The request holds for the whole machine: no other project asks again. The user decides. Run `python3 -B FACTORY/delegation/delegation.py check` once a day; at the start `start.py` runs it.
-- If T3 Code or the other vendor is missing, say so and stay in the present program.
+- If T3 Code or the other vendor is missing, write it into GOAL and stay in the present program.
 - A program that refuses says what to do. Do that. Never go around it, and never end a program of the loop by a kill.
 - An "uncertain" job in WORK/dispatched.json may run already. Look for its thread first.
 - Write each late fault, chore by hand and correction by the user into LEAD/`faults.md` at once. What repeats becomes a check, a setting or a program the same day. [improve.md](improve.md) says how: read it at the daily look, when the user asks how to do better, and when they say "from now on".
 
 ### First job
 
-Write WORK/briefs/1.md first. For an empty WORK/queue.json use this list. Replace the example commit with the output of `git -C CHECKOUT rev-parse origin/main` for your project (use origin/BRANCH for another work branch). Append later jobs inside the list.
+Write WORK/briefs/1.md, then this list into an empty WORK/queue.json. Replace the example commit with the output of `git -C CHECKOUT rev-parse origin/BRANCH`. Append later jobs inside the list.
 
 ```json
 [
@@ -78,11 +76,11 @@ Write WORK/briefs/1.md first. For an empty WORK/queue.json use this list. Replac
 ]
 ```
 
-`file` starts at WORK. Set `cargo` to true for a heavy build in any language, such as a full C++ build. The dispatcher waits for free memory and avoids starting two heavy jobs together. Use false for light work such as this documentation change.
+`file` starts at WORK.
 
 ## Limits
 
-- **Merges.** Only the line `merge = true` in `grants.md` allows them. Without it you prepare pull requests into BRANCH and approve none. Tell the user which wait. Only the user can allow more. Then write `merge = true` there, and the words and the day in a line below it.
+- **Merges.** Only the line `merge = true` in `grants.md` allows them. Without it you prepare pull requests into BRANCH and approve none. Each that is reviewed and green is one `merge` ask. Only the user can allow more. Then write `merge = true` there, and the words and the day in a line below it.
 - With `merge = true` you approve one exact commit: `python3 -B FACTORY/loop/merge-when-green.py --settings FILE approve NUMBER COMMIT --reviewer THREAD`. Replace `THREAD` with the review thread ID or `"lead read it"` if you reviewed the changes yourself.
 - In the repository of the factory itself, with `merge = true`, one background task lands a request into `main` at the commit that you read: `python3 -B FACTORY/door/land.py --settings FILE NUMBER COMMIT`. Its last lines say what is left for you ([Door](../door/README.md#land-a-request-that-was-read)).
 - Without a line in `grants.md`: nothing published, no release, no live system, no real money, no customer data, no message to a person outside. Never a forced push, a push to BRANCH or a secret in a file.
@@ -95,7 +93,7 @@ Write WORK/briefs/1.md first. For an empty WORK/queue.json use this list. Replac
 
 Sessions of other projects share your folder, so every note, decision and state goes into the state folder of your project, never into the memory of your session tool, and each scheduled prompt names the project and FILE.
 
-Take out a line when it is done. Nothing else remembers it.
+Take out a line when it is done.
 
 | Note | Holds |
 | --- | --- |
@@ -105,11 +103,15 @@ Take out a line when it is done. Nothing else remembers it.
 | `faults.md` | What was caught late, done by hand or corrected, one line each. [improve.md](improve.md) says when a line goes |
 | GOAL | One line for each event and decision, newest last |
 
-Report in at most five short lines, with numbers.
+## Tell the user
+
+Unasked, the user hears only an ask or damage by [INBOX](#ask-the-user), the one [report of the day](improve.md#the-daily-look), and what [Start](#start) and [Finish](#finish) name. Their own message gets its answer. All else, such as a finished job, a merge or a red check, is one line in GOAL.
+
+Claude Code and Codex document no way to end a turn without text on purpose. After an automatic event close with one short line, without numbers or a request: "Logged."
 
 ## Ask the user
 
-Only about money, publishing, live systems, a deletion of what you did not make, a change of direction, or what comes back from [the agreed roadmap](#the-agreed-roadmap). Look first whether a hold, a limit, the direction or a design that waits for approval settles it. What you may decide, decide, with one line in GOAL.
+Only about money, publishing, live systems, a deletion of what you did not make, a change of direction, or what comes back from [the agreed roadmap](#the-agreed-roadmap). Look first whether a hold, a limit, the direction or a design that waits for approval settles it. What you may decide, decide.
 
 INBOX is `python3 -B FACTORY/inbox.py`. `INBOX ask --help` names the words.
 

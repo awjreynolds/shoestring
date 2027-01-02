@@ -31,7 +31,7 @@ python3 -B CHECKOUT/loop/watch-dot.py --settings FILE
 | [receive-dot.py](receive-dot.py) | Puts a delivery of Dot on its own branch when it is exactly what Dot tested. It runs none of it |
 | [done.sh](done.sh), [last.sh](last.sh) | Print the last answers of the threads that a file names |
 
-What holds a start back: a file `PAUSE`, a base that starts with `HOLD` (write `HOLD: the reason. NEXT: the next step`) or is not ready, a subscription at its reserve, another job marked `cargo`, and for such a job less free disk than the limit in [disk.py](../disk.py), 50 GiB. Below that the build queue starts nothing either, what runs goes on, and the watcher tells the lead once to show the user the list of the [garbage collector](#garbage-collector). No number of workers holds a start back.
+What holds a start back: a file `PAUSE`, a base that starts with `HOLD` (write `HOLD: the reason. NEXT: the next step`) or is not ready, a subscription at its reserve, another job marked `cargo`, and for such a job less free disk than the limit in [disk.py](../disk.py), 50 GiB. Below that the build queue starts nothing either, what runs goes on, and the watcher tells the lead once to ask the user by the inbox about the list of the [garbage collector](#garbage-collector). No number of workers holds a start back.
 
 `num` in `queue.json` is a number without a zero in front, as text or not. Any other one ends the round before a start.
 
@@ -79,7 +79,7 @@ A project may lack each of these. Then the watcher does not look for it:
 
 | Table | Used for |
 | --- | --- |
-| `[[lead.children]]` | A dispatcher, merge queue or `hosted.py run` that is named here and does not run is a problem. A project with `[hosted]` must name `hosted.py run` here. An event gives the command of the merge queue with `approve` while `grants.md` allows merges, else it says to tell the user. With a dispatcher its `queue.json` must exist, else no session is archived |
+| `[[lead.children]]` | A dispatcher, merge queue or `hosted.py run` that is named here and does not run is a problem. A project with `[hosted]` must name `hosted.py run` here. An event gives the command of the merge queue with `approve` while `grants.md` allows merges, else it says to ask for the merge by the inbox. With a dispatcher its `queue.json` must exist, else no session is archived |
 | `[train]` with `work` and perhaps `release` | A merge into `work` is quiet when no step waits for it. After one into `release` the step is to take it back |
 | `[machines]` with `workflow` | The workflow runs |
 | `[[programs]]` with the name `memory alarm` and its `mark` | The alarm of the machine must be alive |

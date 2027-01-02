@@ -152,13 +152,13 @@ class World(unittest.TestCase):
         """Return the command with which an orchestrator starts a program of its project."""
         return f"python3 -B /factory/loop/stream.py --settings {top}/project.toml"
 
-    def begin(self, *words):
+    def begin(self, *words, program="machine/cost.py"):
         env = {key: value for key, value in os.environ.items() if not key.startswith("FACTORY_")}
         path = f"{self.home / 'bin'}{os.pathsep}{env['PATH']}"
         own = {"HOME": str(self.home), "PATH": path, "TZ": "Etc/GMT-2"}
         own |= {"PYTHONPATH": str(self.home / "clock"), "TODAY": self.today}
         return subprocess.Popen(
-            [sys.executable, "-B", ROOT / "machine/cost.py", *map(str, words)],
+            [sys.executable, "-B", ROOT / program, *map(str, words)],
             env=env | own | {"FACTORY_MACHINE": str(self.list)},
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
         )  # fmt: skip
@@ -1005,6 +1005,59 @@ class Morning(World):
         self.assertEqual(code, 1)
         self.assertIn("no project of the list has the settings", error)
         self.assertFalse(self.mark.exists())
+
+    def asks(self, *words, code=0):
+        child = self.begin(*words, program="inbox.py")
+        out, error = child.communicate(timeout=60)
+        self.assertEqual(child.returncode, code, out + error)
+
+    def question(self, number):
+        texts = ("--about", "A shelf.", "--title", "Which?", "--advice", "Red", "--waiting", "it")
+        both = ("--choice", "Red", "--choice", "Blue")
+        self.asks("ask", "shop", "job", "choose", str(number), *texts, *both)
+
+    def digest(self):
+        """Return the two lines that stand before the numbers."""
+        self.mark.unlink(missing_ok=True)
+        code, out, error = self.call(*self.morning(self.shop))
+        self.assertEqual((code, error), (0, ""))
+        head, _, rest = out.partition("\n\n")
+        self.assertIn("shop: average", rest)
+        return head.splitlines()
+
+    def test_the_questions_of_the_mac_stand_before_the_numbers(self):
+        none = "Questions that wait for you: 0. In discussion: 0. Held back: 0."
+        quiet = "Your answers yesterday: 0. Answers that no session has read: 0."
+        self.assertEqual(self.digest(), [none, quiet])
+        self.today = after(NEXT, -2)
+        for number in range(1, 12):
+            self.question(number)
+        self.asks("answer", "shop-1", "1", "Red", "--via", "page")
+        self.today = after(NEXT, -1)
+        for number in (2, 3):
+            self.asks("answer", f"shop-{number}", "1", "Blue", "--via", "page")
+        self.asks("read", "shop-2", "1")
+        self.asks("done", "shop-2", "1", "--outcome", "made")
+        self.asks("talk", "shop-4", "1", "--via", "page")
+        self.today = NEXT
+        open_now = "Questions that wait for you: 8, the oldest for 2 d 0 h. "
+        self.assertEqual(
+            self.digest(),
+            [
+                open_now + "In discussion: 1. Held back: 1.",
+                "Your answers yesterday: 2. Answers that no session has read: 2.",
+            ],
+        )
+        self.assertNotIn("Questions", self.again())
+
+    def test_an_inbox_that_cannot_be_read_is_unknown_and_the_numbers_stand(self):
+        record = self.list.with_name("inbox.json")
+        for text in ("torn", "", '{"asks": [{}]}'):
+            with self.subTest(text=text):
+                record.write_text(text)
+                (line,) = self.digest()
+                self.assertIn("Questions for you, and your answers: unknown. ", line)
+                self.assertIn(str(record), line)
 
 
 if __name__ == "__main__":

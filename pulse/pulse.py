@@ -489,7 +489,7 @@ STEPS = {
     "ready": "review and approve it",
     "approved": "read the log of the merge program",
 }
-PREPARED = "review it and tell the user that it waits: grants.md allows no merge"
+PREPARED = "review it, then one `merge` ask of the inbox: grants.md allows no merge"
 
 
 def step_of(settings, what):
