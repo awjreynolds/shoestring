@@ -406,6 +406,47 @@ class Inbox(World):
         self.answer("alpha-2", "no logo", *OWN)
         self.assertIn("do what was chosen", self.said("read", "alpha-2", 1))
 
+    def test_a_no_after_an_earlier_answer_also_takes_back_what_was_written(self):
+        back = "Take back what you wrote for an earlier answer"
+        self.ask("allow")
+        self.answer("alpha-1", "yes", *OWN)
+        self.said("read", "alpha-1", 1)
+        self.reopened("alpha-1", "Wait", ("--via", "page"), "talk")
+        self.answer("alpha-1", "no", *RELAY, revision=2)
+        self.assertIn(back, self.said("read", "alpha-1", 2))
+        self.assertIn(back, self.said("mine", "alpha"))
+        self.ask("allow", "6")
+        self.answer("alpha-2", "no", *OWN)
+        self.assertNotIn(back, self.said("read", "alpha-2", 1))
+
+    def test_only_a_repeat_of_the_last_words_after_a_no_is_saved_already(self):
+        self.ask("merge")
+        self.answer("alpha-1", "Wait", *RELAY)
+        self.answer("alpha-1", "No, keep red", *OWN)
+        self.assertIn("Saved already", self.answer("alpha-1", "No, keep red", *OWN))
+        for words in ("Wait", "No, keep blue", "No, keep red", "No, keep Red"):
+            with self.subTest(words):
+                self.said("read", "alpha-1", 1)
+                out = self.said("talk", "alpha-1", 1, "--words", words, *RELAY)
+                self.assertIn("The no stands", out)
+                self.assertEqual(self.one()["revisions"][0]["comments"][-1]["words"], words)
+                self.assertIn("Saved already", self.answer("alpha-1", words, *RELAY))
+                self.assertIn("Saved already", self.answer("alpha-1", "Stop.", *RELAY))
+
+    def test_a_sign_that_the_terminal_cannot_write_fails_nothing(self):
+        self.ask("merge")
+        self.said("talk", "alpha-1", 1, "--words", "Wait for Zo\u00eb", *RELAY)
+        code, out, error = self.call("inbox.py", "read", "alpha-1", 1, PYTHONIOENCODING="ascii")
+        self.assertEqual(code, 0, error)
+        self.assertIn("Wait for Zo\\xeb", out)
+
+    def test_a_yes_after_a_no_opens_also_an_ask_without_a_yes(self):
+        for number, action in enumerate(("choose", "hands"), 1):
+            with self.subTest(action):
+                self.ask(action, str(number))
+                self.answer(f"alpha-{number}", "stop", *OWN)
+                self.reopened(f"alpha-{number}", "Yes.", OWN)
+
     def test_nothing_unread_is_passed_over(self):
         new = ("--title", "Ship it now?")
         for number, (first, more) in enumerate(
@@ -530,9 +571,9 @@ class Inbox(World):
         self.assertEqual(self.ask("look", "0"), "alpha-1, revision 1, look: open, shown, place 1\n")
 
     def test_two_ways_to_write_a_choice_are_equal(self):
-        self.ask("choose", "5", "--choice", "Yes.")
-        self.answer("alpha-1", "yes", *RELAY)
-        self.assertEqual(self.one()["revisions"][0]["reply"]["answer"], "Yes.")
+        self.ask("choose", "5", "--choice", "Green.")
+        self.answer("alpha-1", "green", *RELAY)
+        self.assertEqual(self.one()["revisions"][0]["reply"]["answer"], "Green.")
 
     def test_another_project_sees_title_and_advice_only(self):
         self.ask("choose", "5", "--evidence", "the numbers")
@@ -587,7 +628,11 @@ class Inbox(World):
             ("choose", ("--choice", "Red"), "`choose` needs"),
             ("look", ("--choice", "Red", "--choice", "red"), "different choices"),
             ("look", [word for n in range(5) for word in ("--choice", n)], "at most four"),
-            ("choose", ("--choice", "Yes.", "--choice", "yes"), "different choices"),
+            ("choose", ("--choice", "Red.", "--choice", "red"), "different choices"),
+            *(
+                ("choose", ("--choice", "Go", "--choice", word), "is no choice")
+                for word in ("Yes.", "no", "Stop", "done")
+            ),
             ("look", ("--title", "x" * 141), "over 140"),
             ("look", ("--title", " \n"), "--title is empty"),
             ("look", ("--advice", ""), "--advice and --waiting"),

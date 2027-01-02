@@ -51,7 +51,7 @@ ENTRY = {name: str for name in KEY} | {"revision": COUNT, "revisions": [REVISION
 
 
 def now():
-    return datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
+    return datetime.datetime.now(datetime.UTC).isoformat(timespec="microseconds")
 
 
 def plain(text):
@@ -257,9 +257,11 @@ def again(one, said, choice):
     """Keep words that came after an answer. That one never changes, but it may count no more."""
     part = one["revisions"][-1]
     before, words = part["reply"], same(said["words"])
-    if choice == before["answer"] and words in (same(choice), "stop", same(before["words"])):
-        return f"Saved already at {clock(before['at'])} via {before['via']}: {one['id']}"
-    if same(before["answer"]) == same(choice or "no") == "no":
+    last = max([before, *part["comments"]], key=lambda row: row["at"])["words"]
+    stopped = same(before["answer"]) == "no"
+    if words in ("no", "stop") or said["words"] == last if stopped else choice == before["answer"]:
+        return f"Saved already: {head(one)}"
+    if stopped and words != "yes" and same(choice or "no") == "no":
         return comment(one, said, "The no stands")
     earlier = {key: before[key] for key in NOTE}
     revise(one, part["terms"], [earlier, *(part["comments"] if one["talk"] else []), said])
@@ -339,7 +341,8 @@ def owed(one, whole=False):
     elif one["action"] == "reply":
         step = f"you owe this to the user. Then {done}"
     elif same(part["reply"]["answer"]) == "no":
-        step = f"the user said no. Do not act. Then {done}"
+        back = "Take back what you wrote for an earlier answer. " if one["revision"] > 1 else ""
+        step = f"the user said no. Do not act. {back}Then {done}"
     elif one["action"] not in TYPED:
         step = f"do what was chosen, inside what is allowed already. Then {done}"
     else:
@@ -418,6 +421,7 @@ def terms_of(words):
          "give --advice and --waiting"),
         ("" in choices or not len(choices) == len(terms["choices"]) <= 4,
          "give at most four different choices, none empty"),
+        (choices & {"yes", "no", "stop", "done"}, "a bare yes, no, stop or done is no choice"),
         (choices and action not in CLICK, "--choice is only for `choose` and `look`"),
         (action == "choose" and len(choices) < 2, "`choose` needs two to four times --choice"),
         (action == "merge" and not re.fullmatch("[0-9a-f]{40}", terms["target"]),
@@ -591,6 +595,8 @@ def parser():
 
 
 def main():
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(errors="backslashreplace")
     words = parser().parse_args()
     verbs = {"ask": run_ask, "list": run_list, "mine": run_mine, "room": run_room}
     try:
