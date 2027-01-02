@@ -11,11 +11,11 @@ Shoestring is a software factory for your Claude and Codex subscriptions. You ne
     <source media="(max-width: 739px) and (prefers-color-scheme: dark)" srcset="assets/map-phone-dark.svg">
     <source media="(max-width: 739px)" srcset="assets/map-phone-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="assets/map-dark.svg">
-    <img src="assets/map-light.svg" width="800" alt="1. You approve roadmaps, answer questions and examine evidence. On Mac or phone, you talk to a session. A frame, T3 Code, the control plane, holds parts 2 and 3. It runs the AI agents. The orchestrator and programs can also run in a terminal. 2. Sessions A, B and C each deliver one repository roadmap. 3. Optional design review: one agent writes, another checks, you decide. The orchestrator writes a brief. The job queue holds waiting jobs. A worker writes code. The test suite runs before each push. The other vendor does the code review if available, otherwise a new thread. Tests and review send faults back to the worker. With your permission and orchestrator approval for one commit, the merge queue tests the joined tree. For a repeated fault, the orchestrator adds an earlier check. 4. The job scheduler of each project keeps a weekly quota reserve. It falls back to the other vendor, or waits. The Mac build queue has a concurrency limit and admission control by free memory. The CI job scheduler shares GitHub-hosted runners for long checks on public repositories only. The usual account limit is 20. Optional Dot sends patches for review. 5. The event monitor wakes the orchestrator. The mutation test must detect a deliberate fault. The cost report comes each day. For model routing, you approve changes. The preflight check loads new code before a restart.">
+    <img src="assets/map-light.svg" width="800" alt="1. You approve roadmaps, answer questions and examine evidence. On Mac or phone, you talk to a session. A frame, T3 Code, the control plane, holds parts 2 and 3. It runs the AI agents. The orchestrator and programs can also run in a terminal. 2. Sessions A, B and C each deliver one repository roadmap. 3. Optional design review: one agent writes, another checks, you decide. The orchestrator writes a brief. The job queue holds waiting jobs. A worker writes code. The test suite runs before the push. The other vendor does the code review if available, otherwise a new thread. Tests and review send faults back to the worker. With your permission and orchestrator approval for one commit, the merge queue tests the joined tree. For a repeated fault, the orchestrator adds an earlier check. 4. The job scheduler of each project keeps a weekly quota reserve. It falls back to the other vendor, or waits. The Mac build queue has a concurrency limit and admission control by free memory. The CI job scheduler shares GitHub-hosted runners for long checks on public repositories only. The usual account limit is 20. Optional Dot sends patches for review. 5. The event monitor wakes the orchestrator. The mutation test must detect a deliberate fault. The cost report comes each day. For model routing, you approve changes. The preflight check loads new code before a restart.">
   </picture>
 </p>
 
-[T3 Code](https://t3.codes), another company's product, is the control plane. It starts, holds and shows each session and worker, on your Mac and, after `t3 up`, your phone. The orchestrator can also run in a terminal.
+[T3 Code](https://t3.codes), another company's product, is the control plane. It starts, holds and shows each session and worker on your Mac. After `t3 up`, your phone can show and steer them. The orchestrator can also run in a terminal.
 
 ## Terms
 
@@ -123,7 +123,7 @@ The orchestrator counts faults by hand and compares rates for equal amounts of w
 
 ### Costs and program changes
 
-**Cost.** On 31 December 2026, the [cost report](machine/cost.py) for one project showed **$13.52 per merged pull request** at API list prices. The orchestrator and its helpers used 18% of the total. Subscriptions covered the work.
+**Cost.** The daily [cost report](machine/cost.py) shows the cost per merged pull request at API list prices.
 
 The [daily procedure](orchestrator/improve.md#the-daily-look) uses the fault list to select repeated tasks of the orchestrator for a program.
 

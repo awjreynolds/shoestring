@@ -58,7 +58,7 @@
     <text x="36" y="366" class="bold ai">Orchestrator</text><text x="134" y="366">Writes the job brief</text>
     <text x="36" y="414" class="bold service">Job queue</text><text x="134" y="414">Holds waiting jobs</text>
     <text x="36" y="462" class="bold ai">Worker</text><text x="134" y="462">Writes the code</text>
-    <text x="36" y="510" class="bold service">Test suite</text><text x="134" y="510">Runs before a push</text>
+    <text x="36" y="510" class="bold service">Test suite</text><text x="134" y="510">Before the push</text>
     <text x="36" y="558" class="bold ai">Code review</text><text x="134" y="558">Looks for faults</text>
     <text x="36" y="606" class="bold service">Merge queue</text><text x="134" y="606">Tests the joined tree</text>
   </g>
@@ -86,7 +86,7 @@
   <text class="head" x="45" y="1024">Support for each session</text>
   <g class="bold service">
     <text x="12" y="1049">Event monitor</text><text x="12" y="1071">Mutation test</text><text x="12" y="1093">Cost report</text>
-    <text class="ai" x="12" y="1115">Model routing</text><text x="12" y="1137">Preflight check</text>
+    <text x="12" y="1115">Model routing</text><text x="12" y="1137">Preflight check</text>
   </g>
   <text x="124" y="1049">Wakes the orchestrator</text>
   <text x="124" y="1071">Must detect a deliberate fault</text>

@@ -65,7 +65,7 @@
     <text x="67" y="355">Writes the<tspan x="67" dy="21">job brief</tspan></text>
     <text x="184" y="355">Holds jobs<tspan x="184" dy="21">until ready</tspan></text>
     <text x="301" y="355">Writes<tspan x="301" dy="21">the code</tspan></text>
-    <text x="418" y="355">Runs before<tspan x="418" dy="21">each push</tspan></text>
+    <text x="418" y="355">Runs before<tspan x="418" dy="21">the push</tspan></text>
     <text x="535" y="355">Looks for<tspan x="535" dy="21">faults</tspan></text>
     <text x="652" y="355">Tests the<tspan x="652" dy="21">joined tree</tspan></text>
   </g>
@@ -103,7 +103,7 @@
   <path class="wire" d="M322 802h378"/>
   <g class="bold service">
     <text x="18" y="841">Event monitor</text><text x="154" y="841">Mutation test</text><text x="295" y="841">Cost report</text>
-    <text class="ai" x="417" y="841">Model routing</text><text x="571" y="841">Preflight check</text>
+    <text x="417" y="841">Model routing</text><text x="571" y="841">Preflight check</text>
   </g>
   <text x="18" y="865">Wakes the<tspan x="18" dy="20">orchestrator</tspan></text>
   <text x="154" y="865">Must detect a<tspan x="154" dy="20">deliberate fault</tspan></text>
