@@ -104,12 +104,19 @@ def signal_group(group, number):
         return
 
 
-def end(group, grace=GRACE):
-    """Ask each process of the group to end, then force what is left. Return after the last."""
+def end(group, grace=GRACE, job=None):
+    """Ask each process of the group to end, then force what is left. Return after the last.
+
+    JOB is the leader when it is a child of this program: on Linux it counts until it is reaped.
+    """
     for number, seconds in ((signal.SIGTERM, grace), (signal.SIGKILL, math.inf)):
         signal_group(group, number)
         deadline = time.monotonic() + seconds
-        while lives(group) and time.monotonic() < deadline:
+        while time.monotonic() < deadline:
+            if job:
+                exit_code(job)
+            if not lives(group):
+                return
             time.sleep(PAUSE)
 
 
@@ -121,7 +128,8 @@ def exit_code(job):
     if sys.platform != "darwin":
         return job.poll()
     ended = os.waitid(os.P_PID, job.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
-    if ended is None:
+    # macOS also tells of a command that was only stopped.
+    if ended is None or ended.si_code not in (os.CLD_EXITED, os.CLD_KILLED, os.CLD_DUMPED):
         return None
     return ended.si_status if ended.si_code == os.CLD_EXITED else -ended.si_status
 
@@ -165,18 +173,30 @@ class Watch:
             )
         return None
 
-    def look(self):
-        """Wait a moment. Once a second, check the limits and end a group that broke one."""
-        time.sleep(PAUSE)
+    def sample(self):
+        """Once a second, counted from the start of a sample, return why the job must stop."""
         if time.monotonic() < self.next:
-            return
-        before = exit_code(self.job)
-        cause = self.cause()
-        # A command that ended by itself during the readings keeps its own exit code.
-        if cause and exit_code(self.job) == before:
-            tell(self.channel, cause)
-            end(self.job.pid)
+            return None
         self.next = time.monotonic() + EVERY
+        return self.cause()
+
+    def run(self):
+        """Stay until the last process has ended. A command that ended by itself keeps its code."""
+        code = None
+        while code is None or lives(self.job.pid):
+            cause = self.sample()
+            if code is None:
+                code = exit_code(self.job)
+                if code is not None:
+                    tell(self.channel, [code, self.peak])
+                elif cause:
+                    tell(self.channel, cause)
+            if cause:
+                end(self.job.pid, job=self.job)
+                if code is None:
+                    tell(self.channel, [exit_code(self.job), self.peak])
+                return
+            time.sleep(PAUSE)
 
 
 def let_go():
@@ -207,13 +227,12 @@ def main():
         process_group=0,
         preexec_fn=begin,  # noqa: PLW1509 - this program has one thread
     )
-    let_go()
-    watch = Watch(job, asked["limit"], asked["floor"], channel)
-    while (code := exit_code(job)) is None:
-        watch.look()
-    tell(channel, [code, watch.peak])
-    while lives(job.pid):
-        watch.look()
+    try:
+        let_go()
+        Watch(job, asked["limit"], asked["floor"], channel).run()
+    except BaseException:
+        end(job.pid, job=job)
+        raise
     slot.truncate(0)
 
 

@@ -83,6 +83,12 @@ FIRST = DIRECTORY / "FIRST"
 TURN = DIRECTORY / "turn"
 
 
+def say_stopped(reason):
+    """Say why the job was stopped. Without a reader the clean-up and the record go on."""
+    with contextlib.suppress(OSError):
+        os.write(2, f"heavy: stopped. {reason}\n".encode())
+
+
 @functools.cache
 def say_once(text):
     print(f"heavy: {text}", file=sys.stderr, flush=True)
@@ -238,10 +244,10 @@ def result(job):
         if isinstance(answer, list):
             code, peak = answer
             return stopped or code, peak
-        print(f"heavy: stopped. {answer}", file=sys.stderr, flush=True)
+        say_stopped(answer)
         stopped = 75
-    print(f"heavy: stopped. {KEEPER_GONE}", file=sys.stderr, flush=True)
     end(job.pid)
+    say_stopped(KEEPER_GONE)
     return stopped or 1, 0
 
 
@@ -462,8 +468,8 @@ def hand_over(slot, job, code):
         return code
     if ended == 0 or not shares.answers(os.killpg, job.pid):
         return code
-    print(f"heavy: stopped. {KEEPER_GONE}", file=sys.stderr, flush=True)
     end(job.pid)
+    say_stopped(KEEPER_GONE)
     return code or 1
 
 

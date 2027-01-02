@@ -8,6 +8,7 @@ memory of a process.
 import fcntl
 import importlib.util
 import os
+import re
 import select
 import shutil
 import signal
@@ -102,8 +103,8 @@ def load_line():
 def load_with_keeper(place, line):
     """Return heavy.py with a keeper that does LINE just before the line that begins with PLACE."""
     heavy = load()
-    before, after = heavy.KEEPER.split(f"\n    {place}")
-    heavy.KEEPER = f"{before}\n    {line}\n    {place}{after}"
+    before, indent, after = re.split(rf"\n( +){re.escape(place)}", heavy.KEEPER)
+    heavy.KEEPER = f"{before}\n{indent}{line}\n{indent}{place}{after}"
     return heavy
 
 

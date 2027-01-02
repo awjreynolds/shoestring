@@ -486,22 +486,103 @@ class LeftBehind(Machine):
         job.communicate()
 
     def test_a_killed_queue_program_leaves_both_limits_in_force(self):
-        grow = ["sh", "-c", 'read go; exec "$@"', "sh", *hold(self.token, 700)]
-        for name, level in (("the job grows above its limit", 70), ("the level falls", 14)):
+        planted, ready = self.folder / "planted", self.folder / "ready"
+        line = f"globals()['group_memory'] = lambda _: [(int(open({str(planted)!r}).read()), 'x')]"
+        for name, size, level in (("the job grows", 2**30, 70), ("the level falls", 1, 14)):
             with self.subTest(name):
                 self.level.write_text("70\n")
-                job = self.start(*grow, stdin=subprocess.PIPE)
-                self.assertTrue(wait_until(lambda: self.running(1), PATIENCE))
+                planted.write_text("1")
+                ready.unlink(missing_ok=True)
+                script = f"touch '{ready}'; exec \"$@\""
+                program = self.changed_keeper("let_go()", line)
+                job = self.start("sh", "-c", script, "sh", *hold(self.token, 1), program=program)
+                self.assertTrue(wait_until(ready.exists, PATIENCE))
                 job.kill()
                 job.wait()
-                self.level.write_text(f"{level}\n")
-                if level == 70:
-                    job.stdin.write("go\n")
-                    job.stdin.flush()
-                free = wait_until(lambda: not alive(self.slots / "slot-0"), 3)
-                self.assertTrue(free, "the build goes on without a limit")
+                self.swap(planted, str(size))
+                self.swap(self.level, f"{level}\n")
+                self.assertTrue(self.slot_is_free(), "the build goes on without a limit")
                 self.assertEqual(pids_with(self.token), [])
                 job.communicate()
+
+    def swap(self, path, text):
+        """Change a planted reading in one step: a reader never finds it empty."""
+        new = path.with_suffix(".new")
+        new.write_text(text)
+        new.replace(path)
+
+    def slot_is_free(self):
+        return wait_until(lambda: not alive(self.slots / "slot-0"), PATIENCE)
+
+    def words_of_the_job(self):
+        """Wait for the command and return what its slot says about it."""
+        self.assertTrue(wait_until(lambda: self.running(1), PATIENCE))
+        slot = self.slots / "slot-0"
+        self.assertTrue(wait_until(lambda: '"group"' in slot.read_text(), PATIENCE))
+        return json.loads(slot.read_text())
+
+    def test_an_ended_leader_that_still_counts_as_alive(self):
+        """Linux counts it until it is reaped. On macOS the keeper of this test does so too."""
+        program = self.program
+        if sys.platform == "darwin":
+            line = "globals()['lives'] = lambda group: bool(group_members(group))"
+            program = self.changed_keeper("let_go()", f"sys.platform = 'linux'; {line}")
+        job = self.start(*hold(self.token, 1), program=program)
+        self.addCleanup(job.kill)
+        self.words_of_the_job()
+        self.swap(self.level, "12\n")
+        _, errors = job.communicate(timeout=PATIENCE)
+        self.assertEqual(job.returncode, 75, errors)
+        self.assertRegex((self.slots / "finished.log").read_text(), r"exit 75 peak \d")
+
+    def test_a_stopped_command_has_not_ended(self):
+        job = self.start("sh", "-c", "kill -STOP $$; exit 7")
+        self.addCleanup(job.kill)
+        group = self.words_of_the_job()["group"]
+        state = ["ps", "-o", "stat=", "-p", str(group)]
+        self.assertTrue(wait_until(lambda: b"T" in subprocess.check_output(state), PATIENCE))
+        with self.assertRaises(subprocess.TimeoutExpired):
+            job.wait(0.5)
+        os.kill(group, signal.SIGCONT)
+        _, errors = job.communicate(timeout=PATIENCE)
+        self.assertEqual(job.returncode, 7, errors)
+
+    def test_a_command_that_ends_during_a_low_reading_keeps_its_code_and_not_its_children(self):
+        runs, asked = self.folder / "runs", self.folder / "asked"
+        low = f"touch '{asked}'; sleep 0.3; echo 12"
+        self.fake("sysctl", f"if test -e '{runs}' -a ! -e '{asked}'; then {low}; else echo 70; fi")
+        script = (
+            f"\"$@\" </dev/null >/dev/null 2>&1 & touch '{runs}'; "
+            f"until test -e '{asked}'; do sleep 0.01; done; exit 7"
+        )
+        code, errors, _ = self.finish("sh", "-c", script, "sh", *hold(self.token, 1))
+        self.assertEqual(code, 7, errors)
+        self.assertTrue(self.slot_is_free(), "the child goes on below the floor")
+        self.assertEqual(pids_with(self.token), [])
+
+    def test_a_keeper_with_an_unexpected_error_ends_the_group_first(self):
+        broken = self.folder / "broken"
+        line = f"lambda _: [] if not os.path.exists({str(broken)!r}) else 1 / 0"
+        program = self.changed_keeper("let_go()", f"globals()['group_memory'] = {line}")
+        job = self.start(*hold(self.token, 1), program=program)
+        self.words_of_the_job()
+        job.kill()
+        job.wait()
+        broken.touch()
+        self.assertTrue(self.slot_is_free())
+        self.assertEqual(pids_with(self.token), [])
+        job.communicate()
+
+    def test_a_message_without_a_reader_does_not_stop_the_clean_up(self):
+        job = self.start(*hold(self.token, 1))
+        self.addCleanup(job.stdout.close)
+        group = self.words_of_the_job()["group"]
+        job.stderr.close()
+        holder = subprocess.check_output(["ps", "-o", "ppid=", "-p", str(group)])
+        os.kill(int(holder), signal.SIGKILL)
+        self.assertEqual(job.wait(PATIENCE), 1)
+        self.assertEqual(pids_with(self.token), [])
+        self.assertIn("exit 1 ", (self.slots / "finished.log").read_text())
 
     def test_a_queue_program_that_dies_right_after_the_start(self):
         program = self.folder / "dies.py"
@@ -519,10 +600,15 @@ class LeftBehind(Machine):
         self.ends_well(waits)
         job.communicate()
 
-    def with_keeper(self, place, line, *command):
-        """Run a command, or else a long one, whose keeper does LINE before PLACE."""
+    def changed_keeper(self, place, line):
+        """Return a queue program whose keeper does LINE before PLACE."""
         program = self.folder / "other.py"
         self.write_launcher(program, f"load_with_keeper({place!r}, {line!r})")
+        return program
+
+    def with_keeper(self, place, line, *command):
+        """Run a command, or else a long one, whose keeper does LINE before PLACE."""
+        program = self.changed_keeper(place, line)
         return self.finish(*command or hold(self.token, 1), program=program)[:2]
 
     def test_a_stop_request_before_the_command_has_started(self):
@@ -541,7 +627,9 @@ class LeftBehind(Machine):
     def test_a_keeper_that_dies_after_the_command_and_before_its_group(self):
         script = '"$@" </dev/null >/dev/null 2>&1 & exit 0'
         command = ["sh", "-c", script, "sh", *hold(self.token, 1)]
-        code, errors = self.with_keeper("while lives(", "os.kill(os.getpid(), 9)", *command)
+        code, errors = self.with_keeper(
+            "cause = self.sample()", "if code is not None: os.kill(os.getpid(), 9)", *command
+        )
         self.assertFalse(pids_with(self.token), "the slot is free, and a process of the job lives")
         self.assertEqual(code, 1)
         self.assertIn("Somebody ended the program that holds the slot of this command.", errors)
