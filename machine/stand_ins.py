@@ -52,6 +52,10 @@ def proc_footprint(pid):
         return 0
 
 
+if sys.platform != "darwin":
+    keeper.footprint = proc_footprint
+
+
 def load_file(name):
     spec = importlib.util.spec_from_file_location("under_test", HERE / name)
     module = importlib.util.module_from_spec(spec)
@@ -73,8 +77,6 @@ def load():
 
     heavy.time = types.SimpleNamespace(**(vars(time) | {"sleep": pause}))
     heavy.JOB_LIMIT = 300 * 2**20
-    if sys.platform != "darwin":
-        keeper.footprint = proc_footprint
     return heavy
 
 
