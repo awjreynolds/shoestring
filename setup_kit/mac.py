@@ -27,10 +27,6 @@ MOST_SLOTS = 10
 # It looks at each shell command of a worker before it runs.
 GUARD = ROOT / "guard/worker_guard.py"
 GUARD_SECONDS = 10
-# A text in double quotes, and a table without another one in it, as the arguments of Codex hold
-# them. The old Python cannot read TOML.
-TEXT = r'"(?:[^"\\]|\\.)*"'
-CALL = re.compile(rf'\{{(?:[^{{}}"]|{TEXT})*\}}')
 
 
 class Vendor(NamedTuple):
@@ -267,11 +263,12 @@ def hook_commands(found):
         if covers_bash(group.get("matcher"))
         for call in group["hooks"]
     ]
-    # A call with `if` runs for some commands only. One with `async` cannot refuse a command.
+    # A call with `if` runs for some commands only. One in the background refuses none.
     commands = [
         call.get("command")
         for call in calls
-        if isinstance(call, dict) and "if" not in call and not call.get("async")
+        if isinstance(call, dict) and "if" not in call
+        if not (call.get("async") or call.get("asyncRewake"))
     ]
     return [text for text in commands if isinstance(text, str)]
 
@@ -288,13 +285,8 @@ def worker_hook(vendor, arguments):
         commands = hook_commands(settings(Path(files[0]))) if files else []
     else:
         named = [word for word in words if word.startswith("hooks.PreToolUse=")]
-        calls = CALL.findall(named[-1]) if named else []
-        found = [
-            re.search(f"command=({TEXT})", call)
-            for call in calls
-            if not re.search(r"\basync\s*=\s*true\b", re.sub(TEXT, "", call))
-        ]
-        commands = [json.loads(text[1]) for text in found if text]
+        found = re.findall(r'command=("(?:[^"\\]|\\.)*")', named[-1]) if named else []
+        commands = [json.loads(text) for text in found]
     return next((text for text in commands if GUARD.name in text), "")
 
 

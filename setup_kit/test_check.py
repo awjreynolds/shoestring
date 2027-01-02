@@ -130,13 +130,16 @@ class AllThere(OnAMac):
         self.assert_need(name, "missing", "matcher of the hook leaves shell commands out", repair)
 
     def test_a_hook_that_codex_does_not_wait_for_is_no_guard(self):
-        text = self.mac.read(T3)
-        for more, state in (("async=true", "missing"), ("async = true", "missing"),
-                            ("async=false", "ok")):  # fmt: skip
-            self.mac.write(T3, text.replace(",timeout=10", f",{more},timeout=10"))
-            self.mac.trusts("trusted")
-            said = "calls it" if state == "ok" else "no hook of codexWorker"
-            self.assert_need("worker guard of Codex", state, said)
+        name = "worker guard of Codex"
+        self.mac.trusts("trusted", **{"async": True})
+        self.assert_need(
+            name,
+            "missing",
+            "does not wait for the hook",
+            "codexWorker, hooks.PreToolUse: take async out",
+        )
+        self.mac.trusts("trusted", **{"async": False})
+        self.assert_need(name, "ok", "calls it")
 
     def claude_hook(self, change):
         """Change the group of the hook in the settings of the Claude worker."""
@@ -157,10 +160,10 @@ class AllThere(OnAMac):
         self.claude_hook(lambda found, _: found.update(disableAllHooks=True))
         self.assert_need(name, "missing", "before each shell command")
         self.claude_hook(lambda found, _: found.pop("disableAllHooks"))
-        self.claude_hook(lambda _, group: group["hooks"][0].update({"async": True}))
-        self.assert_need(name, "missing", "before each shell command")
-        self.claude_hook(lambda _, group: group["hooks"][0].update({"async": False}))
-        self.assert_need(name, "ok", "calls it")
+        for key in ("async", "asyncRewake"):
+            for on, state in ((True, "missing"), (False, "ok")):
+                self.claude_hook(lambda _, group, to={key: on}: group["hooks"][0].update(to))
+                self.assert_need(name, state, "calls it")
         self.claude_hook(lambda _, group: group["hooks"][0].update({"if": "Bash(git *)"}))
         self.assert_need(name, "missing", "before each shell command")
 
