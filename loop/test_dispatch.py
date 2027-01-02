@@ -130,9 +130,9 @@ class Gauge(Case):
         with unittest.mock.patch.dict(sys.modules, {"brief": load("brief.py", job.settings)}):
             return job, load("dispatch.py", job.settings)
 
-    def usage(self, job, balances):
+    def usage(self, job, balances, hours=100):
         now = datetime.datetime.now(datetime.UTC)
-        reset = (now + datetime.timedelta(hours=100)).isoformat()
+        reset = (now + datetime.timedelta(hours=hours)).isoformat()
         accounts = []
         for lead, left in balances.items():
             name = "seven_day" if lead == "claudeAgent" else "primary"
@@ -147,6 +147,36 @@ class Gauge(Case):
         self.assertEqual((job.starts(), job.started()), ([], {}))
         self.assertEqual(job.told(), 1, job.goal.read_text())
         self.assertEqual(job.told(f"Job 7 did not start and will retry: {reason}"), 1)
+
+    def goes_first(self, project):
+        """Put this project first on the machine, and start its dispatcher, so that it works."""
+        file = self.top / "machine.toml"
+        row = f'name = "one"\ncheckout = "{project.top}/checkout"\nsettings = "{project.settings}"'
+        file.write_text(f'first = "one"\n[queue]\nslots = 6\n[[projects]]\n{row}\nslots = 1\n')
+        os.environ["FACTORY_MACHINE"] = str(file)
+        project.real()
+
+    def test_the_lead_hears_of_a_real_reserve_and_an_expired_week_but_of_no_hold(self):
+        job, dispatcher = self.ready([CODEX, SECOND], {"codex": 40, "codex2": 90})
+        self.goes_first(self.one)
+        dispatcher.announce(dispatcher.fuel())
+        saved = json.loads((job.state / "fuel.json").read_text())
+        saved.pop("waiting", None)  # as the version before saved it
+        (job.state / "fuel.json").write_text(json.dumps(saved))
+        told = job.told("NEEDS LEAD fuel: ")
+        # Percent left, hours to the reset, and what the lead has heard since the first plan.
+        weeks = (40, 100, 0), (90, 100, 0), (40, 100, 0), (5, 100, 1), (90, 100, 1), (0, -2, 2)
+        for left, hours, heard in weeks:
+            self.usage(job, {"codex": left, "codex2": 90}, hours)
+            for _ in range(2):
+                dispatcher.announce(dispatcher.fuel())
+            self.assertEqual(job.told("NEEDS LEAD fuel: ") - told, heard, (left, hours))
+
+    def test_a_held_start_says_that_it_is_on_hold(self):
+        job, dispatcher = self.ready([CODEX, SECOND], {"codex": 40, "codex2": 90}, provider="codex")
+        self.goes_first(self.one)
+        self.held(job, dispatcher, "codex is on hold for this project")
+        self.assertIn("fuel.py --folder", job.goal.read_text())
 
     def test_only_waits_at_reserve_then_retries(self):
         job, dispatcher = self.ready([CODEX], {"codex": 0}, provider="codex", only=True)

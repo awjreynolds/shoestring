@@ -273,6 +273,13 @@ class Workers(Factory):
         self.now = at("09:00")
         self.expect("Claude", "EMPTY", "wait for the reset")
 
+    def test_a_held_subscription_is_not_told_to_wait_for_the_reset(self):
+        self.threads_end()
+        self.says["fuel"]["states"]["claudeAgent"] = "reserve"
+        self.says["fuel"]["waiting"] = ["claudeAgent"]
+        self.expect("Claude", "EMPTY", "fuel on hold")
+        self.assertNotIn("reset", self.lane("Claude")["text"])
+
     def test_unreadable(self):
         self.broken["threads"] = "no server\n"
         self.expect("Claude", "UNKNOWN", "t3 thread failed: no server")

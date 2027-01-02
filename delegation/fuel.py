@@ -522,8 +522,8 @@ def main():
     result = report(machine, read, now, priority.before(words.folder))
     waiting = result.pop("waiting")
     if words.json:
-        # Without the times: they move with each percent, and a reader compares this text.
-        print(json.dumps(result))
+        # Only who is held. The sentences hold times that move, and a reader compares this text.
+        print(json.dumps(result | {"waiting": sorted(waiting)}))
         return
     print("\n".join([*week_lines(machine, read, now), *waiting.values()]))
     print(plan_line(result))
