@@ -103,8 +103,13 @@ def state(tank, now):
 
 
 def waits(tank, pace, now):
-    """Return when this part of an even pace is reached if nobody uses the week, or None."""
-    again = tank.resets_at - tank.left * WEEK / (100 * pace)
+    """Return when a held week is free again if nobody uses it, or None when it is free now.
+
+    That is when this part of an even pace is reached, or when the last hours begin. A week is held
+    only above its reserve, which is never below that of a burn down. So it burns in those hours.
+    """
+    at_pace = tank.resets_at - tank.left * WEEK / (100 * pace)
+    again = min(at_pace, tank.resets_at - LAST_HOURS * 3600)
     return again if again > now else None
 
 

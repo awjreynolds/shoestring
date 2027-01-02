@@ -134,7 +134,7 @@ The report does not include other Macs or additional home folders. The report ma
 The [gauge](../delegation/fuel.py) calculates an even pace for each subscription. At an even pace, the percentage of the allowance left equals the percentage of the week left.
 
 - **Normal.** The first available vendor in the [model policy](../delegation/policy.toml) supplies the worker.
-- **Low allowance.** At less than half the even pace, the gauge selects a vendor at normal pace if possible. If all vendors have low allowance, the gauge keeps one available for critical work.
+- **Low allowance.** At less than half the even pace, unless the rule before the reset applies, the gauge selects a vendor at normal pace if possible. If all vendors have low allowance, the gauge keeps one available for critical work.
 - **Before the reset.** In the last 48 hours, the gauge gives priority to a vendor above the even pace with more than 3% left. In the last 12 hours, more than 3% left is sufficient. If both qualify, the earlier reset has priority.
 - **Reserve.** At 10% or less, a subscription gets no new workers unless the rule for extra allowance applies. If you record an [early reset](../delegation/README.md#what-is-left-decides), the gauge uses 1% in place of both 10% and 3%.
 

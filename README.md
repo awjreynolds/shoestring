@@ -74,7 +74,7 @@ After the merge, the [merge program](loop/merge-when-green.py) compares the resu
 
 **4.** Each project has a dispatcher. The Mac build queue and the GitHub scheduler work separately. Neither moves a build from the Mac to GitHub.
 
-**Weekly limits.** The [gauge](delegation/fuel.py) compares the percentage of the allowance left with the percentage of the week left. If one vendor has less than half the allowance for an even pace, the gauge looks for another available vendor.
+**Weekly limits.** The [gauge](delegation/fuel.py) compares the percentage of the allowance left with the percentage of the week left. If one vendor has less than half the allowance for an even pace, the gauge looks for another available vendor. In the last 12 hours before a reset, the gauge uses what is left above a [small reserve](docs/factory.md#weekly-allowance) first.
 
 The usual [reserve](docs/factory.md#weekly-allowance) is 10%. At the reserve, no new worker starts on that subscription. Before a reset, the gauge gives priority to a subscription with extra allowance.
 
