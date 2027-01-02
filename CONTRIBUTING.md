@@ -31,6 +31,6 @@ The check looks for e-mail addresses, paths of home folders and common types of 
 
 The [GitHub workflow](.github/workflows/door.yml) starts when a person or a program pushes to this repository. A pull request from a fork does not start it.
 
-The [merge program](loop/README.md#merge-program) and [land.py](door/land.py) refuse a pull request from a fork. The maintainer reads the full change first. Then the maintainer puts the change on a branch of this repository, and the workflow starts.
+The [merge program](loop/README.md#merge-queue) and [land.py](door/land.py) refuse a pull request from a fork. The maintainer reads the full change first. Then the maintainer puts the change on a branch of this repository, and the workflow starts.
 
 When you send a change, you agree to the [MIT licence](LICENSE) for that change.
