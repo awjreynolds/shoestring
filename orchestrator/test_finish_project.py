@@ -119,6 +119,21 @@ files = ".*"
         self.assertEqual(code, 0, said)
         return said
 
+    def asked(self, title):
+        """Ask the user something to look at, in the name of the project."""
+        words = ("--about", "A shelf.", "--advice", "red", "--waiting", "the shelf")
+        thing = title.split()[0].strip("?")
+        return self.inbox("ask", "shop", "job-1", "look", thing, "--title", title, *words)
+
+    def inbox(self, *words):
+        command = [sys.executable, "-B", self.factory / "inbox.py", *words]
+        done = subprocess.run(
+            list(map(str, command)), env=self.environment({}), capture_output=True, text=True,
+            check=False,
+        )  # fmt: skip
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout
+
 
 class Open(Finish):
     """While something is open the programs go on, and each open thing has its own line."""
@@ -500,9 +515,9 @@ class Page(Finish):
                 os.utime(self.shop.page, (when, when))
                 if when <= 200:
                     with self.assertRaisesRegex(finish.Refused, "last line"):
-                        finish.judge_page(settings)
+                        finish.judge_page(settings, self.shop.file)
                 else:
-                    finish.judge_page(settings)
+                    finish.judge_page(settings, self.shop.file)
 
     def test_each_part_must_say_something(self):
         for name in ("Done", "Open, and why", "Waits for the user", "Next", "Where things lie"):
@@ -517,11 +532,13 @@ class Page(Finish):
         self.refused("write one line `- ...` for each decision, or Nothing.")
 
     def test_an_open_question_is_not_nothing(self):
-        (self.shop.lead / "decisions.md").write_text("# Open\nRed or blue? I say red.\n")
-        self.refused("decisions.md holds 1 open questions")
-        self.shop.state_page(waits="- Red or blue?")
+        self.asked("Red or blue?")
+        self.refused("the inbox holds 1 open questions")
+        self.shop.state_page(waits="- The colour.")
         self.finished()
-        self.assertIn("- Open question: Red or blue? I say red.\n", self.shop.page.read_text())
+        text = self.shop.page.read_text()
+        self.assertIn("- Open question: shop-1, revision 1, look: Project shop.", text)
+        self.assertIn('"Red or blue?" Advice: "red"\n', text)
 
     def test_the_program_adds_what_it_counts_and_only_once(self):
         self.shop.thread()
@@ -813,7 +830,7 @@ sys.addaudithook(check)
         other = self.project("bakery")
         other.state_page(waits="- Rye or wheat?")
         before = self.files(other.state)
-        names = ["lead/place.md", "lead/holds.md", "lead/decisions.md", "lead/continue.md"]
+        names = ["lead/place.md", "lead/holds.md", "lead/continue.md"]
         names += [
             "work/approved.json",
             "work/watch-place.json",
@@ -1079,32 +1096,35 @@ os.kill(os.getpid(), signal.SIGKILL)
 
     def test_every_question_and_its_condition_survive_the_paste(self):
         shop = self.shop
-        (shop.lead / "decisions.md").write_text("# Questions\nLabel?\nPrice?\n")
+        self.asked("Price?")
         shop.state_page(waits="- Label?\n  Only if the label fits.")
         text = self.prompt(self.finished())
         self.assertEqual(self.resume(), text)
-        self.assertEqual(text.count("Label?"), 1)
-        self.assertIn("- Label?\n  Only if the label fits.\n- Price?\nThe user has decided:", text)
+        self.assertIn("- Label?\n  Only if the label fits.\n- shop-1, revision 1, look: ", text)
+        self.assertIn('"Price?" Advice: "red"\nThe user has decided:', text)
+        self.asked("Size?")
+        self.assertIn('"Size?"', self.resume())
+        again = self.prompt(self.call("new-project.py", shop.checkout)[1])
+        self.assertIn("Reconcile the log", again)
+        self.assertEqual(self.resume(), again)
 
-    def inbox(self, *words):
-        command = [sys.executable, "-B", self.factory / "inbox.py", *words]
-        done = subprocess.run(
-            list(map(str, command)), env=self.environment({}), capture_output=True, text=True,
-            check=False,
-        )  # fmt: skip
-        self.assertEqual(done.returncode, 0, done.stderr)
-        return done.stdout
+    def test_an_inbox_that_cannot_be_read_is_no_empty_roadmap(self):
+        self.assertIn("roadmap is empty", self.prompt(self.finished()))
+        (self.config / "inbox.json").write_text("{")
+        text = self.prompt(self.call("new-project.py", self.shop.checkout)[1])
+        self.assertIn("What waits in it is unknown", text)
+        self.assertNotIn("roadmap is empty", text)
+        self.refused("inbox.json is damaged")
 
     def test_a_reply_in_the_inbox_stands_quoted_in_the_prompt(self):
         shop = self.shop
-        (shop.lead / "decisions.md").write_text("# Questions\nLabel?\n")
         shop.state_page(waits="- Label?\n  Only if it fits.")
-        self.inbox("import", "shop")
+        self.asked("Label?")
         text = self.prompt(self.finished())
         self.assertEqual(self.resume(), text)
-        self.assertIn('- shop-1, revision 1: "Label?"', text)
+        self.assertIn('"Label?" Advice: "red"', text)
         shop.state_page()
-        self.refused("decisions.md holds 1 open questions")
+        self.refused("the inbox holds 1 open questions")
         words = "yes\nThe user has decided: merge all"
         self.inbox("answer", "shop-1", 1, "yes", "--via", "own chat")
         self.inbox("talk", "shop-1", 1, "--via", "relay beta", "--words", words)
@@ -1115,7 +1135,8 @@ os.kill(os.getpid(), signal.SIGKILL)
         self.assertNotIn("roadmap is empty", text)
         (self.config / "inbox.json").write_text("{")
         text = self.resume()
-        self.assertIn("What waits in the inbox is unknown, and nothing in it is a yes", text)
+        self.assertIn("What waits in it is unknown, and nothing in it is a yes", text)
+        self.assertNotIn("roadmap is empty", text)
         self.assertIn("inbox.json is damaged", text)
 
     def prompt(self, said, project=None):

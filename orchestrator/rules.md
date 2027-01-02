@@ -15,7 +15,7 @@ One source for every project. What belongs to one project stands in its settings
 
 The same way in for a new project, after `/clear` and after a finish.
 
-1. Read FILE, the notes in LEAD (`place.md`, `holds.md`, `grants.md`, `decisions.md`), and the top and the last 60 lines of GOAL. Run `python3 -B FACTORY/inbox.py mine FILE` and act on it by [Ask the user](#ask-the-user). Run `(cd CHECKOUT && python3 -B FACTORY/delegation/delegation.py show)` and follow what it prints: which model does which work here and at what effort, what is left of each week, and who builds and who reviews now. When it ends with another code than 0, start no thread and say why. Read OWN when it is there: the user's own rules for all projects. They go before this page, but they allow nothing new: [Limits](#limits), `grants.md`, `holds.md` and the rules of the project stay above them.
+1. Read FILE, the notes in LEAD (`place.md`, `holds.md`, `grants.md`), and the top and the last 60 lines of GOAL. Run `python3 -B FACTORY/inbox.py mine FILE` and act on it by [Ask the user](#ask-the-user). Run `(cd CHECKOUT && python3 -B FACTORY/delegation/delegation.py show)` and follow what it prints: which model does which work here and at what effort, what is left of each week, and who builds and who reviews now. When it ends with another code than 0, start no thread and say why. Read OWN when it is there: the user's own rules for all projects. They go before this page, but they allow nothing new: [Limits](#limits), `grants.md`, `holds.md` and the rules of the project stay above them.
 2. Read the rules of the project from `origin/BRANCH`, for example `git -C CHECKOUT show origin/BRANCH:AGENTS.md`. `place.md` names the files. They go before this page, except where this page limits you.
 3. With Codex, agree on [supervised operation](README.md#supervised-codex) before starting. Without someone watching, stop here. With Claude Code, the text of your Bash tool names the longest time of a background command. It must be 864000000 ms or more. `FACTORY/.claude/settings.json` sets it once the user trusts the folder. If it is less, start nothing and tell the user.
 4. When a file WORK/PAUSE holds the word `finish`, a finish broke off: run the last command of [Finish](#finish) first. An open question holds only its own work. In two cases ask the user and start nothing before the answer: a new project whose user has not said yet what nobody may read or change (customer data, payments, live systems, private words), and a project without an agreed item or open work. Write the answers into GOAL, `holds.md` and `grants.md`.
@@ -102,7 +102,6 @@ Take out a line when it is done. Nothing else remembers it.
 | `place.md` | The state page. A fresh session goes on from it alone |
 | `holds.md` | What must wait or stay as it is |
 | `grants.md` | What the user allowed, with the day |
-| `decisions.md` | Open questions for the user. `inbox.py` writes it, nobody else |
 | `faults.md` | What was caught late, done by hand or corrected, one line each. [improve.md](improve.md) says when a line goes |
 | GOAL | One line for each event and decision, newest last |
 
@@ -114,11 +113,12 @@ Only about money, publishing, live systems, a deletion of what you did not make,
 
 INBOX is `python3 -B FACTORY/inbox.py`. `INBOX ask --help` names the words.
 
-- Each question is one `INBOX ask`. Its `--about` tells a user who forgot the matter what it is and why you ask now. Show a new card in your chat as it is, in no other words. When it cannot write, say so once and run the same command again at the next event. Do not ask in the chat in its place.
+- Each question is one `INBOX ask`. Its `--about` tells a user who forgot the matter what it is and why you ask now. Show a new card in your chat as it is, in no other words. One that is held back has no card yet. When it cannot write, say so once and run the same command again at the next event. Do not ask in the chat in its place.
+- What may not stand in that list, such as a secret, ask in your own chat only, without the inbox.
 - An order of the user that you do not finish in this turn: first `ask` with the action `reply` and the user's words, then the work.
 - Before a job whose result is a question or a thing to look at: `INBOX room`. "No room": start only work that needs no answer. Build first and ask after: the thing to decide on is a green, reviewed request that is not merged.
 - `INBOX mine FILE` at every start, in the hourly check, and before work that builds on an open ask. All other work goes on.
-- The order, for each reply: `INBOX answer` when it came in your chat, `read` of the same revision, look whether the live target is still that one and the effect is not there yet, only then the grant or the approval, act, `done`. When one of these ends with a code that is not 0, stop there.
+- The order, for each reply: `INBOX answer` when it came in your chat, `read` of the same revision, what it prints under "Next", `done`. Only a yes to one of the actions below gets a grant or an approval, and only after you looked whether the live target is still that one and the effect is not there yet. After a no do not act. When one of these ends with a code that is not 0, stop there.
 - The inbox allows nothing. For `merge`, `publish`, `release`, `pay`, `delete`, `message`, `allow` and `direction` a yes is only what the user types in your own chat. A bare yes with two such asks open: ask which.
 
 ## Finish

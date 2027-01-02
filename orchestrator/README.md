@@ -67,16 +67,16 @@ The lead writes what you allow into `grants.md`, and the merge program reads its
 
 ## The inbox
 
-All leads of this Mac put their questions into one queue, [inbox.py](../inbox.py). Say "inbox" in any session and it shows the same list: damage first, then at most 7 questions, and how old the oldest is. The same question comes once, and an answer is kept until its lead has acted on it, also when a session closes.
+All leads of this Mac put their questions into one queue, [inbox.py](../inbox.py). Say "inbox" in any session and it shows the same list: damage first, then at most 7 questions, and since when the oldest waits. The same question comes once, and an answer is kept until its lead has acted on it, also when a session closes.
 
-- The list shows for every question the project, what it is about, the question and the advice. All else stays with the project that asked. An ask marked `sealed` has no text here at all: you read and answer it in its own chat.
+- The list shows for every question the project, what it is about, the question and the advice. All else stays with the project that asked. What may not stand in this list, a lead asks in its own chat only.
 - A yes to merge, publish, release, pay, delete, write to a person outside, allow more or change the direction counts only when you type it in the chat of the lead that asked. The list names that chat. Elsewhere such a yes is kept as a comment, and a "no" or "stop" holds the work until you settle it there.
-- Say a plain yes. "Yes, but only after the tests" is kept as a comment, and the question stays open.
-- Any session can pass on your answer to a choice inside what is allowed already, or your words about a thing to look at. Only a sealed one not.
+- Say a plain yes. "Yes, but only after the tests" is kept as a comment, and the question stays open. What begins with "no" or "stop" is a no, in every chat, also after a yes.
+- Any session can pass on your answer to a choice inside what is allowed already, or your words about a thing to look at.
 - "Let us discuss shop-12" is no answer. The question stays open.
 - No answer grants nothing, and nothing happens at a date. An open question waits.
 
-The record is `~/.config/shoestring/inbox.json`. No program that merges, publishes or pays reads it. `decisions.md` of a project is written from it. Questions in an older `decisions.md` or on the state page, and a line that somebody writes there by hand, come in with `python3 -B inbox.py import NAME`. Until then the project can ask nothing new.
+The record is `~/.config/shoestring/inbox.json`. No program that merges, publishes or pays reads it. An older `decisions.md` of a project is not read any more: its lead asks each open line again and then deletes the file.
 
 ## Stop, and go on later
 

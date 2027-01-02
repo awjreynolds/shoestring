@@ -231,24 +231,23 @@ def work(found, most):
 
 
 def waiting(projects):
-    """Give what the inbox says, and each list by hand that it does not know."""
+    """Give what the inbox says, and each old list that nobody reads any more."""
     try:
-        count, *rest = inbox.waiting()
+        count, *rest = inbox.listed(most=1)
         yield count
         for line in rest:
             yield from wrapped(line)
-        asks = inbox.asks_of()
     except (factory_settings.Refused, OSError) as error:
         yield "WAITS FOR YOU: unknown"
         yield from wrapped(project_list.reason(error))
         return
     for one in projects:
         try:
-            count = 0 if one.why else len(inbox.by_hand(one, asks)[0])
-            text = f"{count} questions by hand: inbox.py import {one.name}" if count else ""
-        except (OSError, ValueError) as error:
-            text = f"decisions.md cannot be read: {project_list.reason(error)}"
-        yield from wrapped(f"{one.name}: {text}") if text else ()
+            found = [] if one.why else inbox.leftover(one)
+        except OSError as error:
+            found = [f"decisions.md cannot be read: {project_list.reason(error)}"]
+        for text in found:
+            yield from wrapped(f"{one.name}: {text}")
 
 
 def shown(one):

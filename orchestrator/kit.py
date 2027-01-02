@@ -40,7 +40,7 @@ PAGE, RULES = "place.md", HERE / "rules.md"
 QUEUE = FACTORY / "machine/heavy.py"
 # The present prompt with which a fresh session goes on. It lies beside the page.
 CONTINUE = "continue.md"
-NOTES = (PAGE, "holds.md", "grants.md", "decisions.md")
+NOTES = (PAGE, "holds.md", "grants.md")
 DONE, OPEN, WAITS = "Done", "Open, and why", "Waits for the user"
 NEXT, WHERE = "Next", "Where things lie"
 PARTS = (DONE, OPEN, WAITS, NEXT, WHERE)
@@ -136,12 +136,6 @@ def own(file):
     if why := state_owner.stranger(settings, marked=True):
         raise Refused(f"REFUSED: {why}. Correct {file}. Nothing was asked, changed or ended")
     return settings
-
-
-def lines(path):
-    """Return the lines of a note without the remarks, which begin with `#`."""
-    rows = map(str.strip, Path(path).read_text(encoding="utf-8").splitlines())
-    return [row for row in rows if row and not row.startswith("#")]
 
 
 def load(path, kind=dict):
@@ -257,7 +251,7 @@ def prompt(settings, file, parts, on_hold, interrupted=False, steps=()):
             *header,
             summary,
             "Reconcile the log, jobs and threads.",
-            "Read all open work and questions on the state page and in decisions.md before starting.",
+            "Read all open work and questions on the state page and in the inbox before starting.",
         ]
     )
     if len(text.encode()) + 1 > project_list.SIZE:
@@ -271,7 +265,18 @@ def from_inbox(file):
         return inbox.for_prompt(file)
     except (Refused, OSError) as error:
         why = project_list.reason(error)
-        return [f"What waits in the inbox is unknown, and nothing in it is a yes: {why}"]
+        return [
+            "The inbox cannot be read. Repair it with the user first.",
+            f"What waits in it is unknown, and nothing in it is a yes: {why}",
+        ]
+
+
+def still_open(file):
+    """Return the open questions of the project. `from_inbox` tells when they are unknown."""
+    try:
+        return inbox.still_open(file)
+    except (Refused, OSError):
+        return []
 
 
 def counted(parts):
@@ -360,7 +365,7 @@ def pending(settings, file):
             yield f"Unseen Dot delivery: {', '.join(sorted(new))}. Resume watch-dot.py"
 
 
-def checkpoint(settings):
+def checkpoint(settings, questions):
     """Identify the local records seen at Finish, including the last loop process IDs."""
     folder = Path(settings["paths"]["folder"])
     paths = [
@@ -369,10 +374,9 @@ def checkpoint(settings):
         Path(settings["threads"]["started"]),
         folder / "approved.json",
         folder / "watch-place.json",
-        Path(settings["lead"]["folder"]) / "decisions.md",
     ]
     paths.extend(folder / name for name in LOOP_LOCKS)
-    digest = hashlib.sha256()
+    digest = hashlib.sha256("\n".join(questions).encode())
     for path in paths:
         digest.update(hashlib.sha256(path.read_bytes() if path.exists() else b"").digest())
     return f"<!-- Local state {digest.hexdigest()} -->"
@@ -399,23 +403,17 @@ def present(settings, file, saved=None):
     """Return the prompt that fits the page and the queue as they are now."""
     lead = Path(settings["lead"]["folder"])
     parts = page(lead / PAGE)
-    # The decisions list owns the questions. Keep page-only questions and their
-    # indented conditions, and supply every missing entry from the list.
-    questions = lines(lead / "decisions.md")
-    if questions:
-        waits = [] if parts[WAITS] == NOTHING else parts[WAITS].splitlines()
-        for question in questions:
-            bullet = f"- {question.removeprefix('- ')}"
-            if bullet not in waits:
-                waits.append(bullet)
-        parts[WAITS] = "\n".join(waits)
+    # The inbox owns the questions. The page keeps conditions beside them.
+    if questions := still_open(file):
+        waits = [] if parts[WAITS] == NOTHING else [parts[WAITS]]
+        parts[WAITS] = "\n".join([*waits, *questions])
     on_hold, agreed = held(settings), agreement(lead / "grants.md", parts)
     if steps := list(pending(settings, file)):
         return prompt(settings, file, parts, on_hold, interrupted=True, steps=[*steps, *agreed])
     text = prompt(settings, file, parts, on_hold, steps=agreed)
     folder = Path(settings["paths"]["folder"])
     if records := counted(parts):
-        changed = checkpoint(settings) not in records
+        changed = checkpoint(settings, questions) not in records
     else:
         changed = (
             queue(settings)

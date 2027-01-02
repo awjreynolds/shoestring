@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import unittest
 
 import overview
@@ -59,7 +60,6 @@ class Overview(World):
         self.git("add", "-A", where=where)
         self.git("commit", "-q", "-m", "plan", where=where)
         self.git("update-ref", "refs/remotes/origin/main", "HEAD", where=where)
-        (top / "state/decisions.md").write_text("# Open questions\n")
         self.fill(top)
         return top
 
@@ -161,25 +161,41 @@ class Overview(World):
         self.assertEqual(overview.placed("x" * 58, "Cups and tea"), f" {'x' * 58} : …")
 
     def asked(self, project, *words):
-        terms = ("--about", "A door.", "--title", "Red or blue?", "--advice", "x", "--waiting", "x")
-        more = () if "--sealed" in words else terms
-        code, _, error = self.call("inbox.py", "ask", project, "job", *words, *more)
+        words += (
+            "--about",
+            "A door.",
+            "--title",
+            "Red or blue?",
+            "--advice",
+            "x",
+            "--waiting",
+            "x",
+        )
+        code, _, error = self.call("inbox.py", "ask", project, "job", *words)
         self.assertEqual(code, 0, error)
 
     def waits(self):
-        return self.text().split("\n\n")[1].splitlines()
+        part = self.text().split("\n\n")[1]
+        return re.sub(r"since \d+ \w+ [\d:]+", "since 1 Jan 10:00", part).splitlines()
 
     def test_what_waits_comes_from_the_inbox(self):
         one, _ = self.shop("alpha"), self.shop("beta")
         self.asked("alpha", "look", "5")
-        first = [" alpha-1", ' Project alpha. About: "A door."', ' "Red or blue?"', ' Advice: "x"']
-        self.assertEqual(self.waits(), ["WAITS FOR YOU: 1, the oldest 0 min old", *first])
-        self.asked("beta", "look", "5", "--sealed")
+        first = [
+            " 1. alpha-1, revision 1, look, since 1 Jan 10:00",
+            ' Project alpha. About: "A door."',
+            ' "Red or blue?"',
+            ' Advice: "x"',
+        ]
+        self.assertEqual(self.waits(), ["WAITS FOR YOU: 1, the oldest since 1 Jan 10:00", *first])
+        self.asked("beta", "look", "5")
         self.asked("beta", "look", "6")
-        more = " and 2 more: python3 -B inbox.py list"
-        self.assertEqual(self.waits(), ["WAITS FOR YOU: 3, the oldest 0 min old", *first, more])
+        more = " 2 more: python3 -B inbox.py list"
+        self.assertEqual(
+            self.waits(), ["WAITS FOR YOU: 3, the oldest since 1 Jan 10:00", *first, more]
+        )
         (one / "state/decisions.md").write_text("# Q\nBy hand?\n")
-        self.assertEqual(self.waits()[6:], [" alpha: 1 questions by hand: inbox.py import alpha"])
+        self.assertIn("decisions.md is not read any more", " ".join(" ".join(self.waits()).split()))
         (self.list.parent / "inbox.json").write_text("{")
         part = self.waits()
         self.assertEqual(part[0], "WAITS FOR YOU: unknown")

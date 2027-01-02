@@ -1,7 +1,6 @@
 """One queue for two projects of a made-up Mac: who may answer, what is kept, what is refused."""
 
 import ast
-import datetime
 import json
 import re
 import subprocess
@@ -11,7 +10,6 @@ from pathlib import Path
 
 import inbox
 import safe_write
-from orchestrator import kit
 from stand_in import FILES, World
 
 HEAD_COMMIT, HERE = "a" * 40, Path(__file__).resolve().parent
@@ -73,9 +71,6 @@ class Inbox(World):
         next(one for one in asks if one["id"] == name).update(fields)
         self.record.write_text(json.dumps({"asks": asks}))
 
-    def decisions(self, top=None):
-        return (top or self.alpha) / "state/decisions.md"
-
     def test_two_at_once_for_one_key_get_one_ask(self):
         command = [sys.executable, "-B", self.factory / "inbox.py", "ask"]
         rows = [("alpha", "job-1", "look", "5"), ("alpha", "job-1", "look", "6")]
@@ -104,8 +99,7 @@ class Inbox(World):
     def test_the_key_is_equal_for_two_ways_to_write_it(self):
         self.ask("look", "#5", source="Job  1")
         self.assertIn("alpha-1, revision 1", self.ask("look", "5", source="job-1"))
-        self.assertIn("Perhaps the same: alpha-1", self.ask("look", "6"))
-        self.assertNotIn("Perhaps", self.ask("merge", "7", source="job-2"))
+        self.assertIn("alpha-2, revision 1", self.ask("look", "6"))
 
     def test_other_terms_make_a_revision_and_a_late_reply_is_refused(self):
         self.ask("merge")
@@ -169,7 +163,7 @@ class Inbox(World):
         self.ask("merge")
         self.assertIn("NO ANSWER", self.answer("alpha-1", "yes, but smaller", *OWN))
         self.said("talk", "alpha-1", 1, *RELAY)
-        self.assertIn("1 of them in discussion", self.said("list"))
+        self.assertIn("In discussion: a comment waits", self.said("list"))
         out = self.said("mine", "alpha")
         self.assertIn("A comment via own chat", out)
         self.assertIn('"yes, but smaller"', out)
@@ -187,7 +181,9 @@ class Inbox(World):
         self.assertIn("--settle", self.answer("alpha-1", "Red", *OWN, code=1))
         self.assertIn("DISPUTE", self.answer("alpha-1", "Blue", *RELAY, "--settle", code=1))
         self.answer("alpha-1", "Blue", *OWN, "--settle")
-        self.assertIn('"Blue"', self.said("read", "alpha-1", 1))
+        out = self.said("read", "alpha-1", 1)
+        self.assertRegex(out, 'The reply via own chat, .*: "Blue"')
+        self.assertRegex(out, 'Another reply via relay beta, .*: "Red"')
 
     def test_a_stop_from_elsewhere_blocks_and_closes_nothing(self):
         self.ask("merge")
@@ -214,7 +210,7 @@ class Inbox(World):
         self.assertIn("held back, place 8", self.ask("look", "8"))
         out = self.said("list")
         self.assertIn("WAITS FOR YOU: 8", out)
-        self.assertIn("1 held back", out)
+        self.assertIn("1 more: python3 -B inbox.py list --all", out)
         self.assertNotIn("\n8. ", out)
         self.assertIn("\n8. alpha-5", self.said("list", "--all"))
         self.ask("reply", "9", terms=(*ABOUT, "--title", "Paint the door"))
@@ -267,28 +263,55 @@ class Inbox(World):
         self.assertIn("`read alpha-1 1` before you act", self.said("mine", "alpha"))
         self.said("read", "alpha-1", 1)
         out = self.said("mine", self.alpha / "project.toml")
-        self.assertIn("Only then write the grant", out)
-        late = datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=2)
-        self.assertNotIn("has not read it", self.said("list"))
-        asks = self.asks()
-        del asks[0]["read_at"]
-        asks[0] |= {"state": "answered", "answered_at": late.isoformat()}
-        self.record.write_text(json.dumps({"asks": asks}))
+        self.assertIn("do what was chosen", out)
+        self.assertIn("via relay beta", self.said("list"))
+        self.assertIn("not done", self.said("list"))
+
+    def test_a_reply_that_its_lead_has_not_read_is_named(self):
+        self.ask()
+        self.answer("alpha-1", "Red", *RELAY)
         self.assertIn("its lead has not read it: python3 -B start.py alpha", self.said("list"))
+        self.said("read", "alpha-1", 1)
+        self.assertNotIn("has not read it", self.said("list"))
+
+    def test_read_tells_the_next_step_of_this_reply(self):
+        grant, chosen = "Only then write the grant", "do what was chosen"
+        for number, (action, words, step) in enumerate(
+            (
+                ("merge", "yes", grant), ("merge", "no", "Do not act"), ("pay", "Stop!", "Do not"),
+                ("allow", "No, too early", "Do not act"), ("choose", "blue", chosen),
+                ("look", "yes", chosen), ("choose", "stop", "Do not act"), ("hands", "done", chosen),
+            ), 1,
+        ):  # fmt: skip
+            with self.subTest(action=action, words=words):
+                self.ask(action, str(number))
+                self.answer(f"alpha-{number}", words, *OWN)
+                out = self.said("read", f"alpha-{number}", 1)
+                self.assertIn(step, out)
+                self.assertEqual("write the grant" in out, step == grant, out)
 
     def test_a_damaged_record_is_refused_aloud_and_stays(self):
         self.ask()
         good = self.asks()
         entry = good[0]
-        lost = entry | {"state": "answered", "answered_at": entry["asked_at"]}
-        said = {"answer": "yes", "words": "yes", "via": "page", "at": entry["asked_at"]}
-        clicked = lost | {"action": "merge"}
-        clicked["revisions"] = [entry["revisions"][0] | {"reply": said}]
+        lost = entry | {"state": "answered"}
+        said = {"answer": "yes", "words": "yes", "via": "own chat", "at": entry["asked_at"]}
+
+        def replied(**wrong):
+            """Return a merge with its yes, in which one thing is wrong."""
+            part = entry["revisions"][0]
+            part = part | {"terms": part["terms"] | {"choices": []}, "reply": said | wrong}
+            return json.dumps({"asks": [lost | {"action": "merge", "revisions": [part]}]})
+
+        self.record.write_text(replied())
+        self.said("list")
         for text in (
             "", "{", "[]", "{}", '{"asks": {}}', '{"asks": [1]}', "null",
             json.dumps({"asks": [entry, entry]}),
             json.dumps({"asks": [entry | {"state": "yes"}]}),
-            json.dumps({"asks": [lost]}), json.dumps({"asks": [clicked]}),
+            json.dumps({"asks": [lost]}), replied(via="page"),
+            replied(answer="no"), replied(words="yes, but wait"), replied(at="today"),
+            replied(at="2027-01-02T10:00:00"),
             json.dumps({"asks": [entry | {"revision": 2}]}),
             json.dumps({"asks": [entry | {"talk": "no"}]}),
             json.dumps({"asks": [entry | {"asked_at": "today"}]}),
@@ -308,25 +331,6 @@ class Inbox(World):
         self.ask("merge")
         self.record.unlink()
         self.assertIn("there is no ask", self.said("read", "alpha-1", 1, code=1))
-        # The list of the project still knows the question, so a new ask does not write over it.
-        self.assertIn(
-            "inbox.py import alpha", self.said("ask", "alpha", "x", "look", "1", *TERMS, code=1)
-        )
-        self.assertIn("Ship it?", self.decisions().read_text())
-
-    def test_a_sealed_ask_keeps_no_text(self):
-        ask = ("ask", "alpha", "job-1", "merge", "5", "--sealed")
-        self.assertIn("keeps no text", self.said(*ask, *ABOUT, code=1))
-        self.said(*ask)
-        for out in (self.said("list"), self.said("list", "alpha"), self.decisions().read_text()):
-            self.assertIn('its text stands only in its own chat, "terminal of alpha"', out)
-        for via in (OWN, RELAY):
-            self.assertIn("is sealed", self.answer("alpha-1", "a secret", *via, code=1))
-            self.said("talk", "alpha-1", 1, "--words", "a secret", *via, code=1)
-        self.said("done", "alpha-1", 1, "--outcome", "a secret")
-        self.assertFalse([path for path in self.top.rglob("*sealed*") if path.is_file()])
-        self.assertNotIn("a secret", self.record.read_text())
-        self.assertFalse(any(self.one()["revisions"][0]["terms"].values()))
 
     def test_a_stop_from_elsewhere_after_a_yes(self):
         for number, (action, value) in enumerate(
@@ -339,6 +343,91 @@ class Inbox(World):
                 self.assertIn("DISPUTE", self.answer(name, value, *RELAY, code=1))
                 self.assertIn("nothing acts", self.said("mine", "alpha"))
                 self.said("read", name, 1, code=1)
+
+    def test_a_stop_in_any_channel_ends_an_old_yes(self):
+        for number, (words, via) in enumerate(
+            [(words, via) for via in (OWN, RELAY, ("--via", "page"))
+             for words in ("Stop, wrong target", "No, the tests are red", "no")], 1
+        ):  # fmt: skip
+            with self.subTest(words=words, via=via):
+                name = f"alpha-{number}"
+                self.ask("merge", str(number))
+                self.answer(name, "yes", *OWN)
+                self.said("read", name, 1)
+                self.assertIn("DISPUTE", self.answer(name, words, *via, code=1))
+                self.assertIn(f'"{words}"', self.said("mine", "alpha"))
+                self.said("read", name, 1, code=1)
+                self.said("done", name, 1, "--outcome", "x", code=1)
+
+    def test_a_no_with_its_reason_is_a_no_and_keeps_the_words(self):
+        self.ask("merge")
+        self.assertIn("Saved: ", self.answer("alpha-1", "No, the tests are red", *OWN))
+        self.assertIn("Saved already", self.answer("alpha-1", "Stop, all of it", *OWN))
+        out = self.said("read", "alpha-1", 1)
+        self.assertIn('"No, the tests are red"', out)
+        self.assertIn('"Stop, all of it"', out)
+        self.assertIn("Do not act", out)
+        self.ask("choose", "6", "--choice", "No logo")
+        self.answer("alpha-2", "no logo", *OWN)
+        self.assertIn("do what was chosen", self.said("read", "alpha-2", 1))
+
+    def test_other_terms_wait_until_replies_agree(self):
+        new = (*TERMS, "--title", "Ship it now?")
+        self.ask("merge")
+        self.answer("alpha-1", "stop", *RELAY, code=1)
+        before = self.record.read_bytes()
+        words = ("ask", "alpha", "job-1", "merge", "5", *new, "--target", HEAD_COMMIT)
+        self.assertIn("differ", self.said(*words, code=1))
+        self.assertEqual(self.record.read_bytes(), before)
+
+    def test_a_comment_that_nobody_read_goes_into_the_new_revision_and_a_yes_does_not(self):
+        new = (*TERMS, "--title", "Ship it now?")
+        self.ask("merge")
+        self.answer("alpha-1", "yes", *OWN)
+        self.said("talk", "alpha-1", 1, "--words", "wait for the paint", *RELAY)
+        self.ask("merge", terms=new)
+        out = self.said("mine", "alpha")
+        self.assertIn('"wait for the paint"', out)
+        self.assertNotIn('"yes"\n  Next', out)
+        self.assertNotIn("The reply", out)
+        self.said("read", "alpha-1", 2, code=1)
+        self.answer("alpha-1", "yes", *OWN, revision=2)
+        self.said("read", "alpha-1", 2)
+        self.answer("alpha-1", "stop", *RELAY, revision=2, code=1)
+        self.answer("alpha-1", "no", *OWN, "--settle", revision=2)
+        self.said("talk", "alpha-1", 2, "--words", "and for the lamp", *RELAY)
+        self.ask("merge", terms=TERMS)
+        out = self.said("mine", "alpha")
+        self.assertIn('"and for the lamp"', out)
+        self.assertNotIn("Another reply", out)
+
+    def test_a_closed_ask_is_not_read_again(self):
+        self.ask("reply", "door", terms=(*ABOUT, "--title", "Paint the door"))
+        self.ask()
+        self.answer("alpha-2", "Red", *OWN)
+        self.said("read", "alpha-2", 1)
+        for name in ("alpha-1", "alpha-2"):
+            self.said("done", name, 1, "--outcome", "painted")
+            self.assertIn(f"{name} is done", self.said("read", name, 1, code=1))
+        self.ask("damage")
+        self.assertIn("no reply", self.said("read", "alpha-3", 1, code=1))
+
+    def test_an_old_list_is_named_in_one_line_until_it_is_gone(self):
+        old = self.alpha / "state/decisions.md"
+        for text in ("", "# Questions\n\n## More\n"):
+            old.write_text(text)
+            self.assertEqual(
+                self.said("mine", "alpha"), "Nothing in the inbox waits for its lead\n"
+            )
+        old.write_text("# Questions\n- The colour?\nPrice?\n")
+        out = self.said("mine", "alpha")
+        self.assertEqual(len(out.splitlines()), 1, out)
+        for text in (f"{old} is not read any more", "`ask` each open line", "delete the file"):
+            self.assertIn(text, out)
+        self.ask()
+        self.assertEqual(old.read_text(), "# Questions\n- The colour?\nPrice?\n")
+        old.unlink()
+        self.assertNotIn("decisions.md", self.said("mine", "alpha"))
 
     def test_a_yes_with_other_words_is_a_comment(self):
         self.ask("merge")
@@ -374,42 +463,12 @@ class Inbox(World):
                 self.assertIn('"wait"', self.said("read", name, 1))
                 self.said("done", name, 1, "--outcome", "x")
 
-    def test_an_ask_waits_for_a_question_that_only_the_page_has(self):
-        page = "## Waits for the user\n- Price?\n  Only if it fits.\n"
-        (self.alpha / "state/place.md").write_text(page)
-        words = ("ask", "alpha", "x", "look", "1", *TERMS)
-        self.assertIn('"- Price?"', self.said(*words, code=1))
-        self.said("import", "alpha")
-        self.said(*words)
-        # From now on the page is for conditions.
-        (self.alpha / "state/place.md").write_text(f"{page}- alpha-2 holds the shelf\n")
-        self.said("ask", "alpha", "x", "look", "2", *TERMS)
-
-    def test_a_line_by_hand_is_named_and_never_written_over(self):
-        self.ask()
-        whole = self.decisions().read_text()
-        self.decisions().write_text(f"{whole}- The colour?\n")
-        self.said("talk", "alpha-1", 1, *RELAY)
-        self.assertEqual(self.decisions().read_text(), f"{whole}- The colour?\n")
-        self.assertIn('1 lines by hand, such as "- The colour?"', self.said("mine", "alpha"))
-        self.assertIn("The colour?", self.said("ask", "alpha", "x", "look", "1", *TERMS, code=1))
-        self.assertIn("1 questions of alpha", self.said("import", "alpha"))
-        self.assertIn('alpha-2, revision 1: "The colour?"', self.decisions().read_text())
-        self.assertNotIn("by hand", self.said("mine", "alpha"))
-
-    def test_an_import_that_broke_off_loses_nothing(self):
-        old = "# Questions\nPrice?\n- The colour?\n"
-        self.decisions().write_text(old)
-        self.said("import", "alpha")
-        whole = self.decisions().read_text()
-        self.decisions().write_text(old)
-        self.assertIn("0 questions", self.said("import", "alpha"))
-        self.assertEqual(self.decisions().read_text(), whole)
-        self.assertEqual(len(self.asks()), 2)
-
-    def test_a_repeated_ask_prints_one_line(self):
-        for number in range(8):
+    def test_an_ask_that_is_held_back_or_repeated_prints_one_line(self):
+        for number in range(7):
             self.ask("look", str(number))
+        self.assertEqual(
+            self.ask("look", "7"), "alpha-8, revision 1, look: open, held back, place 8\n"
+        )
         self.assertEqual(
             self.ask("look", "7"), "alpha-8, revision 1, look: open, held back, place 8\n"
         )
@@ -427,7 +486,7 @@ class Inbox(World):
         self.assertIn('Advice: "yes"', out)
         self.assertNotIn("the numbers", out)
         self.assertIn("the numbers", self.said("list", "alpha"))
-        self.assertIn('Choices: "Red"', self.said("list", "alpha"))
+        self.assertIn('Choice 1: "Red"', self.said("list", "alpha"))
         self.assertNotIn("Red", out)
         self.said("talk", "alpha-1", 1, "--words", "my secret reason", *OWN)
         self.assertNotIn("my secret reason", self.said("list", "beta"))
@@ -439,12 +498,7 @@ class Inbox(World):
         names = ("--about", "--title", "--advice", "--waiting")
         self.ask("allow", "5", terms=[word for name in (*names, "--chat") for word in (name, evil)])
         self.said("talk", "alpha-1", 1, "--words", evil, *RELAY)
-        outs = [
-            self.said("list", "alpha"),
-            self.said("mine", "alpha"),
-            self.decisions().read_text(),
-        ]
-        for out in outs:
+        for out in (self.said("list", "alpha"), self.said("mine", "alpha")):
             self.assertFalse([sign for sign in out if not sign.isprintable() and sign != "\n"])
             for line in out.splitlines():
                 self.assertFalse(line.startswith(("- alpha-9", "The user")), line)
@@ -482,7 +536,10 @@ class Inbox(World):
             ("look", ("--title", "x" * 141), "over 140"),
             ("look", ("--title", " \n"), "--title is empty"),
             ("look", ("--advice", ""), "--advice and --waiting"),
-            ("look", ["--evidence", "x"] * 9, "eight lines"),
+            *(
+                (action, ("--choice", "Yes, but wait"), "only for `choose`")
+                for action in ("release", "hands", "damage")
+            ),
             ("look", ("--evidence", "x" * 5000), "over 4000"),
             ("hands", ("--step", "Press"), "--checked"),
         ):
@@ -505,63 +562,6 @@ class Inbox(World):
         self.list.write_text(self.list.read_text().replace('"alpha"', '"gone"'))
         self.said("withdraw", "alpha-1", 1, "--why", "the project is gone")
         self.assertIn("WAITS FOR YOU: nothing", self.said("list"))
-
-    def old(self):
-        """Write the two lists of a project from before the inbox."""
-        self.decisions().write_text(
-            "# Questions\n- 1 Jan 13:43: Label? Advice: yes.\nPrice?\n\n- Label on the lid?\n"
-        )
-        page = "# P\n## Done\nA.\n## Open, and why\nNothing.\n## Waits for the user\nOnce each.\n"
-        page += "- Price?\n  Only if it fits.\n  And soon.\n- The colour?\n\n## Next\nB.\n"
-        (self.alpha / "state/place.md").write_text(f"{page}## Where things lie\nC.\n")
-
-    def test_an_import_names_each_missing_about_until_it_is_written(self):
-        self.decisions().write_text("# Questions\nPrice?\n")
-        out = self.said("import", "alpha")
-        self.assertIn("ABOUT IS MISSING in each", out)
-        self.assertIn("About: MISSING", self.said("list", "beta"))
-        key = re.search(
-            r"`ask alpha (import) (direction) (\w+)`", self.said("mine", "alpha")
-        ).groups()
-        self.assertIn("alpha-1, revision 2", self.said("ask", "alpha", *key, *TERMS))
-        self.assertNotIn("MISSING", self.said("mine", "alpha") + self.said("list"))
-
-    def test_import_and_the_written_list_against_the_old_readers(self):
-        self.old()
-        before = kit.lines(self.decisions())
-        self.assertIn(
-            "inbox.py import alpha", self.said("ask", "alpha", "x", "look", "1", *TERMS, code=1)
-        )
-        self.assertEqual(kit.lines(self.decisions()), before)
-        out = self.said("import", "alpha")
-        self.assertIn("4 questions of alpha", out)
-        self.assertIn('not taken: "Once each."', out)
-        self.assertEqual({one["action"] for one in self.asks()}, {"direction"})
-        terms = {one["revisions"][0]["terms"]["title"]: one for one in self.asks()}
-        self.assertEqual(
-            terms["Price?"]["revisions"][0]["terms"]["waiting"], "Only if it fits.; And soon."
-        )
-        # check-project.py asks for the file. finish-project.py and kit.present read its lines.
-        rows = kit.lines(self.decisions())
-        self.assertEqual(len(rows), 4)
-        for number, row in enumerate([*before, "The colour?"], 1):
-            title = row.removeprefix("- ")
-            self.assertIn(f'- alpha-{number}, revision 1: "{title}"', rows)
-        self.assertIn("0 questions", self.said("import", "alpha"))
-        self.ask("look", "1")
-        self.assertIn(
-            '- alpha-5, revision 1: "Ship it?" Advice: "yes"', kit.lines(self.decisions())
-        )
-        for number in range(1, 6):
-            self.said("withdraw", f"alpha-{number}", 1, "--why", "x")
-        self.assertEqual(kit.lines(self.decisions()), [])
-
-    def test_mine_writes_a_list_that_a_killed_program_left_old(self):
-        self.ask()
-        whole = self.decisions().read_text()
-        self.decisions().write_text(whole.splitlines(True)[0])
-        self.said("mine", "alpha")
-        self.assertEqual(self.decisions().read_text(), whole)
 
     def test_each_verb_explains_itself(self):
         for verb in inbox.HELP:
