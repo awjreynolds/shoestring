@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 904" font-family="Arial, sans-serif" font-size="16" fill="#172b42">
+  <title>How each Shoestring session delivers one repository roadmap</title>
+  <style>
+    .paper {fill:#f5f8fc}
+    .person {fill:#ffe6ac}
+    .agent {fill:#e4e7ff}
+    .program {fill:#d4f3eb}
+    .ai {fill:#4137a6}
+    .service {fill:#006751}
+    .wire {fill:none;stroke:#647991;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+    .back {stroke:#6453bb}
+    .head {font-size:21px;font-weight:bold}
+    .bold {font-weight:bold}
+    .number {fill:#172b42}
+    .digit {fill:#f5f8fc;text-anchor:middle;font-weight:bold}
+  </style>
+  <rect class="paper" width="720" height="904" rx="18"/>
+  <rect class="person" width="720" height="66" rx="18"/>
+  <circle class="number" cx="32" cy="33" r="15"/><text class="digit" x="32" y="39">1</text>
+  <text class="head" x="58" y="40">You</text>
+  <text x="114" y="39">Approve each roadmap. Answer questions. Examine the evidence.</text>
+
+  <circle class="number" cx="32" cy="100" r="15"/><text class="digit" x="32" y="106">2</text>
+  <text class="head" x="58" y="107">Each session delivers the roadmap for one repository</text>
+  <path class="wire" d="M360 116v18m-232 0v-5q0-6 6-6h452q6 0 6 6v5"/>
+  <g text-anchor="middle" class="bold">
+    <rect class="agent" x="18" y="134" width="220" height="48" rx="9"/>
+    <rect class="agent" x="250" y="134" width="220" height="48" rx="9"/>
+    <rect class="agent" x="482" y="134" width="220" height="48" rx="9"/>
+    <text x="128" y="164"><tspan class="ai">Session A</tspan>  →  Repo A</text>
+    <text x="360" y="164"><tspan class="ai">Session B</tspan>  →  Repo B</text>
+    <text x="592" y="164"><tspan class="ai">Session C</tspan>  →  Repo C</text>
+  </g>
+
+  <circle class="number" cx="32" cy="216" r="15"/><text class="digit" x="32" y="222">3</text>
+  <text class="head" x="58" y="223">Inside each session</text>
+  <circle class="ai" cx="442" cy="216" r="6"/><text class="ai bold" x="456" y="222">AI agent</text>
+  <rect class="service" x="544" y="210" width="12" height="12"/><text class="service bold" x="564" y="222">Program, no AI</text>
+  <text x="18" y="254">Optional design review. One agent writes the design. A second looks for faults. You decide.</text>
+  <path class="wire back" d="M67 299v-12q0-8 8-8h115m340 0h115q8 0 8 8v10m-5-6 5 6 5-6"/>
+  <text class="ai bold" text-anchor="middle" x="360" y="285">The lead approves one exact commit.</text>
+  <path class="wire" d="M116 348h16m-6-5 6 5-6 5m107-5h16m-6-5 6 5-6 5m107-5h16m-6-5 6 5-6 5m107-5h16m-6-5 6 5-6 5m107-5h16m-6-5 6 5-6 5"/>
+  <g text-anchor="middle">
+    <rect class="agent" x="18" y="300" width="99" height="96" rx="9"/>
+    <rect class="program" x="135" y="300" width="99" height="96" rx="9"/>
+    <rect class="agent" x="252" y="300" width="99" height="96" rx="9"/>
+    <rect class="program" x="369" y="300" width="99" height="96" rx="9"/>
+    <rect class="agent" x="486" y="300" width="99" height="96" rx="9"/>
+    <rect class="program" x="603" y="300" width="99" height="96" rx="9"/>
+    <g class="bold" font-size="18">
+      <text class="ai" x="67" y="328">Lead</text><text class="service" x="184" y="328">Queue</text>
+      <text class="ai" x="301" y="328">Worker</text><text class="service" x="418" y="328">Checks</text>
+      <text class="ai" x="535" y="328">Review</text><text class="service" x="652" y="328">Merge</text>
+    </g>
+    <text x="67" y="355">Writes the<tspan x="67" dy="21">job brief</tspan></text>
+    <text x="184" y="355">Holds jobs<tspan x="184" dy="21">until ready</tspan></text>
+    <text x="301" y="355">Writes<tspan x="301" dy="21">the code</tspan></text>
+    <text x="418" y="355">Run the<tspan x="418" dy="21">tests</tspan></text>
+    <text x="535" y="355">Looks for<tspan x="535" dy="21">faults</tspan></text>
+    <text x="652" y="355">Tests the<tspan x="652" dy="21">joined tree</tspan></text>
+  </g>
+  <path class="wire back" d="M535 396v17q0 8-8 8H418v-25m0 25h-10m-78 0h-21q-8 0-8-8v-14m-5 6 5-6 5 6M652 396v50q0 8-8 8h-95m-378 0H75q-8 0-8-8v-47m-5 6 5-6 5 6"/>
+  <g text-anchor="middle" class="ai bold">
+    <text x="369" y="427">Repair</text>
+    <text x="360" y="460">For a repeated fault, add an earlier check.</text>
+  </g>
+  <text x="18" y="490">The other vendor reviews the code if available. Otherwise, use a new thread.</text>
+  <text x="18" y="514">The merge requires your permission and a successful test of the joined tree.</text>
+
+  <circle class="number" cx="32" cy="552" r="15"/><text class="digit" x="32" y="558">4</text>
+  <text class="head" x="58" y="559">Shared resources</text>
+  <text x="258" y="558">Separate programs control when work starts.</text>
+  <rect class="program" x="18" y="578" width="684" height="161" rx="10"/>
+  <path class="wire" d="M246 592v132m228 0V592"/>
+  <g class="bold service" font-size="18">
+    <text x="32" y="606">Project dispatcher</text>
+    <text x="260" y="606">Local build queue</text>
+    <text x="488" y="606">GitHub scheduler</text>
+  </g>
+  <text x="32" y="634" class="bold">Claude or Codex</text>
+  <text x="32" y="657">Each project checks the<tspan x="32" dy="21">weekly quota. At the</tspan><tspan x="32" dy="21">reserve, use another</tspan><tspan x="32" dy="21">vendor or wait.</tspan></text>
+  <text x="260" y="634" class="bold">Your Mac</text>
+  <text x="260" y="657">Projects share build slots.<tspan x="260" dy="21">If memory is low or all</tspan><tspan x="260" dy="21">slots are in use, new</tspan><tspan x="260" dy="21">builds wait.</tspan></text>
+  <text x="488" y="634" class="bold">Remote runners</text>
+  <text x="488" y="657">Long checks for public<tspan x="488" dy="21">repositories only. The</tspan><tspan x="488" dy="21">usual account limit is</tspan><tspan x="488" dy="21">20 runners.</tspan></text>
+  <text x="20" y="765"><tspan class="bold">Dot (optional)</tspan> sends patches from the cloud. Each patch needs review.</text>
+
+  <circle class="number" cx="32" cy="802" r="15"/><text class="digit" x="32" y="808">5</text>
+  <text class="head" x="58" y="809">Support for each session</text>
+  <path class="wire" d="M322 802h378"/>
+  <g class="bold service">
+    <text x="18" y="841">Watcher</text><text x="154" y="841">Fault test</text><text x="295" y="841">Cost</text>
+    <text class="ai" x="417" y="841">Model policy</text><text x="571" y="841">Restart</text>
+  </g>
+  <text x="18" y="865">Calls the lead<tspan x="18" dy="20">when needed</tspan></text>
+  <text x="154" y="865">Must detect a<tspan x="154" dy="20">deliberate fault</tspan></text>
+  <text x="295" y="865">One report<tspan x="295" dy="20">each day</tspan></text>
+  <text x="417" y="865">You approve a<tspan x="417" dy="20">change of model</tspan></text>
+  <text x="571" y="865">A trial loads<tspan x="571" dy="20">new code first</tspan></text>
+</svg>
