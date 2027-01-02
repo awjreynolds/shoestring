@@ -1,1 +1,1 @@
-# Open questions for the user, one line each, with your recommendation.
+# Open questions for the user. Only inbox.py writes here.

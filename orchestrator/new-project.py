@@ -233,6 +233,7 @@ def values(top, own, shared):
         "closed_for_work": queue / "CLOSED-FOR-WORK",
         "alarm mark": queue.with_name("memory-round"),
         "heavy.py": kit.QUEUE,
+        "inbox.py": FACTORY / "inbox.py",
     }
     return {name: str(value) for name, value in found.items()}
 

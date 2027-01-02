@@ -16,6 +16,7 @@ import job_rows
 import state_owner
 
 import factory_settings
+import inbox
 import project_list
 import safe_write
 
@@ -240,6 +241,7 @@ def prompt(settings, file, parts, on_hold, interrupted=False, steps=()):
         f"- the settings: {file}",
         f"- the state page: {Path(settings['lead']['folder']) / PAGE}",
         f"- the rules: {RULES}",
+        *(asked := from_inbox(file)),
         *steps,
     ]
     holds = (
@@ -247,7 +249,7 @@ def prompt(settings, file, parts, on_hold, interrupted=False, steps=()):
     )
     summary = f"{len(on_hold)} jobs on hold. Read the full list in {settings['threads']['queue']}."
     for rows in (holds, [summary] if holds else []):
-        text = "\n".join([*header, *work(parts, rows, interrupted, bool(steps))])
+        text = "\n".join([*header, *work(parts, rows, interrupted, bool(steps or asked[1:]))])
         if len(text.encode()) + 1 <= project_list.SIZE:
             return text
     text = "\n".join(
@@ -261,6 +263,15 @@ def prompt(settings, file, parts, on_hold, interrupted=False, steps=()):
     if len(text.encode()) + 1 > project_list.SIZE:
         raise Refused("REFUSED: project paths exceed the start limit. Shorten them and retry")
     return text
+
+
+def from_inbox(file):
+    """Return what the inbox holds for the lead. One that cannot be read is told, never empty."""
+    try:
+        return inbox.for_prompt(file)
+    except (Refused, OSError) as error:
+        why = project_list.reason(error)
+        return [f"What waits in the inbox is unknown, and nothing in it is a yes: {why}"]
 
 
 def counted(parts):

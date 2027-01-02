@@ -282,7 +282,9 @@ class NewProject(New):
             f"You are the orchestrator of the repository made-up/shop.\nIts folder: {checkout}\n"
             f"Read these first, in full:\n- the settings: {state}/project.toml\n"
             f"- the state page: {state}/lead/place.md\n"
-            f"- the rules: {self.factory}/orchestrator/rules.md\n{EMPTY}\n"
+            f"- the rules: {self.factory}/orchestrator/rules.md\n"
+            "Run this at every start and act on what it prints: "
+            f"python3 -B {self.factory}/inbox.py mine {state}/project.toml\n{EMPTY}\n"
         )
         self.assertIn(f"\n{'-' * 30} copy from here\n{prompt}{'-' * 30} to here\n", said)
         self.assertEqual((state / "lead/continue.md").read_text(), prompt)

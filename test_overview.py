@@ -1,6 +1,5 @@
 """The overview names what waits for the user and what each project works on, also when a part fails."""
 
-import datetime
 import json
 import os
 import unittest
@@ -40,7 +39,7 @@ cat "../${0##*/}.json"
 
 
 class Overview(World):
-    files = (*FILES, "overview.py", "loop/job_rows.py", "orchestrator/kit.py")
+    files = (*FILES, "overview.py", "inbox.py", "loop/job_rows.py", "orchestrator/kit.py")
 
     def setUp(self):
         super().setUp()
@@ -161,36 +160,33 @@ class Overview(World):
         )
         self.assertEqual(overview.placed("x" * 58, "Cups and tea"), f" {'x' * 58} : …")
 
-    def test_five_questions_oldest_first(self):
-        one, two = self.shop("alpha"), self.shop("beta")
-        today = datetime.datetime.now()
-        days = [today - datetime.timedelta(days=n) for n in (1, 2, 3, 40)]
-        new, old, older, oldest = (f"{day.day} {day:%b}" for day in days)
-        long = f"- {older}: {'word ' * 60}end"
-        (one / "state/decisions.md").write_text(f"# Q\n\n{long}\n- {new} 10:30: F\n- {new}: G\n")
-        (two / "state/decisions.md").write_text(
-            f"  # A remark\nNo day\n- {oldest}: B\n- {old}: D\n- as D\n"
-        )
-        part = self.text().split("\n\n")[1].splitlines()
-        self.assertEqual(part[:3], ["WAITS FOR YOU: 7", " beta: No day", f" beta: {oldest}: B"])
-        self.assertTrue(part[3].startswith(f" alpha: {older}: word"))
-        self.assertTrue(part[5].endswith("word …"), part[5])
-        self.assertEqual(part[6:], [f" beta: {old}: D", " beta: as D", " and 2 more"])
+    def asked(self, project, *words):
+        terms = ("--title", "Red or blue?", "--advice", "x", "--waiting", "x")
+        code, _, error = self.call("inbox.py", "ask", project, "job", *words, *terms)
+        self.assertEqual(code, 0, error)
 
-    def test_a_day_of_last_year(self):
-        now = datetime.datetime(2031, 1, 2, 9)
-        for text, day in (
-            ("2 Jan 18:00: x", (2031, 1, 2, 18)),
-            ("31 Dec: x", (2030, 12, 31)),
-            ("31 Feb: x", None),
-            ("When?", None),
-        ):
-            with self.subTest(text):
-                self.assertEqual(overview.written(text, now), day and datetime.datetime(*day))
+    def waits(self):
+        return self.text().split("\n\n")[1].splitlines()
+
+    def test_what_waits_comes_from_the_inbox(self):
+        one, _ = self.shop("alpha"), self.shop("beta")
+        self.asked("alpha", "look", "5")
+        first = [" alpha-1: Red or blue?"]
+        self.assertEqual(self.waits(), ["WAITS FOR YOU: 1, the oldest 0 min old", *first])
+        self.asked("beta", "look", "5", "--sealed")
+        self.asked("beta", "look", "6")
+        more = " and 2 more: python3 -B inbox.py list"
+        self.assertEqual(self.waits(), ["WAITS FOR YOU: 3, the oldest 0 min old", *first, more])
+        (one / "state/decisions.md").write_text("# Q\nBy hand?\n")
+        self.assertEqual(self.waits()[3:], [" alpha: 1 questions by hand: inbox.py import alpha"])
+        (self.list.parent / "inbox.json").write_text("{")
+        part = self.waits()
+        self.assertEqual(part[0], "WAITS FOR YOU: unknown")
+        self.assertIn("damaged", "".join(part))
 
     def test_what_fails_is_named_and_the_rest_prints(self):
         quiet, bad, old = self.shop("quiet"), self.shop("bad"), self.shop("old", roadmap="")
-        for name in ("t3.json", "gh.json", "state/queue.json", "state/decisions.md"):
+        for name in ("t3.json", "gh.json", "state/queue.json"):
             (quiet / name).unlink()
         (bad / "project.toml").write_text("[lead\n")
         (old / "state/queue.json").write_text('[{"num": "x"}]')
@@ -213,8 +209,7 @@ class Overview(World):
         self.assertIn("\nBAD broken\n cannot read the settings", out)
         self.assertEqual(
             out.split("\n\n")[1].splitlines(),
-            ["WAITS FOR YOU: 0, and 2 of 3 lists not read", " quiet: no list on file"]
-            + [" bad: its list is not read, the settings are broken"],
+            ["WAITS FOR YOU: nothing"],
         )
 
     def test_a_strange_answer_hides_neither_good_rows_nor_other_projects(self):
