@@ -465,7 +465,7 @@ def astray(days, kept):
         if lost * 10 > total:
             found.append(f"{day} ${lost:.2f} of ${total:.2f} ({100 * lost / total:.0f}%)")
     if found:
-        yield f"The numbers per project are too low. In no project: {', '.join(found)}"
+        yield f"The numbers per project may be too low. In no project: {', '.join(found)}"
 
 
 def factory_folders():

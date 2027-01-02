@@ -435,7 +435,7 @@ class Lines(World):
         first, second = self.report().split("\n\n")[:2]
         self.assertEqual(
             first,
-            "The numbers per project are too low. In no project: "
+            "The numbers per project may be too low. In no project: "
             f"{DAY} ${3 * price:.2f} of ${12 * price:.2f} (25%)",
         )
         self.assertTrue(second.startswith("shop:"))
