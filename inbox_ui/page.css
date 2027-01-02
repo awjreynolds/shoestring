@@ -195,7 +195,6 @@ header > a[href="/status"] {margin-left:auto; text-decoration:none; padding:11px
 .status details[open] > summary::before {transform:rotate(45deg); top:15px}
 .status summary:hover,.status details[open] > summary {color:var(--accent)}
 .status details > div {padding:0 9px 0 12px; border-left:2px solid var(--edge); margin:0 0 8px 4px; background:var(--subtle)}
-.status details :is(summary,p) small {float:right; margin-left:5px}
 .numbers {display:grid; grid-template-columns:1.85fr 1.2fr .85fr .85fr .7fr; align-items:center; text-align:center; gap:3px; font-size:16px}
 div.numbers {font-size:13px; color:var(--soft); padding:0 0 6px 18px; font-weight:550}
 .numbers > :first-child {text-align:left}
@@ -221,3 +220,6 @@ div.numbers {font-size:13px; color:var(--soft); padding:0 0 6px 18px; font-weigh
   #status > :is(.headline,p) {grid-column:1/-1}
   .headline {margin:24px 0}
 }
+.jobs details details :is(p,summary):has(> small) {display:flex; align-items:baseline; justify-content:space-between; gap:8px}
+.jobs details details :is(p,summary) > small {flex:none; margin:0}
+.jobs details details p + p {border-top:1px solid var(--line)}
