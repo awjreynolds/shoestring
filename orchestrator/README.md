@@ -13,6 +13,8 @@ Shoestring begins general and becomes yours. What you correct once stays correct
 3. For a new project it runs `git fetch origin`, looks for the test command and proposes it. That makes a private folder `~/.shoestring/NAME` and changes nothing in the repository. Then it asks three questions: what comes first, what nobody may read or change, such as customer data, payments and live systems, and whether it may merge.
 4. The orchestrator checks that all is there, tells you what only you can do, and starts to work.
 
+In Claude Code, `start.py` says when your phone may not reach the session: [Remote Control](https://code.claude.com/docs/en/remote-control) stores its conversation on the servers of Anthropic, so turning it on is your choice, and the factory never does it by itself.
+
 Long checks run on GitHub's machines only for a public repository. Those of a private one run on this Mac, and only its ordinary checks of pull requests use the included minutes of your account.
 
 One session leads one project. For a second project open a second session, also in FACTORY.

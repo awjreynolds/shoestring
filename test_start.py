@@ -277,6 +277,29 @@ class Start(World):
         repair = "missing: " + "x" * 220 + ". Repair: run setup.py check"
         self.assertEqual(self.checks(f"print({repair!r})", only_check), [repair])
 
+    def test_claude_code_without_remote_control_gets_one_hint(self):
+        self.project("large")
+        code, plain, error = self.call("start.py")
+        self.assertEqual((code, error), (0, ""))
+        self.assertNotIn("/remote-control", plain)
+        claude, bridge = {"CLAUDECODE": "1"}, "CLAUDE_CODE_BRIDGE_SESSION_ID"
+        for name, env in (("missing", claude), ("empty", claude | {bridge: ""})):
+            with self.subTest(name):
+                code, out, error = self.call("start.py", **env)
+                self.assertEqual((code, error), (0, ""))
+                hints = [row for row in out.splitlines() if "/remote-control" in row]
+                self.assertEqual(len(hints), 1)
+                self.assertIn("may not", hints[0])
+                self.assertIn("/config, Enable Remote Control for all sessions", hints[0])
+                self.assertLessEqual(len(hints[0]), start.WIDTH)
+                self.assertEqual(out.replace(f"{hints[0]}\n", ""), plain)
+        for name, env in (
+            ("connected", claude | {bridge: "session_1"}),
+            ("not in Claude Code", {bridge: ""}),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.call("start.py", **env), (0, plain, ""))
+
     def test_a_check_that_fails_or_is_missing_is_one_line(self):
         self.project("large")
         out = self.call("start.py")[1].splitlines()
