@@ -13,6 +13,7 @@ import datetime
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import threading
@@ -256,9 +257,10 @@ def workers(settings, need, now, lane):
     if fuel == "reserve":
         said = "fuel at the reserve: wait for the reset"
         if lane["fuel"] in plan.get("waiting", []):
+            gauge = [str(ROOT / "delegation/fuel.py"), "--folder", settings["checkout"]]
             said = (
                 "fuel on hold: another project goes first, or the usage reading is too old. "
-                f"`python3 -B {ROOT / 'delegation/fuel.py'}` tells which"
+                f"`python3 -B {shlex.join(gauge)}` tells which"
             )
         return Facts(last, len(running), 0, faults, said, unknown)
     late = [number for number, since in waiting.items() if now - max(since, last or 0) > limit]
