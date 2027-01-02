@@ -2,7 +2,7 @@
 
 **You set the requirements. AI writes the code. Programs run the tests for each change.**
 
-Open one T3 Code session on your Mac for each repository. The sessions share your Claude and Codex subscriptions. You need only one subscription.
+Shoestring is a software factory for your Claude and Codex subscriptions. You need only one subscription. In the Shoestring folder, open one Claude Code or Codex session for each repository. T3 Code runs the workers and reviewers on your Mac.
 
 [Setup](#set-up-shoestring) · [Verification](#verification) · [Resources](#subscriptions-and-builds) · [Guide](docs/factory.md)
 
