@@ -290,7 +290,9 @@ class Start(World):
                 hints = [row for row in out.splitlines() if "/remote-control" in row]
                 self.assertEqual(len(hints), 1)
                 self.assertIn("may not", hints[0])
-                self.assertIn("/config, Enable Remote Control for all sessions", hints[0])
+                look, repair = hints[0].split("? Then ")
+                self.assertIn("Not listed in the Claude app", look)
+                self.assertIn("type /remote-control", repair)
                 self.assertLessEqual(len(hints[0]), start.WIDTH)
                 self.assertEqual(out.replace(f"{hints[0]}\n", ""), plain)
         for name, env in (

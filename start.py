@@ -36,8 +36,7 @@ LONG = 2 * WIDTH
 # Claude Code sets it while Remote Control is connected.
 BRIDGE = "CLAUDE_CODE_BRIDGE_SESSION_ID"
 PHONE = (
-    "Phone may not see this chat: type /remote-control or /config, "
-    "Enable Remote Control for all sessions"
+    "Phone may not reach this chat. Not listed in the Claude app? Then type /remote-control here"
 )
 # So much of a state page is read.
 PAGE_SIZE = 10_000
