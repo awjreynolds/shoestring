@@ -9,7 +9,7 @@
     .service {fill:#006751}
     .wire {fill:none;stroke:#647991;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
     .frame {fill:none;stroke:#172b42;stroke-width:2.5}
-    .rule {stroke:#172b42;stroke-width:2;stroke-dasharray:7 5}
+    .rule {stroke:#172b42;stroke-width:2}
     .device {fill:none;stroke:#172b42;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
     .back {stroke:#6453bb}
     .head {font-size:18px;font-weight:bold}
@@ -26,9 +26,11 @@
   <path class="device" d="M261 63h27q3 0 3 3v14h-33V66q0-3 3-3M253 84h43"/>
   <path class="device" d="M308 61h8q3 0 3 3v18q0 3-3 3h-8q-3 0-3-3V64q0-3 3-3m2 20h4"/>
   <path class="wire" d="M100 99v18m-5-13 5-5 5 5m-10 8 5 5 5-5"/>
+  <path class="wire" d="M272 96v22m-5-5 5 5 5-5"/>
+  <text text-anchor="end" x="260" y="113">Settle decisions</text>
   <rect class="person rule" x="10" y="121" width="284" height="86" rx="8"/>
   <text class="head" x="20" y="142">Attention firewall</text>
-  <text x="20" y="162">Only decisions, manual tasks and urgent<tspan x="20" dy="18">damage should reach you. The factory</tspan><tspan x="20" dy="18">handles all else and keeps a log.</tspan></text>
+  <text x="20" y="162">HotL, a local web page<tspan x="20" dy="18">Decisions, manual tasks, urgent damage.</tspan><tspan x="20" dy="18">On your phone, use T3 Code.</tspan></text>
   <path class="wire" d="M100 210v18m-5-13 5-5 5 5m-10 8 5 5 5-5"/>
   <path class="wire" d="M312 96v214m-5-6 5 6 5-6"/>
   <text text-anchor="end" x="301" y="224">Talk to a session</text>
