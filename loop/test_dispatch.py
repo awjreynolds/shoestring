@@ -172,6 +172,12 @@ class Gauge(Case):
                 dispatcher.announce(dispatcher.fuel())
             self.assertEqual(job.told("NEEDS LEAD fuel: ") - told, heard, (left, hours))
 
+    def test_a_held_start_says_that_it_is_on_hold(self):
+        job, dispatcher = self.ready([CODEX, SECOND], {"codex": 40, "codex2": 90}, provider="codex")
+        self.goes_first(self.one)
+        self.held(job, dispatcher, "codex is on hold for this project")
+        self.assertIn("fuel.py --folder", job.goal.read_text())
+
     def test_only_waits_at_reserve_then_retries(self):
         job, dispatcher = self.ready([CODEX], {"codex": 0}, provider="codex", only=True)
         self.held(job, dispatcher, "codexWorker is at its reserve")
