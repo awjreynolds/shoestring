@@ -111,6 +111,8 @@ Each program holds the file `factory-lock` in the git folder of the checkout, sh
 
 The programs must lie in folders without a space in the name: `rounds.py` reads the list of processes word by word.
 
+When the session that started a program is gone, also after a hard kill, the program ends after the round it is in and says so in its log; one that began with process 1 as its parent, as with launchd, goes on.
+
 ### New code on disk
 
 Between two rounds, about once a minute, each program compares its code with the disk: its script and each file of this checkout that an `import` in them can load, also later. Only the content counts. When it differs, the program becomes the same command again. The process, its number and the background task stay, and a request to stop outlives it. Before that, all of this holds:

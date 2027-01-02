@@ -1866,7 +1866,8 @@ def paths():
 
 def run():
     """Go round until somebody asks for the end. Ten errors in a row end it too."""
-    rounds.begin(LOCK)
+    # No NEEDS LEAD: it must not wake the next session.
+    rounds.begin(LOCK, lambda why: safe_write.append(LOG, f"- merge: {why}"))
     if HALT.exists():
         tell_halt("STILL STOPPED")
     green, tested, errors = set(), set(), 0

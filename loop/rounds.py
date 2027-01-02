@@ -16,7 +16,8 @@ rounds/PID.txt in `lead.folder` of the settings belongs to one run. The program 
 number and start time, because a number is used again, `listens`, and `code` with the signature of
 what it runs. `stop` adds the request, and the program reads it between two rounds only, adds
 `ended` and ends. `anew` and `cannot` tell of its own restarts, and a request outlives them. The
-file of a run that is over goes at the next start or stop.
+file of a run that is over goes at the next start or stop. Without a request a program ends between
+two rounds when the process that started it is gone.
 
 Nothing is read or stopped in the state folder of another project (state_owner.py).
 
@@ -61,6 +62,11 @@ MOVES = 60
 HELD, STAY, CODE = [], [], []
 # A program that starts itself anew names here the open lock of the checkout for the new code.
 PASSED = "FACTORY_CHECKOUT_LOCK"
+# The process that started this program: with Claude Code the session itself. After a start anew it
+# is the one from before, so a session that ended meanwhile is noticed too.
+SESSION = "FACTORY_SESSION"
+PARENT = int(os.environ.pop(SESSION, os.getppid()))
+LOGS = []
 READ = Path(LEAD["folder"]) / "read.json"
 
 
@@ -123,8 +129,10 @@ def gate(*, exclusive=False):
         yield file
 
 
-def begin(lock):
+def begin(lock, log=None):
     """Take the lock of this program until it ends, then say that it reads requests.
+
+    `log` writes a line into the log of the program. Without it the line stands in its journal.
 
     A second one is refused, and so is one with the state of another project or during an update.
     The look of another program at the lock ends within a moment.
@@ -138,8 +146,10 @@ def begin(lock):
                 "Follow the continuation prompt and run check-project.py first"
             )
         register(lock)
-    # A stop that came while this process started itself anew.
+    LOGS.append(log or (lambda text: safe_write.append(JOURNAL, text)))
+    # A stop that came while this process started itself anew, or a session that ended.
     between()
+    with_session()
 
 
 def register(lock):
@@ -251,7 +261,7 @@ class Code:
 
     def replace(self):
         """Hand the open lock of the checkout to the new code. This returns only when a move runs."""
-        environ = dict(os.environ)
+        environ = os.environ | {SESSION: str(PARENT)}
         for file in STAY:
             environ[PASSED] = str(file.fileno())
             os.set_inheritable(file.fileno(), True)
@@ -286,6 +296,18 @@ def between():
         sys.exit(0)
 
 
+def with_session():
+    """End here when the session that started this program is gone. Call it only between two rounds.
+
+    Who starts with process 1 as its parent never had a session, and goes on.
+    """
+    if os.getppid() != PARENT:
+        for log in LOGS:
+            log("the session that started it is gone, so this program ends")
+        safe_write.append(JOURNAL, "ended")
+        sys.exit(0)
+
+
 def rest(seconds):
     """Sleep between two rounds and answer a request within a second. Look at the own code too.
 
@@ -293,6 +315,7 @@ def rest(seconds):
     """
     while seconds > 0:
         between()
+        with_session()
         began = time.monotonic()
         for code in CODE:
             code.look()
@@ -301,6 +324,7 @@ def rest(seconds):
             time.sleep(min(1, seconds))
         seconds -= 1
     between()
+    with_session()
 
 
 def processes(*which):

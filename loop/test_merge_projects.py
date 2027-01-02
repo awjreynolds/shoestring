@@ -21,7 +21,7 @@ from unittest import mock
 import merge_faults
 from git_for_tests import CLONE, INIT
 from project import github
-from world import PATIENCE, waited_for
+from world import PATIENCE, Session, is_free, waited_for
 
 HERE = Path(__file__).resolve().parent
 PROGRAMS = ("merge-when-green.py", "red_runs.py", "tidy.py", "rounds.py", "join-push.sh")
@@ -35,7 +35,7 @@ for word, value in FILLED.items():
     SMALLEST = SMALLEST.replace(word, value)
 HOST = "@github.com"
 NOTE = """#!{python} -IS
-import json, os, sys
+import json, os, sys, time
 from pathlib import Path
 name, words = Path(sys.argv[0]).name, sys.argv[1:]
 with open({calls!r}, "a") as out:
@@ -103,6 +103,10 @@ elif words[:2] == ["pr", "merge"]:
                                  other["headRefOid"], base]).returncode == 0
         other["state"] = "MERGED" if inside else other["state"]
     save()
+    # An answer that comes late: the merge is done, and the program does not know it yet.
+    while (folder / "late").exists():
+        (folder / "merged").touch()
+        time.sleep(0.01)
 else:
     sys.exit(f"unexpected call: {{words}}")
 """
@@ -428,6 +432,27 @@ class Projects(unittest.TestCase):
         marks[1].unlink()
         self.until(marks[1].exists, children[1])
         self.assertEqual(self.foreign(), [])
+
+    def test_it_ends_with_its_session_after_the_round_it_is_in(self):
+        top, bare = self.project("one/alpha"), self.hub / "one/alpha"
+        self.approve(top, "one/alpha", "5")
+        (bare / "late").touch()
+        program = self.code / "loop/merge-when-green.py"
+        words = [sys.executable, "-B", program, "--settings", top / "factory.toml", "run"]
+        session = Session(self, *words, cwd=self.elsewhere, env=self.environment)
+        self.until((bare / "merged").exists)
+        session.kill()
+        time.sleep(0.5)
+        self.assertTrue(session.lives(), "it ended between a merge and its note")
+        self.assertNotIn("MERGED", self.told(top))
+        (top / "state/merge-round").unlink(missing_ok=True)
+        (bare / "late").unlink()
+        self.until(lambda: not session.lives())
+        self.assertTrue(is_free(top / "state/merge.lock"))
+        self.assertTrue((top / "state/merge-round").exists(), "it did not finish its round")
+        told = self.told(top)
+        self.assertEqual(told.count("MERGED"), 1, told)
+        self.assertEqual(told.count("the session that started it is gone"), 1, told)
 
     def test_an_approval_in_the_wrong_project_changes_nothing(self):
         one, two = self.project("one/alpha"), self.project("two/beta")

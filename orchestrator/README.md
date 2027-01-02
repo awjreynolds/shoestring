@@ -73,8 +73,8 @@ To go on, type `/clear` and paste that prompt, tomorrow or in a month. Or open a
 **When the session of the lead ends without "Finish"**, nobody tells you, and nothing that ended starts again by itself.
 
 - Workers go on in T3 Code.
-- With Claude, the programs are background tasks of the session and the reminders belong to it. Claude Code ends them when it exits. After a crash some can go on.
-- With Codex, the programs run in your own terminals and go on.
+- With Claude, the programs are background tasks of the session and the reminders belong to it. Claude Code ends them when it exits. After a crash each ends by itself after its round, within seconds when it rests.
+- With Codex, the programs run in your own terminals and go on until you close these.
 - A dispatcher that goes on still starts jobs, and a merge program still merges what is approved. The watcher ends after one event.
 
 Run `python3 -B start.py` in FACTORY. "working" means that at least one program runs, not that a lead is there: end the programs with the first step below. "stopped" says nothing about workers: look in T3 Code. Then choose the project in a new session.

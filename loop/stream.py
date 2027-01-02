@@ -830,6 +830,8 @@ class Watcher:
             self.save()
             if not self.place["outbox"]:
                 rounds.rest(POLL)
+        # Nobody would hear it: the next session gets it.
+        rounds.with_session()
         merged = ", ".join(f"#{pull}" for pull in self.place["merged"])
         print(
             "\n".join(
@@ -903,7 +905,7 @@ def main():
         name_step(words[1].lstrip("#"), words[2])
         return
     may_start()
-    rounds.begin(LOCK)
+    rounds.begin(LOCK, lambda why: hold("stream.py", why))
     watcher = Watcher()
     watcher.next()
     while not words:

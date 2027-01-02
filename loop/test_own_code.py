@@ -14,7 +14,7 @@ from pathlib import Path
 
 import own_code
 from project import Project
-from world import HERE, PATIENCE, World
+from world import HERE, PATIENCE, Session, World, is_free
 
 # It says once which words it loaded, as which process, and the signature that it noted: its first
 # round never ends. `words` is loaded at once, `late` never.
@@ -232,6 +232,44 @@ class Anew(World):
         self.assertFalse(self.goal.exists())
         self.ask(child)
         self.ends(child)
+
+    def session(self):
+        """Start the program from a session of its own, and wait for its first round."""
+        words = [self.program, "--settings", self.settings, "--once"]
+        environ = os.environ | {"HOME": str(self.top)}
+        session = Session(self, sys.executable, "-B", *words, env=environ, cwd=self.old)
+        self.until(self.file(session).exists)
+        self.says(session, "old")
+        return session
+
+    def lost(self, session):
+        """It ended because its session is gone, and said so in the file of its run."""
+        self.until(lambda: not session.lives())
+        self.assertTrue(is_free(self.state / "stream.lock"))
+        reason = "the session that started it is gone, so this program ends"
+        self.assertEqual(self.journal(session)[-2:], [reason, "ended"])
+
+    def test_a_start_anew_loses_no_session(self):
+        session = self.session()
+        self.words("new")
+        self.says(session, "new")
+        time.sleep(0.5)
+        self.assertTrue(session.lives())
+        session.kill()
+        self.lost(session)
+
+    def test_a_session_that_is_lost_during_a_start_anew_counts(self):
+        session = self.session()
+        (self.state / "who").write_text(str(session.pid))
+        # rounds.py loads this file before it asks for its parent.
+        with (self.code / "own_code.py").open("a") as out:
+            out.write(HOLDS.format(state=str(self.state), itself=True))
+        self.until((self.state / "there").exists)
+        session.kill()
+        (self.state / "says").unlink()
+        (self.state / "go").touch()
+        self.lost(session)
+        self.assertFalse((self.state / "says").exists(), "it began one more round")
 
     def test_the_script_and_a_module_that_is_not_loaded_yet_count(self):
         child = self.runs()
