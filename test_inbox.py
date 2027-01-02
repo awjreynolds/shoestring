@@ -20,7 +20,7 @@ ABOUT = ("--about", "The new shelf is built.")
 TERMS = (*ABOUT, "--title", "Ship it?", "--advice", "yes", "--waiting", "the shelf")
 # Every program that can merge, publish, release or push. None may know the inbox.
 ACT = ("loop/merge-when-green.py", "loop/handover.py", "loop/hosted.py", "door/land.py")
-ACT += ("door/joined.py", "update.py", "loop/stream.py", "loop/tidy.py", "loop/dispatch.py")
+ACT += ("door/joined.py", "update.py", "loop/tidy.py", "loop/dispatch.py")
 
 
 class Inbox(World):
@@ -698,6 +698,30 @@ class Apart(World):
                 elif isinstance(node, ast.ImportFrom):
                     left += [*(node.module or "").split("."), *(one.name for one in node.names)]
         return found
+
+    def test_watcher_only_reads_the_inbox(self):
+        code = ast.parse(self.programs["stream"].read_text())
+        used = {
+            node.attr
+            for node in ast.walk(code)
+            if isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "inbox"
+        }
+        self.assertTrue(used)
+        self.assertLessEqual(
+            used,
+            {
+                "asks_of",
+                "unread",
+                "found_project",
+                "said_in",
+                "quoted",
+                "Refused",
+                "place",
+                "project_list",
+            },
+        )
 
     def test_no_program_that_acts_loads_or_names_the_inbox(self):
         self.assertIn("inbox", self.reached("overview.py"), "the search itself works")

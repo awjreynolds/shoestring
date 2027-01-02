@@ -9,7 +9,7 @@
     .service {fill:#75ead1}
     .wire {fill:none;stroke:#92a6bd;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
     .frame {fill:none;stroke:#e6edf6;stroke-width:2.5}
-    .rule {stroke:#e6edf6;stroke-width:2;stroke-dasharray:7 5}
+    .rule {stroke:#e6edf6;stroke-width:2}
     .device {fill:none;stroke:#e6edf6;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
     .back {stroke:#b6a5ff}
     .head {font-size:21px;font-weight:bold}
@@ -26,9 +26,11 @@
   <path class="device" d="M679 19h10q3 0 3 3v22q0 3-3 3h-10q-3 0-3-3V22q0-3 3-3m3 23h4"/>
 
   <path class="wire" d="M260 87v18m-5-13 5-5 5 5m-10 8 5 5 5-5"/>
+  <path class="wire" d="M636 84v12H482v11m-5-5 5 5 5-5"/>
+  <text text-anchor="end" x="468" y="102">Settle decisions</text>
   <rect class="person rule" x="18" y="109" width="490" height="76" rx="9"/>
   <text class="head" x="32" y="134">Attention firewall</text>
-  <text x="32" y="156">Only decisions, manual tasks and urgent damage should<tspan x="32" dy="20">reach you. The factory handles all else and keeps a log.</tspan></text>
+  <text x="32" y="156">HotL, a local web page for decisions, manual tasks and<tspan x="32" dy="20">urgent damage. On your phone, use T3 Code.</tspan></text>
   <path class="wire" d="M260 188v18m-5-13 5-5 5 5m-10 8 5 5 5-5"/>
   <path class="wire" d="M654 84v185m-5-6 5 6 5-6"/>
   <text text-anchor="end" x="642" y="152">Talk to a session</text>

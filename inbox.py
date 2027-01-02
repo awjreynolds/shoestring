@@ -103,7 +103,10 @@ def entry_fault(one):
         type(one.get("talk")) is bool,
         len(parts) == one["revision"],
         one["state"] in CLOSED or ("reply" in parts[-1]) == (one["state"] in REPLIED),
-        all(row["answer"] == meant(one, terms, row["words"]) for terms, row in replies),
+        all(
+            row["answer"] == meant(one, terms, row["words"], recorded=True)
+            for terms, row in replies
+        ),
         all(counts(one, row["answer"], row["via"]) for _, row in replies),
     )
     return None if all(good) else f"the ask {one['id']} has a field that is missing or wrong"
@@ -185,11 +188,21 @@ def said_in(part):
     return rows + [("A comment", row) for row in part["comments"]]
 
 
-def meant(one, terms, words):
-    """Return the plain answer in some words, or None. What begins with "no" or "stop" is a no."""
-    usual, word = ("done" if one["action"] == "hands" else "yes", "no"), same(words)
-    found = next((text for text in terms["choices"] or usual if same(text) == word), None)
-    return found or ("no" if re.match(r"(no|stop)\b", word) else None)
+def meant(one, terms, words, *, recorded=False):
+    """A plain reply with an ID belongs only to that question."""
+    word = same(words)
+    for choice in terms["choices"]:
+        if same(choice) == word:
+            return choice
+    if named := re.fullmatch(r"(yes|done|no|stop) ([\w.-]+-\d+)", word):
+        if named[2] == same(one["id"]):
+            word = named[1]
+        # Earlier records counted every "no ID" as a no, even for another ID.
+        elif not recorded:
+            return None
+    if not terms["choices"] and word == ("done" if one["action"] == "hands" else "yes"):
+        return word
+    return "no" if re.match(r"(no|stop)\b", word) else None
 
 
 def counts(one, choice, via):
@@ -223,6 +236,7 @@ def put(asks, project, key, terms, owner):
         one |= {"state": "open", "asked_at": now(), "revisions": [], "talk": False}
         asks.append(one)
     if one["revisions"] and one["revisions"][-1]["terms"] == terms:
+        one["owner"] = owner
         return one, False
     refuse(unread(one))
     revise(one, terms, [])
@@ -507,6 +521,48 @@ def run_known(words):
     return text
 
 
+def from_page(name, revision, verb, words=""):
+    """Check the card and the click under the same lock as read, answer and a new ask."""
+    with changed() as asks:
+        one = next((row for row in asks if row["id"] == name), None)
+        refuse((not one or one["revision"] != revision, "This question changed. Reload"))
+        part = one["revisions"][-1]
+        terms, action = part["terms"], one["action"]
+        if verb == "undo":
+            refuse(
+                (
+                    one["state"] != "answered" or part["reply"]["via"] != "page",
+                    "Only an unread answer from this page allows Undo",
+                )
+            )
+            revise(one, terms, part["comments"] if one["talk"] else [])
+            return
+        refuse((one["state"] != "open", "Someone answered or closed this question. Reload"))
+        if verb == "seen":
+            close(one, argparse.Namespace(verb="seen", text="seen by the user"))
+            return
+        refuse((action not in ASKS, "This card takes no answer"))
+        if verb == "answer":
+            buttons = terms["choices"] or ["yes", "no"]
+            refuse(
+                (
+                    words != "no" and (action not in CLICK or words not in buttons),
+                    "Use a button on this card or type your answer in the session",
+                )
+            )
+        elif verb == "talk":
+            refuse(
+                (not plain(words) or len(words) > 1200, "Write a comment of 1 to 1200 signs"),
+            )
+            if terms["choices"]:
+                comment(one, {"words": plain(words), "via": "page", "at": now()}, "It stays open")
+                return
+            refuse((same(meant(one, terms, words) or "") == "no", "Use the No button to say no"))
+        else:
+            raise Refused("Unknown button")
+        hear(one, argparse.Namespace(verb=verb, via="page", words=words))
+
+
 def run_list(words):
     own = words.project and project_of(words.project).name
     return listed(own, sys.maxsize if words.all else LIMIT)
@@ -548,8 +604,9 @@ number, no file and no word of the factory. For example:
     "mine": """Print what the lead of PROJECT must act on. Run it at every start, in the hourly
 check and before work that builds on an open ask.""",
     "answer": """Record what the user said. ANSWER holds all their words. Plain is yes, no, one of
-the choices, or for `hands` done. All else, such as "yes, but smaller", is a comment, and the ask
-stays open. What begins with "no" or "stop" is a no from every channel, whatever comes behind it.
+the choices, or for `hands` done. Yes, no and done also take the matching ID. A different ID
+leaves a comment. Other words such as "yes, but smaller" are comments too. A comment leaves the
+ask open. Apart from named choices and IDs, words starting with "no" or "stop" mean no.
 Any other words after an answer, such as "wait", open the next revision: the answer counts no more,
 the code is 1, and the lead asks once more. After a no only another plain answer does that. A bare
 yes while two asks wait that only your chat may allow: ask which.""",
@@ -576,7 +633,7 @@ WORDS = {
         "--waiting": {"help": "what waits without an answer, and what goes on"},
         "--target": {"help": "what the yes is for. For merge the full head commit"},
         "--due": {"type": datetime.date.fromisoformat, "help": "a day from outside: 2031-05-28"},
-        "--chat": {"help": "a link to your chat. Without it: terminal of PROJECT"},
+        "--chat": {"help": "session name, e.g. Claude: Shop. Without it: terminal of PROJECT"},
         "--checked": {"choices": CHECKED, "help": "what you looked at"},
         "--choice": {"dest": "choices", "action": "append", "help": "for choose and look"},
         "--evidence": {"action": "append", "help": "a count, a path, what is still wrong"},
