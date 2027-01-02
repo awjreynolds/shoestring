@@ -342,8 +342,9 @@ class Belongs(World):
         self.merges("other", DAY)
         look = f"python3 -B /factory/loop/rounds.py --settings {other}/project.toml"
         self.session("f/lead", ROOT, f"{look}\nexec {self.start(self.shop)} --once")
+        self.session("f/lead/subagents/helper", ROOT)
         self.session("t/trial", self.home / "tmp/lead/scratchpad")
-        self.runs(2, 2)
+        self.runs(3, 3)
         self.runs(0, 0, project="other")
 
     def test_another_lead_on_another_day_counts_too(self):
@@ -438,6 +439,11 @@ class Lines(World):
             f"{DAY} ${3 * price:.2f} of ${12 * price:.2f} (25%)",
         )
         self.assertTrue(second.startswith("shop:"))
+        # A bad day is told, also when all days together have less than a tenth in no project.
+        good = claude("m3", tree, day=NEXT, output_tokens=99 * MILLION)
+        self.claude("a/more", good)
+        bad = f"In no project: {DAY} ${3 * price:.2f} of ${12 * price:.2f} (25%)\n\nshop:"
+        self.assertIn(bad, self.report(NEXT, 2))
         # Without the dollars of each project the share is not known.
         self.project("other")
         self.assertNotIn("In no project:", self.report())
@@ -471,6 +477,7 @@ class Lines(World):
         self.assertEqual(self.report().count('"no data" means'), 1)
         self.review("1", "VERDICT: 2 faults")
         self.review("2", "VERDICT: no faults")
+        self.review("3", "VERDICT: 3 faults")
         merge = "NEEDS LEAD merge: PR 7 at 0a1b"
         # The log has local time, here two hours before UTC: 01:30 is still the day before.
         log = [f"- 10 Mar 01:30: {merge}: red: unit", f"- 10 Mar 09:00: {merge}: red: unit"]
@@ -479,12 +486,12 @@ class Lines(World):
         text = self.report(NEXT, 3)
         self.assertEqual(self.line(text, "2026-03-08")[-4:], ["no", "data"] * 2)
         self.assertEqual(self.line(text, DAY)[-3:], ["no", "data", "1"])
-        self.assertEqual(self.line(text, NEXT)[-4:], ["1", "of", "2", "1"])
-        self.assertEqual(self.line(text)[-6:], ["1", "of", "2", "(1d)", "2", "(2d)"])
+        self.assertEqual(self.line(text, NEXT)[-4:], ["2", "of", "3", "1"])
+        self.assertEqual(self.line(text)[-6:], ["2", "of", "3", "(1d)", "2", "(2d)"])
 
-    def review(self, name, first, day=NEXT):
+    def review(self, name, first, day=NEXT, repeat=""):
         """Write the report of a review on a day."""
-        path = self.shop / "work" / f"{name}-review.md"
+        path = self.shop / "work" / f"{name}-review{repeat}.md"
         path.write_text(f"{first}\n")
         stamp = datetime.datetime.fromisoformat(f"{day}T12:00:00+00:00").timestamp()
         os.utime(path, (stamp, stamp))
@@ -511,6 +518,29 @@ class Lines(World):
         # The day is kept: a later repair of the file changes nothing.
         self.review("3", "VERDICT: no faults", DAY)
         self.assertEqual(self.again(), text)
+
+    def test_only_the_whole_first_line_in_the_agreed_form_is_a_verdict(self):
+        good = ("no faults", "1 fault", "1 faults", "3 faults", "10 faults")
+        for number, words in enumerate(good, 1):
+            self.review(number, f"VERDICT: {words}", DAY)
+        text = self.report()
+        self.assertIn(" 4 of 5 ", text)
+        self.assertNotIn("not counted", text)
+        bad = ("no faults, correction: 3 faults", "00 faults", "0 faults", "2 fault", "3 faults ")
+        for number, words in enumerate(bad, 11):
+            self.review(number, f"VERDICT: {words}", DAY)
+        text = self.report()
+        self.assertIn(" 4 of 5 ", text)
+        self.assertIn("  5 reviews not counted", text)
+
+    def test_a_repeated_review_counts_by_the_same_rule(self):
+        self.review("1", "VERDICT: 3 faults", DAY)
+        self.review("1", "VERDICT: no faults", DAY, "-2")
+        self.review("1", "FAULTS: 8", DAY, "-10")
+        self.review("1", "An order for a second look", DAY, "-2.order")
+        text = self.report()
+        self.assertIn(" 1 of 2 ", text)
+        self.assertRegex(text, r"(?m)^  1 review not counted, .*: 1-review-10.md$")
 
     def test_no_red_end_after_the_first_line_is_zero(self):
         self.log("- 09 Mar 09:00: NEEDS LEAD merge: PR 7 at 0a1b: late")

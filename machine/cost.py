@@ -66,7 +66,8 @@ NO_DATA_MEANS = f'  "{NO_DATA}" means that no record exists for that day, not ze
 NO_VERDICT = "a review begins with no verdict"
 # A reason is cut here.
 WIDTH = 300
-VERDICT = re.compile(r"VERDICT: (\d+|no) faults?\b", re.IGNORECASE)
+REVIEW = re.compile(r".*-review(-[0-9]+)?\.md")
+VERDICT = re.compile(r"VERDICT: (no faults|1 fault|[1-9][0-9]* faults)")
 MERGE_LINE = re.compile(r"- (\d\d \w{3} \d\d:\d\d): NEEDS LEAD merge: (.*)")
 # How merge-when-green.py ends an approval for a red check: one on GitHub, those on the merged
 # result, or those after a join, in the words of handover.py on a later line of the same entry.
@@ -155,21 +156,23 @@ def merged(repository, day):
 def reviews(folder, days):
     """Return by day how many reviews there were, how many found faults, and the unreadable ones.
 
-    A review lies as NUMBER-review.md in the folder of the jobs. Its first line is the verdict. Its
-    day is that of the file.
+    A review lies as NUMBER-review.md in the folder of the jobs, a repeated one as
+    NUMBER-review-2.md. Its first line is the verdict and nothing else. Its day is that of the file.
     """
     every, faulty = collections.Counter(), collections.Counter()
     odd = collections.defaultdict(list)
-    for path in sorted(Path(folder).glob("*-review.md")):
+    for path in sorted(Path(folder).glob("*-review*.md")):
+        if not REVIEW.fullmatch(path.name):
+            continue
         stamp = path.stat().st_mtime
         day = str(datetime.datetime.fromtimestamp(stamp, datetime.UTC).date())
         if day not in days:
             continue
         with path.open(errors="replace") as file:
-            found = VERDICT.match(file.readline())
+            found = VERDICT.fullmatch(file.readline().removesuffix("\n"))
         if found:
             every[day] += 1
-            faulty[day] += found[1].lower() not in ("no", "0")
+            faulty[day] += found[1] != "no faults"
         else:
             odd[day].append(path.name)
     return every, faulty, odd
