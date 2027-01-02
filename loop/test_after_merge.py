@@ -517,6 +517,46 @@ class Clean(Train):
         self.assertEqual(self.settled, [])
         self.assertIn(f"MERGED. NOT CLEANED UP: {place} stays, {why}", self.told())
 
+    def stacked(self, **row):
+        """An approved pull request on top of another one, as GitHub lists the lower one."""
+        lower = self.branch("2", {"part-2": "0"})
+        self.branch("1", {"part-1": "0"}, self.heads["2"])
+        row = {"number": 2, "headRefName": "work-2", "baseRefName": "trunk"} | row
+        self.opened = [{"headRefOid": self.heads["2"], "state": "MERGED"} | row]
+        self.approve("1")
+        return lower
+
+    def test_a_merged_request_inside_an_approved_one_is_cleaned_up_too(self):
+        lower = self.stacked()
+        self.look(4)
+        self.assertEqual((self.merged, sorted(self.settled)), (["1"], ["1", "2"]))
+        self.assertFalse(lower.exists())
+        self.assertIn(f"PR 2 at {self.heads['2']}: MERGED. {m.tidy.CLEAN}", self.told())
+        self.assertEqual((self.told().count("PR 2"), m.state()["clean"]), (1, {}))
+
+    def test_only_what_the_merge_holds_is_cleaned_up_with_it(self):
+        cases = {
+            "a commit that is not in it": {"headRefOid": "b" * 40},
+            "a fork": {"isCrossRepository": True},
+            "closed by hand": {"state": "CLOSED"},
+            "no folder here": {"headRefName": "elsewhere"},
+        }
+        for words, row in cases.items():
+            with self.subTest(words):
+                self.setUp()
+                lower = self.stacked(**row)
+                self.look(4)
+                self.assertEqual((self.merged, self.settled), (["1"], ["1"]))
+                self.assertTrue(lower.exists())
+                self.assertNotIn("PR 2", self.told())
+
+    def test_a_carried_folder_with_a_draft_stays(self):
+        lower = self.stacked()
+        (lower / "draft").write_text("only copy")
+        self.look(4)
+        self.assertTrue(lower.exists())
+        self.assertIn(f"NOT CLEANED UP: {lower} stays, uncommitted files", self.told())
+
     def test_mixed_projects_never_settle_a_branch(self):
         def mixed(place):
             self.threads.append(self.threads[0] | {"threadId": "other", "projectId": "other"})

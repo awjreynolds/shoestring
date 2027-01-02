@@ -577,6 +577,27 @@ FAULTS = [
         "Joins.test_a_clean_join_moves_the_approval_and_is_merged",
     ),
     (
+        "a merged request inside an approved one is forgotten",
+        MERGE,
+        "        note(clean=more | left)",
+        "        note(clean=left)",
+        "Clean.test_a_merged_request_inside_an_approved_one_is_cleaned_up_too",
+    ),
+    (
+        "each listed request counts as merged with the approved one",
+        MERGE,
+        '        if row["headRefOid"] in inside',
+        "",
+        "Clean.test_only_what_the_merge_holds_is_cleaned_up_with_it",
+    ),
+    (
+        "a fork counts as merged with the approved one",
+        MERGE,
+        '        and not row["isCrossRepository"]\n',
+        "",
+        "Clean.test_only_what_the_merge_holds_is_cleaned_up_with_it",
+    ),
+    (
         "a dirty folder is removed",
         TIDY,
         '"--untracked-files=normal", where=folder):',

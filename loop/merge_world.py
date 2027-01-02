@@ -494,7 +494,15 @@ class Train(Harness):
                 self.heads[number] = head
                 self.git("update-ref", f"refs/pull/{number}/head", head)
         if a[:2] == ("pr", "list") and "--limit" in a:
-            rows = [{"isCrossRepository": False, "headRefName": "x"} | row for row in self.opened]
+            plain = {
+                "isCrossRepository": False,
+                "headRefName": "x",
+                "headRefOid": "",
+                "state": "OPEN",
+            }
+            rows = [plain | {"statusCheckRollup": []} | row for row in self.opened]
+            if "--state" not in a:
+                rows = [row for row in rows if row["state"] == "OPEN"]
             for flag, field in (("--head", "headRefName"), ("--base", "baseRefName")):
                 if flag in a:
                     rows = [row for row in rows if row.get(field) == a[a.index(flag) + 1]]

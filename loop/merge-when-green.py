@@ -1151,24 +1151,54 @@ def tidied(view, number, commit, base):
         return f"NOT CLEANED UP: {error}"
 
 
+def carried(commit, base, known):
+    """Return the other pull requests that came into the base inside this one, as rows to clean.
+
+    The head of a stacked one is a commit of the approved one, so GitHub calls both merged. Only
+    those with a folder here count, and none of `known`.
+    """
+    folders = {row.get("branch", "").removeprefix("refs/heads/") for row in tidy.worktrees(git)}
+    fields = "number,state,headRefName,headRefOid,isCrossRepository"
+    asked_for = ("--state", "all", "--base", base, "--limit", "300", "--json", fields)
+    rows = [
+        row
+        for row in json.loads(gh("pr", "list", *asked_for))
+        if row["headRefName"] in folders - {""}
+        and str(row["number"]) not in known
+        and not row["isCrossRepository"]
+        and row["state"] != "CLOSED"
+    ]
+    inside = set(git("rev-list", commit).split()) if rows else set()
+    return {
+        str(row["number"]): [row["headRefOid"], base, time.time()]
+        for row in rows
+        if row["headRefOid"] in inside
+    }
+
+
 def finish():
     """Tidy up after each merge and tell the lead in one line.
 
-    GitHub gets MERGED_MINUTES to call a member merged.
+    GitHub gets MERGED_MINUTES to call a member merged. What a member carried gets its turn in the
+    next round.
     """
-    for number, (commit, base, since) in state()["clean"].items():
+    members = state()["clean"]
+    for number, (commit, base, since) in members.items():
+        more = {}
         ours = approved(number, base, commit, over=True)
         view = asked("pr", number, "headRefName,state,isCrossRepository") if ours else {}
         if not ours:
             strange(number, commit, base)
         elif view["state"] == "MERGED":
+            more = carried(commit, base, members)
             report(f"PR {number} at {commit}: MERGED. {tidied(view, number, commit, base)}")
         elif time.time() - since < 60 * MERGED_MINUTES:
             continue
         else:
             known = "still open, close it" if view["state"] == "OPEN" else "closed, tidy up"
             report(f"PR {number} at {commit} is in {base}, but its pull request is {known} by hand")
-        note(clean={key: value for key, value in state()["clean"].items() if key != number})
+        left = {key: value for key, value in state()["clean"].items() if key != number}
+        note(clean=more | left)
 
 
 def red_rows(view, commit):
