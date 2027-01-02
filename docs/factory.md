@@ -129,16 +129,16 @@ The [cost report](../machine/README.md#what-a-merged-pull-request-costs) divides
 
 The report does not include other Macs or additional home folders. The report marks an incomplete price with `>`. API list prices do not measure your weekly allowance.
 
-## Weekly allowance
+## Weekly quota
 
-The [gauge](../delegation/fuel.py) calculates an even pace for each subscription. At an even pace, the percentage of the allowance left equals the percentage of the week left.
+The [quota check](../delegation/fuel.py) calculates an even pace for each subscription. At an even pace, the percentage of the quota left equals the percentage of the week left.
 
 - **Normal.** The first available vendor in the [model policy](../delegation/policy.toml) supplies the worker.
 - **Low quota.** At less than half the even pace, unless the rule before the reset applies, the quota check selects a vendor at normal pace if possible. If all vendors have low quota, the quota check keeps one available for critical work.
 - **Before the reset.** In the last 48 hours, the quota check gives priority to a vendor above the even pace with more than 3% left. In the last 12 hours, more than 3% left is sufficient. If both qualify, the earlier reset has priority.
-- **Reserve.** At 10% or less, a subscription gets no new workers unless the rule for extra allowance applies. If you record an [early reset](../delegation/README.md#what-is-left-decides), the gauge uses 1% in place of both 10% and 3%.
+- **Reserve.** At 10% or less, a subscription gets no new workers unless the rule before the reset applies. If you record an [early reset](../delegation/README.md#what-is-left-decides), the quota check uses 1% in place of both 10% and 3%.
 
-If the gauge cannot read any allowance for a vendor, the dispatcher waits.
+If the quota check cannot read any quota for a vendor, the dispatcher waits.
 
 ## Operation
 
