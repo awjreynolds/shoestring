@@ -8,11 +8,11 @@ A change is worth it when it saves tokens, raises output or protects quality, an
 
 In this order:
 
-- Run `python3 -B FACTORY/machine/cost.py --morning FILE`. First count each number a second time, from its source and with its own definition of what counts. Then show the report whole and unchanged, and below it each number that did not hold, with what the source says. Give it an hour: after the report the garbage collector removes what the user agreed to. When it says "ask once", run the command that it names, show the user the list and ask. That comes once for each new code. Only the user says yes.
+- Run `python3 -B FACTORY/machine/cost.py --morning FILE`. First count each number a second time, from its source and with its own definition of what counts. Then show the report whole and unchanged, and below it each number that did not hold, with what the source says. Give it an hour: after the report the garbage collector removes what the user agreed to. This is the one report of the day for all projects of this Mac. When it says that it was shown already, tell the user nothing. When it says "ask once", run the command that it names and save its whole list into a file in WORK. Make one `delete` ask by [the rules](rules.md#ask-the-user) with the number of folders, the size and the path of that file. That comes once for each new code. Only the user says yes.
 - Read LEAD/`faults.md` and yesterday in GOAL. Do step 1 of [the loop](#the-loop) for each fault and chore of yesterday that has no line yet.
 - Do step 5 for the fixes that stand, then steps 2 to 4.
 - Ask yourself the first three [questions](#questions-of-the-person).
-- Write one line for each fix into the log in GOAL. Tell the user in at most five short lines what repeated, what is fixed and what it saves.
+- Write one line for each fix into the log in GOAL. It says what repeated, what is fixed and what it saves.
 
 ## The loop
 

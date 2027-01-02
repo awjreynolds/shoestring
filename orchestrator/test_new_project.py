@@ -503,6 +503,33 @@ class NewProject(New):
         gauge = ["python3", "-B", str(self.gauge), "--json", "--folder", settings["checkout"]]
         self.assertEqual(settings["threads"]["gauge"], gauge)
 
+    def test_no_text_orders_a_report_to_the_user_after_an_event(self):
+        """Only an ask, damage, an answer and the report of the day reach the user unasked."""
+        order = re.compile(
+            r"(?i)in at most \w+ (short )?lines|say so (in one|each time)|^report in"
+            r"|(tell|show)s? the user (that|which|what (repeated|happened)|its|the list|in)\b",
+            re.MULTILINE,
+        )
+        for old in (
+            "Report in at most five short lines, with numbers.",
+            "When all goes on, say so in one short line.",
+            "review it and tell the user that it waits",
+            "run loop/garbage.py and show the user its list",
+        ):
+            self.assertRegex(old, order)
+        places = [*(FACTORY / "orchestrator/templates").iterdir()]
+        places += [FACTORY / f"orchestrator/{name}.md" for name in ("rules", "improve")]
+        places += [FACTORY / "AGENTS.md", FACTORY / "delegation/research.md"]
+        for folder in ("loop", "pulse", "delegation"):
+            files = (FACTORY / folder).glob("*.py")
+            places += [path for path in files if not path.name.startswith("test_")]
+        for path in places:
+            with self.subTest(path=path.name):
+                self.assertEqual([one[0] for one in order.finditer(path.read_text())], [])
+        hourly = (FACTORY / "orchestrator/templates/hourly.md").read_text()
+        self.assertIn("one line into {goal.md} and nothing to the user", hourly)
+        self.assertIn("`python3 -B {inbox.py} mine {project.toml}`", hourly)
+
     def test_the_hourly_command_names_a_checkout_with_a_space_as_one_word(self):
         checkout = self.repository("shop", place=self.top / "two words")
         self.assertEqual(self.new(checkout)[0], 0)

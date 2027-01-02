@@ -2,9 +2,10 @@
 
 usage: python3 -B machine/cost.py [--morning SETTINGS] [DAYS]
   DAYS       how many of the kept days it shows, up to yesterday. Without it: 7
-  --morning  show the report once a day for all projects. SETTINGS is the settings file of the
-             project that asks. A later call of the same day says who showed it, and when. After
-             the report the garbage collector removes what the user agreed to: loop/garbage.py
+  --morning  show the report once a day for all projects, and before it what the inbox holds.
+             SETTINGS is the settings file of the project that asks. A later call of the same
+             day says who showed it, and when. After the report the garbage collector removes
+             what the user agreed to: loop/garbage.py
 
 Each whole day of UTC is counted once and kept in the folder of the build queue, see cost_days.py.
 The report only adds up what is kept. The first run counts yesterday, and nothing before it is ever
@@ -45,6 +46,7 @@ import session_days
 import sessions
 
 import factory_settings
+import inbox
 import project_list
 import safe_write
 
@@ -515,6 +517,17 @@ def asker(settings, listed):
     raise factory_settings.Refused(f"REFUSED: no project of the list has the settings {settings}")
 
 
+def questions():
+    """Return what the inbox holds. One that cannot be read holds back no other number."""
+    try:
+        return inbox.digest()
+    except (factory_settings.Refused, OSError) as error:
+        why = project_list.reason(error)
+    except (OverflowError, ValueError) as error:
+        why = project_list.reason(inbox.damaged(error))
+    return f"Questions for you, and your answers: unknown. {project_list.short(why, WIDTH)}"
+
+
 def morning(folder, name, text):
     """Print a report once a day. Return whether this call printed it. The caller holds the lock.
 
@@ -529,7 +542,8 @@ def morning(folder, name, text):
     if shown.get("day") == str(now.date()):
         print(f"The cost report of today was shown at {shown['at']} by {shown['by']}.")
         return False
-    print(text(), flush=True)
+    numbers = text()
+    print(f"{questions()}\n\n{numbers}", flush=True)
     row = {"day": str(now.date()), "at": f"{now:%H:%M}", "by": name}
     safe_write.replace(mark, json.dumps(row) + "\n")
     return True
