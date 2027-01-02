@@ -158,3 +158,66 @@ body:has(dialog[open]) {overflow:hidden}
   .actions > div:not(#copied) {gap:6px}
 }
 .picture:disabled {cursor:default; padding:14px; color:var(--soft)}
+
+header > a[href="/status"] {margin-left:auto; text-decoration:none; padding:11px; color:var(--accent); font-weight:620}
+.status {display:block; font-variant-numeric:tabular-nums; --inset:clamp(14px,4vw,22px)}
+.status nav {display:flex; margin:0}
+.status nav a {min-height:44px; font-size:16px; padding:8px 12px; letter-spacing:-.02em}
+.status header {margin:0}
+.status a {color:var(--accent); text-underline-offset:3px}
+.status nav a:not([aria-current]) {color:var(--soft)}
+.status .warn, .status .unknown, #offline {color:var(--amber)}
+.status .warn a {color:inherit}
+.headline,.status h2,.tank > div,.mac > p,.mac > details > summary {
+  display:flex; gap:8px; align-items:center; justify-content:space-between;
+}
+.headline {margin:17px 2px}
+.headline h1 {font-size:clamp(21px,4vw,27px); margin:0; line-height:1.35}
+.headline.ok h1::before {content:"✓"; color:var(--accent); margin-right:9px}
+.tank.quiet p {color:var(--soft); font-weight:480}
+.status time,.status small {color:var(--soft); font-size:13px; font-weight:480; letter-spacing:0}
+.status article {padding:0 var(--inset) 5px; margin-bottom:14px}
+.status h2 {padding:16px 0 12px}
+.status p,.status summary {padding:11px 0; font-size:14px}
+.status section,.status details,.mac > p,.weeks {border-top:1px solid var(--line)}
+.tank {padding:12px 0; color:var(--soft); font-size:14px}
+.tank b {font-size:16px; color:var(--ink)}
+.tank strong {font-size:19px; color:var(--ink); letter-spacing:-.025em}
+.tank p {padding:0; font-weight:560; color:var(--accent)}
+.tank.warn p {color:var(--amber)}
+.tank progress {display:block; width:100%; height:6px; margin:6px 0 9px; border:0; border-radius:5px; background:var(--line); accent-color:var(--accent)}
+.tank progress::-webkit-progress-bar {background:var(--line); border-radius:5px}
+.tank progress::-webkit-progress-value {background:var(--accent); border-radius:5px}
+.tank.warn progress::-webkit-progress-value {background:var(--amber)}
+.status summary {list-style:none; cursor:pointer; min-height:44px; font-weight:600; position:relative; padding-left:18px}
+.status summary::-webkit-details-marker {display:none}
+.status summary::before {content:""; position:absolute; left:1px; top:17px; width:7px; height:7px; border:solid var(--soft); border-width:0 1.5px 1.5px 0; transform:rotate(-45deg)}
+.status details[open] > summary::before {transform:rotate(45deg); top:15px}
+.status summary:hover,.status details[open] > summary {color:var(--accent)}
+.status details > div {padding:0 9px 0 12px; border-left:2px solid var(--edge); margin:0 0 8px 4px; background:var(--subtle)}
+.status details :is(summary,p) small {float:right; margin-left:5px}
+.numbers {display:grid; grid-template-columns:1.85fr 1.2fr .85fr .85fr .7fr; align-items:center; text-align:center; gap:3px; font-size:16px}
+div.numbers {font-size:13px; color:var(--soft); padding:0 0 6px 18px; font-weight:550}
+.numbers > :first-child {text-align:left}
+.status .numbers small,.status .jobs > details > summary > small {display:block; float:none; margin:2px 0 0; font-size:12px}
+.status .jobs > details > summary > small {font-size:13px}
+.mac b {text-align:right; max-width:65%}
+.mac > p > span {flex:none}
+.mac > p time {display:block; font-size:12px}
+.weeks {display:grid; grid-template-columns:1fr 1fr; gap:10px}
+.weeks > details {border:0}
+.weeks summary span {display:block}
+.weeks .unknown {font-weight:480; margin-top:5px; font-size:13px}
+.weeks strong {font-size:23px}
+.weeks details > div {margin-left:0; padding:0 6px}
+@media(max-width:375px) {
+  div.numbers {font-size:12px}
+  .numbers {font-size:14px}
+  .status article {padding-inline:11px}
+  .status summary {padding-left:14px}
+}
+@media(min-width:930px) {
+  #status {display:grid; grid-template-columns:1.14fr 1fr; column-gap:20px}
+  #status > :is(.headline,p) {grid-column:1/-1}
+  .headline {margin:24px 0}
+}

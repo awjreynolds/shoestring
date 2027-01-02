@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 import inbox
+import inbox_status
 from loop import own_code, state_owner
 
 PORT = 8765
@@ -345,10 +346,26 @@ def page(http, asks, args):
         data-comments="{e(json.dumps(current["comments"].get(reading)))}">
       <div id="news" role="status" hidden><a href="/"></a></div>
       <main><header><div class="brand">{icon("inbox")}HotL <small>human over the loop</small></div>
-        <a hidden href="/status">Status</a>{"<b>Demo</b>" if http.demo else ""}</header>
+        <a href="/status">Status</a>{"<b>Demo</b>" if http.demo else ""}</header>
       <nav aria-label="Projects">{tabs}</nav><div class="content">{receipt}{body}
       <section class="digest" aria-live="polite"><h2>Your answers today · {count}</h2>{history(today, latest)}
       {"<h2>Earlier answers</h2>" if older else ""}{older}</section></div></main></body></html>"""
+
+
+def status(http):
+    body = (
+        "<p>Demo · Status needs a live project list.</p>"
+        if http.demo
+        else inbox_status.show(http.reader.snapshot())
+    )
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>Status · HotL</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/page.css">
+      <script src="/status.js" defer></script></head><body><main class="status">
+      <header><nav aria-label="Views"><a href="/">{icon("inbox")}Decisions</a>
+      <a href="/status" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24">
+      <path d="M2 12h5l3-9 4 18 3-9h5"/></svg>Status</a></nav></header>
+      <div id="status">{body}</div></main></body></html>"""
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -384,7 +401,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             url = urlsplit(self.path)
             args = {k: v[0] for k, v in parse_qs(url.query).items()}
-            if url.path in ("/page.js", "/page.css"):
+            if url.path == "/status":
+                return self.send(status(self.server).encode())
+            if url.path in ("/page.js", "/page.css", "/status.js"):
                 kind = "text/javascript" if url.path.endswith(".js") else "text/css"
                 return self.send(self.server.files[UI / url.path[1:]], kind)
             asks = inbox.asks_of()
@@ -443,7 +462,9 @@ class Handler(BaseHTTPRequestHandler):
 def sources():
     """Keep the browser files with the Python version which serves them."""
     files = own_code.files(__file__, UI.parent)
-    return files | {path: own_code.content(path) for path in (UI / "page.js", UI / "page.css")}
+    return files | {
+        path: own_code.content(path) for path in (UI / "page.js", UI / "page.css", UI / "status.js")
+    }
 
 
 def serve(http):
@@ -466,6 +487,7 @@ def serve(http):
 def server(port, demo=False):
     http = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     http.token, http.run = secrets.token_urlsafe(), secrets.token_urlsafe(12)
+    http.reader = inbox_status.Reader()
     http.demo, http.files = demo, sources()
     return http
 
