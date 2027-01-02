@@ -1,7 +1,8 @@
 """A private machine for the tests: its own slots, settings, projects and alarm.
 
 sysctl, ps, vm_stat, top and osascript are stand-ins that print a file, so no test needs a
-full memory. The limit of one job is 300 MB. Outside macOS /proc answers the two questions about the memory of a process.
+full memory. The limit of one job is 300 MB. Outside macOS /proc answers the question about the
+memory of a process.
 """
 
 import fcntl
@@ -20,6 +21,8 @@ import unittest
 import uuid
 from pathlib import Path
 
+import keeper
+
 HERE = Path(__file__).resolve().parent
 sys.path.append(str(HERE.parent))
 from loop.git_for_tests import INIT
@@ -36,19 +39,6 @@ main = stand_ins.{load}.main
 if __name__ == "__main__":
     main()
 """
-
-
-def proc_members(group):
-    """Return the processes of a group, as Linux tells them."""
-    found = []
-    for stat in Path("/proc").glob("[0-9]*/stat"):
-        try:
-            fields = stat.read_text().rpartition(")")[2].split()
-        except OSError:
-            continue
-        if int(fields[2]) == group:
-            found.append(int(stat.parent.name))
-    return found
 
 
 def proc_footprint(pid):
@@ -83,8 +73,7 @@ def load():
     heavy.time = types.SimpleNamespace(**(vars(time) | {"sleep": pause}))
     heavy.JOB_LIMIT = 300 * 2**20
     if sys.platform != "darwin":
-        heavy.group_members, heavy.footprint = proc_members, proc_footprint
-        heavy.name_of = lambda pid: f"process {pid}"
+        keeper.footprint = proc_footprint
     return heavy
 
 

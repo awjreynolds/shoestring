@@ -485,6 +485,24 @@ class LeftBehind(Machine):
         self.ends_well(waits)
         job.communicate()
 
+    def test_a_killed_queue_program_leaves_both_limits_in_force(self):
+        grow = ["sh", "-c", 'read go; exec "$@"', "sh", *hold(self.token, 700)]
+        for name, level in (("the job grows above its limit", 70), ("the level falls", 14)):
+            with self.subTest(name):
+                self.level.write_text("70\n")
+                job = self.start(*grow, stdin=subprocess.PIPE)
+                self.assertTrue(wait_until(lambda: self.running(1), PATIENCE))
+                job.kill()
+                job.wait()
+                self.level.write_text(f"{level}\n")
+                if level == 70:
+                    job.stdin.write("go\n")
+                    job.stdin.flush()
+                free = wait_until(lambda: not alive(self.slots / "slot-0"), 3)
+                self.assertTrue(free, "the build goes on without a limit")
+                self.assertEqual(pids_with(self.token), [])
+                job.communicate()
+
     def test_a_queue_program_that_dies_right_after_the_start(self):
         program = self.folder / "dies.py"
         self.write_launcher(program, "load()")
@@ -530,7 +548,8 @@ class LeftBehind(Machine):
         self.ends_well(self.start("true"))
 
     def test_a_keeper_without_a_whole_order_starts_nothing(self):
-        order = json.dumps({"command": ["touch", str(self.folder / "ran")], "words": {}})
+        limits = {"words": {}, "limit": 2**30, "floor": 0}
+        order = json.dumps({"command": ["touch", str(self.folder / "ran")]} | limits)
         for said, starts in ((order[:-1], False), (order, False), (order + "\n", True)):
             ours, theirs = socket.socketpair()
             with ours, theirs, open(self.slots / "slot-0", "a") as slot:
@@ -551,6 +570,10 @@ class LeftBehind(Machine):
         waits = self.start("true")
         self.still_waits(waits)
         self.assertTrue(alive(self.slots / "slot-0"))
+        if sys.platform == "darwin":
+            group = errors.partition("in the group ")[2].partition(".")[0]
+            state = subprocess.check_output(["ps", "-o", "stat=", "-p", group], text=True)
+            self.assertIn("Z", state, "another process can get the id of this group")
         (orphan,) = pids_with(self.token)
         os.kill(orphan, signal.SIGKILL)
         self.assertNotIn("left processes behind", self.ends_well(waits))

@@ -4,14 +4,17 @@ The queue starts this program with the slot, which is locked already, and with o
 The lock belongs to the open file, so the slot is taken from before the command exists until its
 group is empty, whoever is killed in between. Without a full first line nothing starts.
 
-The first line on the socket gives the command, the words of the slot and the memory limit.
-The answers are the group of the command just before it starts, then its exit code. The keeper
-enforces the same limit for children left in the group after that answer.
+The first line on the socket gives the command, the words of the slot, the memory limit of the job
+and the floor for the level of the host. Until the last process has ended, the keeper checks both
+once a second and ends the group when one of them is broken. Each answer is one line of JSON: the
+group just before the command starts, the cause when the keeper ends it, then the exit code and the
+peak memory.
 """
 
 import ctypes
 import functools
 import json
+import math
 import os
 import signal
 import socket
@@ -19,9 +22,13 @@ import subprocess
 import sys
 import time
 
-PAUSE = 0.1
+PAUSE = 0.05
+EVERY = 1
+GRACE = 5
+GIGABYTE = 2**30
 RUSAGE_WORDS = 12
 FOOTPRINT_WORD = 9
+FAULTS = (OSError, ValueError, subprocess.SubprocessError)
 
 
 @functools.cache
@@ -43,12 +50,42 @@ def footprint(pid):
     return usage[FOOTPRINT_WORD]
 
 
+def name_of(pid):
+    name = ctypes.create_string_buffer(64)
+    libproc().proc_name(pid, name, len(name))
+    return name.value.decode("utf-8", "replace") or "ended"
+
+
 def group_memory(group):
-    """Count surviving children against the same limit after the leader exits."""
+    """Return the memory and the name of each process of the group, from the largest down."""
     if sys.platform == "darwin":
-        return sum(footprint(pid) for pid in group_members(group))
-    rows = subprocess.check_output(["ps", "-axo", "pgid=,rss="], timeout=2).splitlines()
-    return sum(int(size) * 1024 for number, size in map(bytes.split, rows) if int(number) == group)
+        return sorted(
+            ((footprint(pid), name_of(pid)) for pid in group_members(group)), reverse=True
+        )
+    rows = subprocess.check_output(["ps", "-axo", "pgid=,rss=,comm="], text=True, timeout=2)
+    found = [row.split(None, 2) for row in rows.splitlines()]
+    return sorted(
+        ((int(size) * 1024, name) for number, size, name in found if int(number) == group),
+        reverse=True,
+    )
+
+
+def memory_left():
+    """Percent of memory the system can still give."""
+    level = int(subprocess.check_output(["sysctl", "-n", "kern.memorystatus_level"], timeout=1))
+    if not 0 <= level <= 100:
+        raise ValueError(f"the system says {level}% of the memory is free")
+    return level
+
+
+def tried(read, *words):
+    """Return a reading. Only the third failure in a row counts."""
+    for _ in range(2):
+        try:
+            return read(*words)
+        except FAULTS:
+            time.sleep(0.1)
+    return read(*words)
 
 
 def lives(group):
@@ -60,12 +97,86 @@ def lives(group):
     return True
 
 
-def tell(channel, number):
+def signal_group(group, number):
+    try:
+        os.killpg(group, number)
+    except (ProcessLookupError, PermissionError):
+        return
+
+
+def end(group, grace=GRACE):
+    """Ask each process of the group to end, then force what is left. Return after the last."""
+    for number, seconds in ((signal.SIGTERM, grace), (signal.SIGKILL, math.inf)):
+        signal_group(group, number)
+        deadline = time.monotonic() + seconds
+        while lives(group) and time.monotonic() < deadline:
+            time.sleep(PAUSE)
+
+
+def exit_code(job):
+    """Return the exit code of the command, or None while it runs.
+
+    On macOS the command stays unreaped, so its process id names nothing else while this runs.
+    """
+    if sys.platform != "darwin":
+        return job.poll()
+    ended = os.waitid(os.P_PID, job.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+    if ended is None:
+        return None
+    return ended.si_status if ended.si_code == os.CLD_EXITED else -ended.si_status
+
+
+def tell(channel, answer):
     """Send one answer. When the queue program was killed, nobody reads it."""
     try:
-        channel.sendall(f"{number}\n".encode())
+        channel.sendall(json.dumps(answer).encode() + b"\n")
     except OSError:
         return
+
+
+class Watch:
+    """The two limits of one job, and the most memory that it held."""
+
+    def __init__(self, job, limit, floor, channel):
+        self.job, self.limit, self.floor, self.channel = job, limit, floor, channel
+        self.peak, self.next = 0, time.monotonic() + EVERY
+
+    def cause(self):
+        """Measure. Return why the job must stop now, or None."""
+        try:
+            sizes = tried(group_memory, self.job.pid)
+            held = sum(size for size, _ in sizes)
+            self.peak = max(self.peak, held)
+            if held > self.limit:
+                largest = ", ".join(f"{name} {size / GIGABYTE:.1f} GB" for size, name in sizes[:4])
+                return (
+                    f"This command and its children held {held / GIGABYTE:.1f} GB; the limit is "
+                    f"{self.limit / GIGABYTE:.0f} GB. Largest: {largest}. Do not run it again "
+                    "unchanged: find what keeps the memory, or run fewer processes at once."
+                )
+            level = tried(memory_left)
+        except FAULTS as error:
+            return f"No valid memory reading in three tries. Check sysctl before retrying: {error}"
+        if level < self.floor:
+            return (
+                f"Only {level}% of the machine's memory is left, while this command held "
+                f"{held / GIGABYTE:.1f} GB. Other commands or programs outside the queue use the "
+                "rest. Tell the lead, and do not start it again until the lead answers."
+            )
+        return None
+
+    def look(self):
+        """Wait a moment. Once a second, check the limits and end a group that broke one."""
+        time.sleep(PAUSE)
+        if time.monotonic() < self.next:
+            return
+        before = exit_code(self.job)
+        cause = self.cause()
+        # A command that ended by itself during the readings keeps its own exit code.
+        if cause and exit_code(self.job) == before:
+            tell(self.channel, cause)
+            end(self.job.pid)
+        self.next = time.monotonic() + EVERY
 
 
 def let_go():
@@ -97,17 +208,12 @@ def main():
         preexec_fn=begin,  # noqa: PLW1509 - this program has one thread
     )
     let_go()
-    tell(channel, job.wait())
-    check = time.monotonic() + 1
+    watch = Watch(job, asked["limit"], asked["floor"], channel)
+    while (code := exit_code(job)) is None:
+        watch.look()
+    tell(channel, [code, watch.peak])
     while lives(job.pid):
-        if time.monotonic() >= check:
-            try:
-                if group_memory(job.pid) > asked["limit"]:
-                    os.killpg(job.pid, signal.SIGKILL)
-            except (OSError, ValueError, subprocess.SubprocessError):
-                pass
-            check = time.monotonic() + 1
-        time.sleep(PAUSE)
+        watch.look()
     slot.truncate(0)
 
 
